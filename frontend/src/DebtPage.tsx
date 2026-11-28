@@ -8,6 +8,7 @@ import iconIncome from "./assets/icon-income.png";
 import iconDays from "./assets/icon-days.png";
 import iconProfit from "./assets/icon-profit.png";
 import iconExpenses from "./assets/icon-expenses.png";
+import MadeniYanguPage from "./MadeniYanguPage";
 import "./DebtPage.css";
 
 type DriverAccount = { username: string; full_name: string; phone: string; avatar: string };
@@ -31,7 +32,7 @@ interface Props {
 }
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: "pending", label: "Pending" },
+  { key: "pending", label: "Madeni Yangu" },
   { key: "drivers", label: "Driver Debts" },
   { key: "all", label: "All Debts" },
 ];
@@ -364,6 +365,32 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
     { cls: "purple", icon: iconProfit, label: "Drivers", value: String(drivers) },
   ];
 
+  const tabNav = (
+    <nav className="dm-tabs" role="tablist" aria-label="Debt views">
+      {TABS.map((t) => (
+        <button
+          key={t.key}
+          role="tab"
+          aria-selected={tab === t.key}
+          className={tab === t.key ? "active" : ""}
+          onClick={() => changeTab(t.key)}
+        >
+          {t.key === "pending" ? t.label : `${t.label} (${counts[t.key]})`}
+        </button>
+      ))}
+    </nav>
+  );
+
+  // Tab "Madeni Yangu": debts the owner owes to mafundi and suppliers. Separate from driver debts.
+  if (tab === "pending") {
+    return (
+      <div className="dm">
+        {tabNav}
+        <MadeniYanguPage />
+      </div>
+    );
+  }
+
   return (
     <div className="dm">
       {error && <p className="dm-error">{error}</p>}
@@ -392,19 +419,7 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
         ))}
       </section>
 
-      <nav className="dm-tabs" role="tablist" aria-label="Debt views">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            className={tab === t.key ? "active" : ""}
-            onClick={() => changeTab(t.key)}
-          >
-            {t.label} ({counts[t.key]})
-          </button>
-        ))}
-      </nav>
+      {tabNav}
 
       {formMode && (
         <form className="dm-form" onSubmit={submit}>

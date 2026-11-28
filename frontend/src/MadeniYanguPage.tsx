@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { request } from "./api";
 import "./MadeniYanguPage.css";
 
 type DebtStatus = "unpaid" | "partial" | "paid";
@@ -50,12 +51,7 @@ const STATUS_LABEL: Record<DebtStatus, string> = {
 const fmt = (n: number) => `TSh ${n.toLocaleString("en-US")}`;
 const today = () => new Date().toISOString().slice(0, 10);
 
-interface Props {
-  apiBase?: string;
-  getAuthHeaders: () => Record<string, string>;
-}
-
-export default function MadeniYanguPage({ apiBase = "/api", getAuthHeaders }: Props) {
+export default function MadeniYanguPage() {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [filter, setFilter] = useState<string>("all");
@@ -63,30 +59,19 @@ export default function MadeniYanguPage({ apiBase = "/api", getAuthHeaders }: Pr
   const [showAdd, setShowAdd] = useState(false);
   const [error, setError] = useState("");
 
-  const request = useCallback(
-    (path: string, init: RequestInit = {}) =>
-      fetch(`${apiBase}${path}`, {
-        ...init,
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-      }),
-    [apiBase, getAuthHeaders]
-  );
-
   const load = useCallback(async () => {
     try {
-      const [dRes, sRes] = await Promise.all([
-        request("/personal-debts/"),
-        request("/personal-debts/summary/"),
+      const [d, s] = await Promise.all([
+        request<Debt[] | { results: Debt[] }>("/personal-debts/"),
+        request<Summary>("/personal-debts/summary/"),
       ]);
-      if (!dRes.ok || !sRes.ok) throw new Error("Imeshindikana kupakia madeni.");
-      const dData = await dRes.json();
-      setDebts(Array.isArray(dData) ? dData : dData.results);
-      setSummary(await sRes.json());
+      setDebts(Array.isArray(d) ? d : d.results);
+      setSummary(s);
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [request]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -218,11 +203,10 @@ export default function MadeniYanguPage({ apiBase = "/api", getAuthHeaders }: Pr
           debt={payingDebt}
           onClose={() => setPayingDebt(null)}
           onSubmit={async (body) => {
-            const res = await request(`/personal-debts/${payingDebt.id}/pay/`, {
+            await request(`/personal-debts/${payingDebt.id}/pay/`, {
               method: "POST",
               body: JSON.stringify(body),
             });
-            if (!res.ok) throw new Error(await readError(res));
             setPayingDebt(null);
             load();
           }}
@@ -233,11 +217,10 @@ export default function MadeniYanguPage({ apiBase = "/api", getAuthHeaders }: Pr
         <AddModal
           onClose={() => setShowAdd(false)}
           onSubmit={async (body) => {
-            const res = await request("/personal-debts/", {
+            await request("/personal-debts/", {
               method: "POST",
               body: JSON.stringify(body),
             });
-            if (!res.ok) throw new Error(await readError(res));
             setShowAdd(false);
             load();
           }}
@@ -245,16 +228,6 @@ export default function MadeniYanguPage({ apiBase = "/api", getAuthHeaders }: Pr
       )}
     </div>
   );
-}
-
-async function readError(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    if (body.detail) return body.detail;
-    return Object.values(body).flat().join(" ");
-  } catch {
-    return "Kitu kimeenda vibaya. Jaribu tena.";
-  }
 }
 
 function PayModal({
@@ -312,7 +285,7 @@ function AddModal({
   onSubmit,
 }: {
   onClose: () => void;
-  onSubmit: (body: Record<string, string | number>) => Promise<void>;
+  onSubmit: (body: Record<string, string | number | null>) => Promise<void>;
 }) {
   const [form, setForm] = useState({
     creditor: "",
@@ -337,7 +310,7 @@ function AddModal({
         ...form,
         amount: Number(form.amount),
         due_date: form.due_date || null,
-      } as unknown as Record<string, string | number>);
+      });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
