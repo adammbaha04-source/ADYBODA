@@ -216,3 +216,7 @@ class Challenge(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+
+# Madeni Yangu (deni la mmiliki kwa mafundi na vifaa). Imeongezwa hapa ili Django iitambue modeli.
+from fleet.personal_debts import PersonalDebt, DebtPayment  # noqa: E402, F401
