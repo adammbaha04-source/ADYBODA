@@ -6,12 +6,13 @@ from django.db.models import Sum
 
 
 class PersonalDebt(models.Model):
-    """Deni la mmiliki kwa fundi au muuzaji wa vifaa (sio deni la dereva)."""
+    """Deni la mmiliki: service, malipo ya serikali, fundi au mengineyo."""
 
     CATEGORY_CHOICES = [
-        ("service", "Service"),
-        ("fundi", "Fundi"),
-        ("vifaa", "Vifaa"),
+        ("service", "Madeni ya Service"),
+        ("serikali", "Malipo ya Serikali"),
+        ("fundi", "Madeni ya Fundi"),
+        ("mengineyo", "Madeni Mengineyo"),
     ]
 
     owner = models.ForeignKey(
@@ -19,7 +20,7 @@ class PersonalDebt(models.Model):
         on_delete=models.CASCADE,
         related_name="personal_debts",
     )
-    creditor = models.CharField("Mdai (fundi/muuzaji)", max_length=120)
+    creditor = models.CharField("Mdai (fundi/muuzaji/taasisi)", max_length=120)
     vehicle_plate = models.CharField("Gari", max_length=20, blank=True)
     category = models.CharField(
         "Aina", max_length=20, choices=CATEGORY_CHOICES, default="fundi"
