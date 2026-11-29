@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { request } from "./api";
 import "./MadeniYanguPage.css";
 
@@ -36,27 +36,37 @@ interface Summary {
   by_category: Record<string, { total: number; balance: number; count: number }>;
 }
 
-const CATEGORIES: Record<string, { label: string; icon: string; color: string }> = {
-  service: { label: "Service", icon: "🔧", color: "#2563eb" },
-  fundi: { label: "Fundi", icon: "⚙️", color: "#dc2626" },
-  vifaa: { label: "Vifaa", icon: "🛠️", color: "#7c3aed" },
-};
+const CATEGORIES = [
+  { key: "service", label: "Madeni ya Service", sub: "Matengenezo na huduma za Bajaj", tile: "tile-blue", icon: "🔧" },
+  { key: "serikali", label: "Malipo ya Serikali", sub: "TRA, Bima, LATRA, Maegesho na Wrong Parking", tile: "tile-green", icon: "🏛️" },
+  { key: "fundi", label: "Madeni ya Fundi", sub: "Huduma za fundi na urekebishaji", tile: "tile-orange", icon: "👷" },
+  { key: "mengineyo", label: "Madeni Mengineyo", sub: "Madeni mengineyo yote", tile: "tile-purple", icon: "💬" },
+];
 
-const STATUS_LABEL: Record<DebtStatus, string> = {
-  unpaid: "Haijalipwa",
-  partial: "Imelipwa sehemu",
-  paid: "Imelipwa",
-};
+// Taasisi za serikali zinazoonekana kwenye design
+const INSTITUTIONS = [
+  { name: "TRA", cls: "chip-tra" },
+  { name: "Bima", cls: "chip-bima" },
+  { name: "LATRA", cls: "chip-latra" },
+  { name: "Maegesho", cls: "chip-park" },
+  { name: "Wrong Parking", cls: "chip-noparking" },
+];
 
 const fmt = (n: number) => `TSh ${n.toLocaleString("en-US")}`;
 const today = () => new Date().toISOString().slice(0, 10);
+// yyyy-mm-dd -> dd-mm-yyyy, kama kwenye design
+const fmtDate = (iso: string) => {
+  const [y, m, d] = iso.split("-");
+  return `${d}-${m}-${y}`;
+};
+const plural = (n: number) => (n === 1 || n === 0 ? "deni" : "madeni");
 
 export default function MadeniYanguPage() {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [filter, setFilter] = useState<string>("all");
-  const [payingDebt, setPayingDebt] = useState<Debt | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const [paying, setPaying] = useState<Debt | null>(null);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -77,157 +87,190 @@ export default function MadeniYanguPage() {
     load();
   }, [load]);
 
-  const visible = debts
-    .filter((d) => filter === "all" || d.category === filter)
-    .sort((a, b) => Number(b.balance > 0) - Number(a.balance > 0));
+  // Madeni yenye salio, yaliyopangwa kwa tarehe ya mwisho ya karibu kwanza
+  const unpaid = useMemo(
+    () =>
+      debts
+        .filter((d) => d.balance > 0)
+        .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999")),
+    [debts]
+  );
+
+  const nextDue = unpaid.find((d) => d.due_date)?.due_date ?? null;
+  const list = active ? unpaid.filter((d) => d.category === active) : unpaid;
+  const overdueCount = summary?.overdue_count ?? 0;
 
   return (
-    <div className="madeni-page">
-      <header className="madeni-header">
-        <h1>Madeni Yangu</h1>
-        <p>Simamia madeni yako kwa urahisi</p>
-      </header>
+    <div className="madeni">
+      <h1 className="madeni-title">Madeni Yangu</h1>
 
       {error && <div className="madeni-error">{error}</div>}
 
       {summary && (
-        <section className="madeni-hero">
-          <div className="hero-main">
+        <section className="hero">
+          <div className="hero-left">
             <span>Jumla ya Madeni</span>
-            <strong>{fmt(summary.total)}</strong>
-            <small>Madeni {debts.length}</small>
+            <strong>{fmt(summary.balance)}</strong>
+            <em className="hero-due">
+              📅 Hadi: {nextDue ? fmtDate(nextDue) : "Hakuna tarehe"}
+            </em>
           </div>
-          <div className="hero-side">
-            <div>
-              <span>Yamelipwa</span>
-              <strong>{fmt(summary.paid)}</strong>
-            </div>
-            <div>
-              <span>Yaliyobaki</span>
-              <strong>{fmt(summary.balance)}</strong>
-            </div>
-          </div>
+          <div className="hero-wallet" aria-hidden>💳</div>
         </section>
       )}
 
       {summary && (
-        <section className="madeni-alerts">
-          <div className="alert alert-red">
-            <span>Yaliyochelewa</span>
-            <strong>{summary.overdue_count}</strong>
+        <section className="alerts">
+          <div className={`alert ${overdueCount > 0 ? "alert-bad" : "alert-ok"}`}>
+            <span className="alert-icon">{overdueCount > 0 ? "!" : "✓"}</span>
+            <div>
+              <small>Yaliyochelewa</small>
+              <div className="alert-row">
+                <b className={overdueCount > 0 ? "num-red" : ""}>{overdueCount}</b>
+                <i className="pill pill-red">{overdueCount > 0 ? overdueCount : "Hakuna"}</i>
+              </div>
+            </div>
           </div>
-          <div className="alert alert-amber">
-            <span>Yanasubiri kulipwa</span>
-            <strong>{summary.pending_count}</strong>
+          <div className="alert alert-warn">
+            <span className="alert-icon">⚠</span>
+            <div>
+              <small>Yanasubiri kulipwa</small>
+              <div className="alert-row">
+                <b className="num-orange">{summary.pending_count}</b>
+                <i className="pill pill-orange">{fmt(summary.balance)}</i>
+              </div>
+            </div>
           </div>
         </section>
       )}
 
-      <section>
-        <h2 className="section-title">Aina za Madeni</h2>
-        <div className="category-grid">
-          {Object.entries(CATEGORIES).map(([key, cat]) => {
-            const c = summary?.by_category[key];
-            return (
-              <button
-                key={key}
-                className={`category-card ${filter === key ? "active" : ""}`}
-                style={{ borderColor: cat.color }}
-                onClick={() => setFilter(filter === key ? "all" : key)}
-              >
-                <span className="cat-icon" style={{ background: cat.color }}>
-                  {cat.icon}
-                </span>
-                <span className="cat-name">{cat.label}</span>
-                <span className="cat-amount">{fmt(c?.balance ?? 0)}</span>
-                <span className="cat-count">{c?.count ?? 0} madeni</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <div className="section-head">
+        <h2>Aina za Madeni</h2>
+        <span className="section-line" />
+      </div>
 
-      <section>
-        <div className="list-head">
-          <h2 className="section-title">
-            {filter === "all" ? "Madeni Yote" : CATEGORIES[filter].label}
-          </h2>
-          {filter !== "all" && (
-            <button className="link-btn" onClick={() => setFilter("all")}>
-              Onyesha yote
+      <section className="cats">
+        {CATEGORIES.map((c) => {
+          const t = summary?.by_category[c.key];
+          const count = t?.count ?? 0;
+          return (
+            <button
+              key={c.key}
+              className={`cat ${active === c.key ? "cat-active" : ""}`}
+              onClick={() => setActive(active === c.key ? null : c.key)}
+            >
+              <span className={`cat-tile ${c.tile}`}>{c.icon}</span>
+              <span className="cat-body">
+                <strong>{c.label}</strong>
+                <small>{c.sub}</small>
+                <i className="pill pill-blue">{count} {plural(count)}</i>
+                {c.key === "serikali" && (
+                  <span className="inst-row">
+                    {INSTITUTIONS.map((i) => (
+                      <span key={i.name} className={`inst ${i.cls}`} title={i.name}>
+                        {i.name.slice(0, 2).toUpperCase()}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <span className="cat-amount">{fmt(t?.balance ?? 0)}</span>
+              <span className="cat-arrow">›</span>
             </button>
-          )}
-        </div>
-
-        {visible.length === 0 && <p className="empty">Hakuna deni kwenye kundi hili.</p>}
-
-        {visible.map((d) => (
-          <article key={d.id} className="debt-card">
-            <div className="debt-top">
-              <div>
-                <strong>{d.creditor}</strong>
-                <small>
-                  {CATEGORIES[d.category]?.label ?? d.category}
-                  {d.vehicle_plate && ` • ${d.vehicle_plate}`}
-                  {d.description && ` • ${d.description}`}
-                </small>
-                <small>Tarehe: {d.date_incurred}</small>
-                {d.due_date && <small>Mwisho: {d.due_date}</small>}
-              </div>
-              <div className="debt-amount">
-                <strong>{fmt(d.balance)}</strong>
-                <span className={`pill pill-${d.status}`}>{STATUS_LABEL[d.status]}</span>
-                {d.is_overdue && <span className="pill pill-overdue">Imechelewa</span>}
-              </div>
-            </div>
-            <div className="debt-bottom">
-              <small>
-                Jumla {fmt(d.amount)} • Imelipwa {fmt(d.paid_total)}
-              </small>
-              {d.balance > 0 && (
-                <button className="pay-btn" onClick={() => setPayingDebt(d)}>
-                  Lipa Sasa
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
+          );
+        })}
       </section>
 
-      <button className="add-btn" onClick={() => setShowAdd(true)}>
-        + Ongeza Deni Jipya
+      <div className="warn-banner">
+        <span className="warn-i">i</span>
+        <div>
+          <strong>Ujumbe Muhimu</strong>
+          <small>Lipa madeni yako kwa wakati ili kuepuka adhabu na kufungiwa huduma.</small>
+        </div>
+        <span className="warn-shield">🛡️</span>
+      </div>
+
+      <button
+        className="pay-main"
+        disabled={unpaid.length === 0}
+        onClick={() => setPaying(unpaid[0])}
+      >
+        💳 {unpaid.length === 0 ? "Hakuna deni la kulipa" : "Lipa Sasa →"}
       </button>
 
-      {payingDebt && (
+      <div className="section-head">
+        <h2>{active ? CATEGORIES.find((c) => c.key === active)?.label : "Madeni Yanayosubiri"}</h2>
+        {active && (
+          <button className="link" onClick={() => setActive(null)}>Onyesha yote</button>
+        )}
+      </div>
+
+      {list.length === 0 && <p className="empty">Hakuna deni linalosubiri kulipwa.</p>}
+
+      {list.map((d) => {
+        const cat = CATEGORIES.find((c) => c.key === d.category);
+        return (
+          <article key={d.id} className="debt">
+            <span className={`debt-tile ${cat?.tile ?? "tile-purple"}`}>{cat?.icon ?? "💬"}</span>
+            <div className="debt-body">
+              <strong>{d.creditor}</strong>
+              <small>
+                {d.description && `${d.description} • `}
+                {d.vehicle_plate && `${d.vehicle_plate} • `}
+                Tarehe {fmtDate(d.date_incurred)}
+              </small>
+              <div className="debt-meta">
+                {d.due_date && <span>⏰ {fmtDate(d.due_date)}</span>}
+                {d.is_overdue ? (
+                  <i className="pill pill-red">Imechelewa</i>
+                ) : (
+                  <i className={`pill ${d.status === "partial" ? "pill-orange" : "pill-blue"}`}>
+                    {d.status === "partial" ? "Imelipwa sehemu" : "Haijalipwa"}
+                  </i>
+                )}
+              </div>
+            </div>
+            <div className="debt-right">
+              <b>{fmt(d.balance)}</b>
+              <button className="pay-small" onClick={() => setPaying(d)}>Lipa</button>
+            </div>
+          </article>
+        );
+      })}
+
+      <button className="add-main" onClick={() => setAdding(true)}>+ Ongeza Deni Jipya</button>
+
+      {paying && (
         <PayModal
-          debt={payingDebt}
-          onClose={() => setPayingDebt(null)}
+          debt={paying}
+          onClose={() => setPaying(null)}
           onSubmit={async (body) => {
-            await request(`/personal-debts/${payingDebt.id}/pay/`, {
+            await request(`/personal-debts/${paying.id}/pay/`, {
               method: "POST",
               body: JSON.stringify(body),
             });
-            setPayingDebt(null);
+            setPaying(null);
             load();
           }}
         />
       )}
 
-      {showAdd && (
+      {adding && (
         <AddModal
-          onClose={() => setShowAdd(false)}
+          onClose={() => setAdding(false)}
           onSubmit={async (body) => {
-            await request("/personal-debts/", {
-              method: "POST",
-              body: JSON.stringify(body),
-            });
-            setShowAdd(false);
+            await request("/personal-debts/", { method: "POST", body: JSON.stringify(body) });
+            setAdding(false);
             load();
           }}
         />
       )}
     </div>
   );
+}
+
+function errorText(e: unknown): string {
+  return (e as Error).message || "Kitu kimeenda vibaya. Jaribu tena.";
 }
 
 function PayModal({
@@ -251,7 +294,7 @@ function PayModal({
     try {
       await onSubmit({ amount: Number(amount), paid_on: paidOn, note });
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -273,7 +316,7 @@ function PayModal({
         <input value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {err && <div className="madeni-error">{err}</div>}
-      <button className="submit-btn" disabled={busy} onClick={submit}>
+      <button className="submit" disabled={busy} onClick={submit}>
         {busy ? "Inahifadhi..." : "Thibitisha Malipo"}
       </button>
     </Modal>
@@ -287,32 +330,35 @@ function AddModal({
   onClose: () => void;
   onSubmit: (body: Record<string, string | number | null>) => Promise<void>;
 }) {
-  const [form, setForm] = useState({
-    creditor: "",
-    category: "fundi",
-    vehicle_plate: "",
-    description: "",
-    amount: "",
-    date_incurred: today(),
-    due_date: "",
-  });
+  const [category, setCategory] = useState("fundi");
+  const [institution, setInstitution] = useState("TRA");
+  const [creditor, setCreditor] = useState("");
+  const [vehiclePlate, setVehiclePlate] = useState("");
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [dateIncurred, setDateIncurred] = useState(today());
+  const [dueDate, setDueDate] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setForm({ ...form, [key]: e.target.value });
+  const isGov = category === "serikali";
+  const finalCreditor = isGov ? institution : creditor.trim();
 
   const submit = async () => {
     setErr("");
     setBusy(true);
     try {
       await onSubmit({
-        ...form,
-        amount: Number(form.amount),
-        due_date: form.due_date || null,
+        creditor: finalCreditor,
+        category,
+        vehicle_plate: vehiclePlate.trim(),
+        description: description.trim(),
+        amount: Number(amount),
+        date_incurred: dateIncurred,
+        due_date: dueDate || null,
       });
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -321,41 +367,50 @@ function AddModal({
   return (
     <Modal title="Ongeza Deni Jipya" onClose={onClose}>
       <label>
-        Mdai (fundi/muuzaji)
-        <input value={form.creditor} onChange={set("creditor")} />
-      </label>
-      <label>
         Aina
-        <select value={form.category} onChange={set("category")}>
-          {Object.entries(CATEGORIES).map(([k, c]) => (
-            <option key={k} value={k}>
-              {c.label}
-            </option>
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {CATEGORIES.map((c) => (
+            <option key={c.key} value={c.key}>{c.label}</option>
           ))}
         </select>
       </label>
+      {isGov ? (
+        <label>
+          Taasisi
+          <select value={institution} onChange={(e) => setInstitution(e.target.value)}>
+            {INSTITUTIONS.map((i) => (
+              <option key={i.name} value={i.name}>{i.name}</option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <label>
+          Mdai (fundi/muuzaji)
+          <input value={creditor} onChange={(e) => setCreditor(e.target.value)} />
+        </label>
+      )}
       <label>
         Gari (si lazima)
-        <input value={form.vehicle_plate} onChange={set("vehicle_plate")} />
+        <input value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} />
       </label>
       <label>
         Maelezo
-        <input value={form.description} onChange={set("description")} />
+        <input value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <label>
         Kiasi (TSh)
-        <input type="number" min={1} value={form.amount} onChange={set("amount")} />
+        <input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
       <label>
         Tarehe ya deni
-        <input type="date" value={form.date_incurred} onChange={set("date_incurred")} />
+        <input type="date" value={dateIncurred} onChange={(e) => setDateIncurred(e.target.value)} />
       </label>
       <label>
         Tarehe ya mwisho ya kulipa (si lazima)
-        <input type="date" value={form.due_date} onChange={set("due_date")} />
+        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
       </label>
       {err && <div className="madeni-error">{err}</div>}
-      <button className="submit-btn" disabled={busy || !form.creditor || !form.amount} onClick={submit}>
+      <button className="submit" disabled={busy || !finalCreditor || !amount} onClick={submit}>
         {busy ? "Inahifadhi..." : "Hifadhi Deni"}
       </button>
     </Modal>
@@ -376,9 +431,7 @@ function Modal({
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="close-btn" onClick={onClose} aria-label="Funga">
-            ×
-          </button>
+          <button className="close" onClick={onClose} aria-label="Funga">×</button>
         </div>
         <div className="modal-body">{children}</div>
       </div>
