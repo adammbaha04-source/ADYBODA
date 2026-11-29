@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { createService, deleteRecord, listServices } from "./api";
+import { createService, deleteRecord, listServices, request } from "./api";
 import { monthLabel, todayYMD, tsh } from "./format";
 import { Bar, Pie, type Slice } from "./Charts";
 import type { ServiceRecord, Vehicle } from "./types";
@@ -30,6 +30,7 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
   const [unit, setUnit] = useState("");
   const [seller, setSeller] = useState("");
   const [note, setNote] = useState("");
+  const [paid, setPaid] = useState(true);
 
   async function load() {
     try {
@@ -62,12 +63,33 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
     e.preventDefault();
     const targets = chombo === "ALL" ? vehicles : vehicles.filter((v) => String(v.id) === chombo);
     if (!targets.length) { setError("Chagua chombo."); return; }
+    const qty = Number(count) || 1;
+    const unitPrice = Number(unit) || 0;
+    if (!paid && unitPrice <= 0) { setError("Weka bei ya kimoja ili deni lirekodiwe."); return; }
     try {
+      // 1. Rekodi service kwa kila chombo
       await Promise.all(targets.map((v) => createService(v.id, {
-        day, tool: tool.trim(), count: Number(count) || 1, unit_price: Number(unit) || 0,
+        day, tool: tool.trim(), count: qty, unit_price: unitPrice,
         seller: seller.trim(), note: note.trim(),
       })));
-      setNotice(chombo === "ALL" ? "Service imehifadhiwa kwa vyombo vyote." : "Service imehifadhiwa.");
+      // 2. Haijalipwa: deni linaingia Madeni Yangu, kwa kila chombo
+      if (!paid) {
+        await Promise.all(targets.map((v) => request("/personal-debts/", {
+          method: "POST",
+          body: JSON.stringify({
+            creditor: seller.trim() || "Muuzaji (haijajazwa)",
+            vehicle_plate: v.name,
+            category: "service",
+            description: tool.trim(),
+            amount: qty * unitPrice,
+            date_incurred: day,
+          }),
+        })));
+      }
+      setNotice(
+        (chombo === "ALL" ? "Service imehifadhiwa kwa vyombo vyote." : "Service imehifadhiwa.") +
+        (paid ? "" : " Deni limerekodiwa kwenye Madeni Yangu.")
+      );
       setTool(""); setUnit(""); setSeller(""); setNote(""); setCount("1");
       setAdding(false);
       load();
@@ -131,6 +153,14 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
             <label>Bei ya Kimoja (TSh)<input type="number" inputMode="numeric" min={0} value={unit} onChange={(e) => setUnit(e.target.value)} /></label>
             <label>Muuzaji<input value={seller} onChange={(e) => setSeller(e.target.value)} placeholder="Jina la muuzaji" /></label>
             <label>Maelezo<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Maelezo ya ziada" /></label>
+            <div className="sv-pay">
+              <span>Malipo</span>
+              <div className="sv-seg">
+                <button type="button" className={paid ? "on" : ""} onClick={() => setPaid(true)}>Imelipwa Cash</button>
+                <button type="button" className={!paid ? "on" : ""} onClick={() => setPaid(false)}>Haijalipwa</button>
+              </div>
+              {!paid && <small>Deni litaingia kwenye Madeni Yangu.</small>}
+            </div>
             <p className="hint">Jumla: {tsh(formTotal)}{chombo === "ALL" ? ` (vyombo ${vehicles.length})` : ""}</p>
             <button type="submit">Hifadhi</button>
             <button type="button" className="ghost" onClick={() => setAdding(false)}>Sitisha</button>
@@ -180,4 +210,11 @@ const CSS = `
 .sv-pick{flex:1;min-width:0;margin:0;font-size:12px;font-weight:700;color:#3b5a8c}
 .sv-pick select{display:block;width:100%;margin-top:4px;height:46px;border-radius:14px}
 .sv-add{flex:none;width:auto;height:46px;padding:0 16px;border:0;border-radius:14px;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 6px 14px rgba(5,150,105,.3);cursor:pointer}
+.sv-pay{margin:10px 0 4px;font-size:13px;font-weight:600;color:#334155}
+.sv-pay>span{display:block;margin-bottom:6px}
+.sv-pay small{display:block;margin-top:6px;font-size:12px;font-weight:500;color:#b45309}
+.sv-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sv-seg button{height:44px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;font-size:14px;cursor:pointer}
+.sv-seg button.on{border-color:transparent;color:#fff;background:linear-gradient(135deg,#34d399,#059669)}
+.sv-seg button:nth-child(2).on{background:linear-gradient(135deg,#f97316,#ea580c)}
 `;
