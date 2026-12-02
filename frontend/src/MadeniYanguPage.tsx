@@ -97,8 +97,36 @@ export default function MadeniYanguPage() {
   );
 
   const nextDue = unpaid.find((d) => d.due_date)?.due_date ?? null;
-  const list = active ? unpaid.filter((d) => d.category === active) : unpaid;
   const overdueCount = summary?.overdue_count ?? 0;
+
+  // Rekodi zote za aina iliyochaguliwa (zilizolipwa na ambazo hazijalipwa), mpya kwanza
+  const inCategory = active
+    ? debts
+        .filter((d) => d.category === active)
+        .sort((a, b) => b.date_incurred.localeCompare(a.date_incurred))
+    : [];
+  const categoryBalance = inCategory.reduce((sum, d) => sum + d.balance, 0);
+
+  // Majina ya safu kwa kila aina: [kifaa/maelezo, muuzaji/mdai]
+  const HEAD: Record<string, [string, string]> = {
+    service: ["Kifaa", "Muuzaji"],
+    serikali: ["Maelezo", "Taasisi"],
+    fundi: ["Kazi", "Fundi"],
+    mengineyo: ["Maelezo", "Mdai"],
+  };
+
+  const statusLabel = (d: Debt) => {
+    if (d.is_overdue) return "Imechelewa";
+    if (d.status === "paid") return "Imelipwa";
+    if (d.status === "partial") return "Imelipwa sehemu";
+    return "Haijalipwa";
+  };
+  const statusClass = (d: Debt) => {
+    if (d.is_overdue) return "mn-pill-red";
+    if (d.status === "paid") return "mn-pill-green";
+    if (d.status === "partial") return "mn-pill-orange";
+    return "mn-pill-blue";
+  };
 
   return (
     <div className="madeni">
@@ -205,38 +233,71 @@ export default function MadeniYanguPage() {
         )}
       </div>
 
-      {list.length === 0 && <p className="mn-empty">Hakuna deni linalosubiri kulipwa.</p>}
-
-      {list.map((d) => {
-        const cat = CATEGORIES.find((c) => c.key === d.category);
-        return (
-          <article key={d.id} className="mn-debt">
-            <span className={`mn-debt-tile ${cat?.tile ?? "mn-tile-purple"}`}>{cat?.icon ?? "💬"}</span>
-            <div className="mn-debt-body">
-              <strong>{d.creditor}</strong>
-              <small>
-                {d.description && `${d.description} • `}
-                {d.vehicle_plate && `${d.vehicle_plate} • `}
-                Tarehe {fmtDate(d.date_incurred)}
-              </small>
-              <div className="mn-debt-meta">
-                {d.due_date && <span>⏰ {fmtDate(d.due_date)}</span>}
-                {d.is_overdue ? (
-                  <i className="mn-pill mn-pill-red">Imechelewa</i>
-                ) : (
-                  <i className={`mn-pill ${d.status === "partial" ? "mn-pill-orange" : "mn-pill-blue"}`}>
-                    {d.status === "partial" ? "Imelipwa sehemu" : "Haijalipwa"}
-                  </i>
-                )}
-              </div>
-            </div>
-            <div className="mn-debt-right">
-              <b>{fmt(d.balance)}</b>
-              <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
-            </div>
-          </article>
-        );
-      })}
+      {active ? (
+        <div className="mn-tablewrap">
+          <table className="mn-table">
+            <thead>
+              <tr>
+                <th>Tarehe</th>
+                <th>{HEAD[active][0]}</th>
+                <th>Deni</th>
+                <th>Hali</th>
+                <th>{HEAD[active][1]}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {inCategory.map((d) => (
+                <tr key={d.id}>
+                  <td>{fmtDate(d.date_incurred)}</td>
+                  <td>{d.description || "-"}</td>
+                  <td>{fmt(d.amount)}</td>
+                  <td><i className={`mn-pill ${statusClass(d)}`}>{statusLabel(d)}</i></td>
+                  <td>{d.creditor}</td>
+                  <td>
+                    {d.balance > 0 && (
+                      <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {inCategory.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td colSpan={2}>Jumla iliyobaki</td>
+                  <td colSpan={4}><b>{fmt(categoryBalance)}</b></td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+          {inCategory.length === 0 && <p className="mn-empty">Hakuna records kwenye kundi hili.</p>}
+        </div>
+      ) : (
+        <>
+          {unpaid.length === 0 && <p className="mn-empty">Hakuna deni linalosubiri kulipwa.</p>}
+          {unpaid.map((d) => {
+            const cat = CATEGORIES.find((c) => c.key === d.category);
+            return (
+              <article key={d.id} className="mn-debt">
+                <span className={`mn-debt-tile ${cat?.tile ?? "mn-tile-purple"}`}>{cat?.icon ?? "💬"}</span>
+                <div className="mn-debt-body">
+                  <strong>{d.creditor}</strong>
+                  <small>
+                    {d.description && `${d.description} • `}
+                    {d.vehicle_plate && `${d.vehicle_plate} • `}
+                    Tarehe {fmtDate(d.date_incurred)}
+                  </small>
+                </div>
+                <div className="mn-debt-right">
+                  <b>{fmt(d.balance)}</b>
+                  <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
+                </div>
+              </article>
+            );
+          })}
+        </>
+      )}
 
       <button className="mn-add-main" onClick={() => setAdding(true)}>+ Ongeza Deni Jipya</button>
 
