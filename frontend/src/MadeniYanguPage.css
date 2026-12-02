@@ -557,3 +557,56 @@
 .mn-madeni .mn-section-head {
   margin: 18px 0 12px;
 }
+
+/* Ukurasa wa aina iliyochaguliwa */
+.mn-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 4px;
+}
+
+.mn-detail-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0b2a6b;
+}
+
+.mn-back {
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0b2a6b;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  cursor: pointer;
+}
+
+.mn-detail-sub {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.mn-detail-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border-radius: 20px;
+  color: #fff;
+  background: linear-gradient(120deg, #0b5cff 0%, #0a3fd1 55%, #0a2a7a 100%);
+}
+
+.mn-detail-total span {
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+.mn-detail-total strong {
+  font-size: 22px;
+}

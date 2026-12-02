@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { request } from "./api";
 import "./MadeniYanguPage.css";
 
@@ -68,7 +68,6 @@ export default function MadeniYanguPage() {
   const [paying, setPaying] = useState<Debt | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
-  const tableRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -88,10 +87,6 @@ export default function MadeniYanguPage() {
     load();
   }, [load]);
 
-  // Ukibofya kadi ya aina, jedwali linashuka hapo hapo
-  useEffect(() => {
-    if (active) tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [active]);
 
   // Madeni yenye salio, yaliyopangwa kwa tarehe ya mwisho ya karibu kwanza
   const unpaid = useMemo(
@@ -134,8 +129,97 @@ export default function MadeniYanguPage() {
     return "mn-pill-blue";
   };
 
+  const modals = (
+    <>
+      {paying && (
+        <PayModal
+          debt={paying}
+          onClose={() => setPaying(null)}
+          onSubmit={async (body) => {
+            await request(`/personal-debts/${paying.id}/pay/`, {
+              method: "POST",
+              body: JSON.stringify(body),
+            });
+            setPaying(null);
+            load();
+          }}
+        />
+      )}
+
+      {adding && (
+        <AddModal
+          onClose={() => setAdding(false)}
+          onSubmit={async (body) => {
+            await request("/personal-debts/", { method: "POST", body: JSON.stringify(body) });
+            setAdding(false);
+            load();
+          }}
+        />
+      )}
+    </>
+  );
+
+  if (active) {
+    const meta = CATEGORIES.find((c) => c.key === active);
+    return (
+      <div className="mn-madeni">
+        <div className="mn-detail-head">
+          <button className="mn-back" onClick={() => setActive(null)}>‹ Rudi</button>
+          <h1 className="mn-detail-title">{meta?.label}</h1>
+        </div>
+        <p className="mn-detail-sub">{meta?.sub}</p>
+
+        <div className="mn-detail-total">
+          <span>Salio lililobaki</span>
+          <strong>{fmt(categoryBalance)}</strong>
+        </div>
+
+        <div className="mn-tablewrap">
+          <table className="mn-table">
+            <thead>
+              <tr>
+                <th>Tarehe</th>
+                <th>{HEAD[active][0]}</th>
+                <th>Deni</th>
+                <th>Hali</th>
+                <th>{HEAD[active][1]}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {inCategory.map((d) => (
+                <tr key={d.id}>
+                  <td>{fmtDate(d.date_incurred)}</td>
+                  <td>{d.description || "-"}</td>
+                  <td>{fmt(d.amount)}</td>
+                  <td><i className={`mn-pill ${statusClass(d)}`}>{statusLabel(d)}</i></td>
+                  <td>{d.creditor}</td>
+                  <td>
+                    {d.balance > 0 && (
+                      <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {inCategory.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td colSpan={2}>Jumla iliyobaki</td>
+                  <td colSpan={4}><b>{fmt(categoryBalance)}</b></td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+          {inCategory.length === 0 && <p className="mn-empty">Hakuna records kwenye kundi hili.</p>}
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
   return (
-    <div className="madeni">
+    <div className="mn-madeni">
       <h1 className="mn-madeni-title">Madeni Yangu</h1>
 
       {error && <div className="mn-madeni-error">{error}</div>}
@@ -215,55 +299,27 @@ export default function MadeniYanguPage() {
         })}
       </section>
 
-      <div className="mn-section-head">
-        <h2>{active ? CATEGORIES.find((c) => c.key === active)?.label : "Madeni Yanayosubiri"}</h2>
-        {active && (
-          <button className="mn-link" onClick={() => setActive(null)}>Onyesha yote</button>
-        )}
+      <div className="mn-warn-banner">
+        <span className="mn-warn-i">i</span>
+        <div>
+          <strong>Ujumbe Muhimu</strong>
+          <small>Lipa madeni yako kwa wakati ili kuepuka adhabu na kufungiwa huduma.</small>
+        </div>
+        <span className="mn-warn-shield">🛡️</span>
       </div>
 
-      {active ? (
-        <div className="mn-tablewrap" ref={tableRef}>
-          <table className="mn-table">
-            <thead>
-              <tr>
-                <th>Tarehe</th>
-                <th>{HEAD[active][0]}</th>
-                <th>Deni</th>
-                <th>Hali</th>
-                <th>{HEAD[active][1]}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {inCategory.map((d) => (
-                <tr key={d.id}>
-                  <td>{fmtDate(d.date_incurred)}</td>
-                  <td>{d.description || "-"}</td>
-                  <td>{fmt(d.amount)}</td>
-                  <td><i className={`mn-pill ${statusClass(d)}`}>{statusLabel(d)}</i></td>
-                  <td>{d.creditor}</td>
-                  <td>
-                    {d.balance > 0 && (
-                      <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            {inCategory.length > 0 && (
-              <tfoot>
-                <tr>
-                  <td colSpan={2}>Jumla iliyobaki</td>
-                  <td colSpan={4}><b>{fmt(categoryBalance)}</b></td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-          {inCategory.length === 0 && <p className="mn-empty">Hakuna records kwenye kundi hili.</p>}
-        </div>
-      ) : (
-        <>
+      <button
+        className="mn-pay-main"
+        disabled={unpaid.length === 0}
+        onClick={() => setPaying(unpaid[0])}
+      >
+        💳 {unpaid.length === 0 ? "Hakuna deni la kulipa" : "Lipa Sasa →"}
+      </button>
+
+      <div className="mn-section-head">
+        <h2>Madeni Yanayosubiri</h2>
+      </div>
+
           {unpaid.length === 0 && <p className="mn-empty">Hakuna deni linalosubiri kulipwa.</p>}
           {unpaid.map((d) => {
             const cat = CATEGORIES.find((c) => c.key === d.category);
@@ -285,53 +341,10 @@ export default function MadeniYanguPage() {
               </article>
             );
           })}
-        </>
-      )}
-
-      <div className="mn-warn-banner">
-        <span className="mn-warn-i">i</span>
-        <div>
-          <strong>Ujumbe Muhimu</strong>
-          <small>Lipa madeni yako kwa wakati ili kuepuka adhabu na kufungiwa huduma.</small>
-        </div>
-        <span className="mn-warn-shield">🛡️</span>
-      </div>
-
-      <button
-        className="mn-pay-main"
-        disabled={unpaid.length === 0}
-        onClick={() => setPaying(unpaid[0])}
-      >
-        💳 {unpaid.length === 0 ? "Hakuna deni la kulipa" : "Lipa Sasa →"}
-      </button>
 
       <button className="mn-add-main" onClick={() => setAdding(true)}>+ Ongeza Deni Jipya</button>
 
-      {paying && (
-        <PayModal
-          debt={paying}
-          onClose={() => setPaying(null)}
-          onSubmit={async (body) => {
-            await request(`/personal-debts/${paying.id}/pay/`, {
-              method: "POST",
-              body: JSON.stringify(body),
-            });
-            setPaying(null);
-            load();
-          }}
-        />
-      )}
-
-      {adding && (
-        <AddModal
-          onClose={() => setAdding(false)}
-          onSubmit={async (body) => {
-            await request("/personal-debts/", { method: "POST", body: JSON.stringify(body) });
-            setAdding(false);
-            load();
-          }}
-        />
-      )}
+      {modals}
     </div>
   );
 }
