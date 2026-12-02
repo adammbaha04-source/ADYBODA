@@ -542,3 +542,18 @@
   padding: 14px;
   margin: 0;
 }
+
+/* Vichwa vya sehemu: vinashinda CSS ya ukurasa wa Deni */
+.mn-madeni .mn-section-head h2 {
+  color: #fff;
+  background: #0b2a6b;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  padding: 9px 18px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.mn-madeni .mn-section-head {
+  margin: 18px 0 12px;
+}

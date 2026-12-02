@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { request } from "./api";
 import "./MadeniYanguPage.css";
 
@@ -68,6 +68,7 @@ export default function MadeniYanguPage() {
   const [paying, setPaying] = useState<Debt | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  const tableRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -86,6 +87,11 @@ export default function MadeniYanguPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Ukibofya kadi ya aina, jedwali linashuka hapo hapo
+  useEffect(() => {
+    if (active) tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [active]);
 
   // Madeni yenye salio, yaliyopangwa kwa tarehe ya mwisho ya karibu kwanza
   const unpaid = useMemo(
@@ -209,23 +215,6 @@ export default function MadeniYanguPage() {
         })}
       </section>
 
-      <div className="mn-warn-banner">
-        <span className="mn-warn-i">i</span>
-        <div>
-          <strong>Ujumbe Muhimu</strong>
-          <small>Lipa madeni yako kwa wakati ili kuepuka adhabu na kufungiwa huduma.</small>
-        </div>
-        <span className="mn-warn-shield">🛡️</span>
-      </div>
-
-      <button
-        className="mn-pay-main"
-        disabled={unpaid.length === 0}
-        onClick={() => setPaying(unpaid[0])}
-      >
-        💳 {unpaid.length === 0 ? "Hakuna deni la kulipa" : "Lipa Sasa →"}
-      </button>
-
       <div className="mn-section-head">
         <h2>{active ? CATEGORIES.find((c) => c.key === active)?.label : "Madeni Yanayosubiri"}</h2>
         {active && (
@@ -234,7 +223,7 @@ export default function MadeniYanguPage() {
       </div>
 
       {active ? (
-        <div className="mn-tablewrap">
+        <div className="mn-tablewrap" ref={tableRef}>
           <table className="mn-table">
             <thead>
               <tr>
@@ -298,6 +287,23 @@ export default function MadeniYanguPage() {
           })}
         </>
       )}
+
+      <div className="mn-warn-banner">
+        <span className="mn-warn-i">i</span>
+        <div>
+          <strong>Ujumbe Muhimu</strong>
+          <small>Lipa madeni yako kwa wakati ili kuepuka adhabu na kufungiwa huduma.</small>
+        </div>
+        <span className="mn-warn-shield">🛡️</span>
+      </div>
+
+      <button
+        className="mn-pay-main"
+        disabled={unpaid.length === 0}
+        onClick={() => setPaying(unpaid[0])}
+      >
+        💳 {unpaid.length === 0 ? "Hakuna deni la kulipa" : "Lipa Sasa →"}
+      </button>
 
       <button className="mn-add-main" onClick={() => setAdding(true)}>+ Ongeza Deni Jipya</button>
 
