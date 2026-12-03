@@ -36,6 +36,11 @@ interface Summary {
   by_category: Record<string, { total: number; balance: number; count: number }>;
 }
 
+interface Props {
+  /** Shown above the title on the category list only (e.g. the Debt tab navigation). */
+  header?: React.ReactNode;
+}
+
 const CATEGORIES = [
   { key: "service", label: "Madeni ya Service", sub: "Matengenezo na huduma za Bajaj", tile: "mn-tile-blue", icon: "🔧" },
   { key: "serikali", label: "Malipo ya Serikali", sub: "TRA, Bima, LATRA, Maegesho na Wrong Parking", tile: "mn-tile-green", icon: "🏛️" },
@@ -61,7 +66,7 @@ const fmtDate = (iso: string) => {
 };
 const plural = (n: number) => (n === 1 || n === 0 ? "deni" : "madeni");
 
-export default function MadeniYanguPage() {
+export default function MadeniYanguPage({ header }: Props) {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -86,7 +91,6 @@ export default function MadeniYanguPage() {
   useEffect(() => {
     load();
   }, [load]);
-
 
   // Madeni yenye salio, yaliyopangwa kwa tarehe ya mwisho ya karibu kwanza
   const unpaid = useMemo(
@@ -159,6 +163,7 @@ export default function MadeniYanguPage() {
     </>
   );
 
+  // Ukurasa wa record ya aina moja. Hakuna tab hapa, ni "Rudi" tu.
   if (active) {
     const meta = CATEGORIES.find((c) => c.key === active);
     return (
@@ -218,8 +223,11 @@ export default function MadeniYanguPage() {
     );
   }
 
+  // Orodha kuu ya Madeni Yangu. Tab za DebtPage zinaonekana hapa tu (kupitia `header`).
   return (
     <div className="mn-madeni">
+      {header}
+
       <h1 className="mn-madeni-title">Madeni Yangu</h1>
 
       {error && <div className="mn-madeni-error">{error}</div>}
@@ -320,27 +328,27 @@ export default function MadeniYanguPage() {
         <h2>Madeni Yanayosubiri</h2>
       </div>
 
-          {unpaid.length === 0 && <p className="mn-empty">Hakuna deni linalosubiri kulipwa.</p>}
-          {unpaid.map((d) => {
-            const cat = CATEGORIES.find((c) => c.key === d.category);
-            return (
-              <article key={d.id} className="mn-debt">
-                <span className={`mn-debt-tile ${cat?.tile ?? "mn-tile-purple"}`}>{cat?.icon ?? "💬"}</span>
-                <div className="mn-debt-body">
-                  <strong>{d.creditor}</strong>
-                  <small>
-                    {d.description && `${d.description} • `}
-                    {d.vehicle_plate && `${d.vehicle_plate} • `}
-                    Tarehe {fmtDate(d.date_incurred)}
-                  </small>
-                </div>
-                <div className="mn-debt-right">
-                  <b>{fmt(d.balance)}</b>
-                  <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
-                </div>
-              </article>
-            );
-          })}
+      {unpaid.length === 0 && <p className="mn-empty">Hakuna deni linalosubiri kulipwa.</p>}
+      {unpaid.map((d) => {
+        const cat = CATEGORIES.find((c) => c.key === d.category);
+        return (
+          <article key={d.id} className="mn-debt">
+            <span className={`mn-debt-tile ${cat?.tile ?? "mn-tile-purple"}`}>{cat?.icon ?? "💬"}</span>
+            <div className="mn-debt-body">
+              <strong>{d.creditor}</strong>
+              <small>
+                {d.description && `${d.description} • `}
+                {d.vehicle_plate && `${d.vehicle_plate} • `}
+                Tarehe {fmtDate(d.date_incurred)}
+              </small>
+            </div>
+            <div className="mn-debt-right">
+              <b>{fmt(d.balance)}</b>
+              <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
+            </div>
+          </article>
+        );
+      })}
 
       <button className="mn-add-main" onClick={() => setAdding(true)}>+ Ongeza Deni Jipya</button>
 

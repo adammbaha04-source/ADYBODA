@@ -382,11 +382,11 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
   );
 
   // Tab "Madeni Yangu": debts the owner owes to mafundi and suppliers. Separate from driver debts.
+  // The tab nav is passed in as a header, so it only shows on the list, not inside a category record.
   if (tab === "pending") {
     return (
       <div className="dm">
-        {tabNav}
-        <MadeniYanguPage />
+        <MadeniYanguPage header={tabNav} />
       </div>
     );
   }
