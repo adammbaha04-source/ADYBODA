@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { request } from "./api";
+import CategoryDetail from "./CategoryDetail";
 import "./MadeniYanguPage.css";
 
 type DebtStatus = "unpaid" | "partial" | "paid";
@@ -120,19 +121,6 @@ export default function MadeniYanguPage({ header }: Props) {
     mengineyo: ["Maelezo", "Mdai"],
   };
 
-  const statusLabel = (d: Debt) => {
-    if (d.is_overdue) return "Imechelewa";
-    if (d.status === "paid") return "Imelipwa";
-    if (d.status === "partial") return "Imelipwa sehemu";
-    return "Haijalipwa";
-  };
-  const statusClass = (d: Debt) => {
-    if (d.is_overdue) return "mn-pill-red";
-    if (d.status === "paid") return "mn-pill-green";
-    if (d.status === "partial") return "mn-pill-orange";
-    return "mn-pill-blue";
-  };
-
   const modals = (
     <>
       {paying && (
@@ -163,63 +151,21 @@ export default function MadeniYanguPage({ header }: Props) {
     </>
   );
 
-  // Ukurasa wa record ya aina moja. Hakuna tab hapa, ni "Rudi" tu.
+  // Ukurasa wa record ya aina moja: muundo mmoja kwa aina zote nne.
   if (active) {
     const meta = CATEGORIES.find((c) => c.key === active);
     return (
-      <div className="mn-madeni">
-        <div className="mn-detail-head">
-          <button className="mn-back" onClick={() => setActive(null)}>‹ Rudi</button>
-          <h1 className="mn-detail-title">{meta?.label}</h1>
-        </div>
-        <p className="mn-detail-sub">{meta?.sub}</p>
-
-        <div className="mn-detail-total">
-          <span>Salio lililobaki</span>
-          <strong>{fmt(categoryBalance)}</strong>
-        </div>
-
-        <div className="mn-tablewrap">
-          <table className="mn-table">
-            <thead>
-              <tr>
-                <th>Tarehe</th>
-                <th>{HEAD[active][0]}</th>
-                <th>Deni</th>
-                <th>Hali</th>
-                <th>{HEAD[active][1]}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {inCategory.map((d) => (
-                <tr key={d.id}>
-                  <td>{fmtDate(d.date_incurred)}</td>
-                  <td>{d.description || "-"}</td>
-                  <td>{fmt(d.amount)}</td>
-                  <td><i className={`mn-pill ${statusClass(d)}`}>{statusLabel(d)}</i></td>
-                  <td>{d.creditor}</td>
-                  <td>
-                    {d.balance > 0 && (
-                      <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            {inCategory.length > 0 && (
-              <tfoot>
-                <tr>
-                  <td colSpan={2}>Jumla iliyobaki</td>
-                  <td colSpan={4}><b>{fmt(categoryBalance)}</b></td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
-          {inCategory.length === 0 && <p className="mn-empty">Hakuna records kwenye kundi hili.</p>}
-        </div>
+      <>
+        <CategoryDetail
+          title={meta?.label ?? ""}
+          sub={meta?.sub ?? ""}
+          secondColumn={HEAD[active][0]}
+          debts={inCategory}
+          onBack={() => setActive(null)}
+          onPay={(d) => setPaying(d)}
+        />
         {modals}
-      </div>
+      </>
     );
   }
 

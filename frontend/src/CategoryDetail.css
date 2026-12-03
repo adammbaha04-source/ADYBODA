@@ -1,0 +1,330 @@
+/* Shared design for every debt category: service, serikali, fundi, mengineyo. */
+
+.cd {
+  padding: 12px 16px 32px;
+  color: #0b1f4d;
+  font-family: inherit;
+}
+
+.cd-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cd-back {
+  background: #ffffff;
+  border: none;
+  border-radius: 14px;
+  padding: 10px 16px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #0b1f4d;
+  box-shadow: 0 2px 6px rgba(11, 31, 77, 0.12);
+  cursor: pointer;
+}
+
+.cd-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #0a2a6b;
+}
+
+.cd-sub {
+  margin: 6px 0 16px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+/* Summary card: donut + legend on the left, total on the right */
+.cd-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 4px 14px rgba(11, 31, 77, 0.08);
+  margin-bottom: 14px;
+}
+
+.cd-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cd-donut {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+}
+
+.cd-donut-track {
+  fill: none;
+  stroke: #d9d9d9;
+  stroke-width: 16;
+}
+
+.cd-donut-paid {
+  fill: none;
+  stroke: #0a5cff;
+  stroke-width: 16;
+}
+
+.cd-donut-text {
+  font-size: 20px;
+  font-weight: 800;
+  fill: #0b1f4d;
+}
+
+.cd-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.cd-legend > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+}
+
+.cd-legend b {
+  grid-column: 2;
+  font-size: 15px;
+  color: #0b1f4d;
+}
+
+.cd-legend small {
+  grid-column: 2;
+  color: #4b5563;
+}
+
+.cd-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.cd-dot-blue {
+  background: #0a5cff;
+}
+
+.cd-dot-grey {
+  background: #d9d9d9;
+}
+
+.cd-summary-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  min-width: 120px;
+}
+
+.cd-summary-right span {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0a2a6b;
+}
+
+.cd-summary-right strong {
+  background: #0a2a6b;
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Two stat cards */
+.cd-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cd-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-radius: 20px;
+  padding: 14px;
+  color: #ffffff;
+  min-width: 0;
+  box-shadow: 0 6px 16px rgba(11, 31, 77, 0.15);
+}
+
+.cd-card span {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  display: block;
+}
+
+.cd-card strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+
+.cd-card small {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.cd-card-blue {
+  background: linear-gradient(135deg, #0a5cff, #0b3fb8);
+}
+
+.cd-card-orange {
+  background: linear-gradient(135deg, #ff9a1a, #f56a00);
+}
+
+.cd-card-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+/* Table: fixed layout so nothing is cut off on a phone */
+.cd-table {
+  background: #ffffff;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(11, 31, 77, 0.08);
+}
+
+.cd-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.cd-c-date { width: 22%; }
+.cd-c-item { width: 24%; }
+.cd-c-amount { width: 18%; }
+.cd-c-status { width: 18%; }
+.cd-c-deadline { width: 18%; }
+
+.cd-table thead th {
+  background: #0a2a6b;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 12px 6px;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.cd-table tbody td {
+  padding: 10px 6px;
+  border-top: 1px solid #e5e7eb;
+  vertical-align: middle;
+  word-break: break-word;
+}
+
+.cd-item {
+  display: block;
+  font-weight: 600;
+  color: #0b1f4d;
+}
+
+.cd-creditor {
+  display: block;
+  color: #6b7280;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.cd-deadline-cell {
+  text-align: center;
+}
+
+.cd-date {
+  display: block;
+  font-weight: 700;
+  color: #0b1f4d;
+  margin-bottom: 6px;
+}
+
+.cd-date.cd-late {
+  color: #dc2626;
+}
+
+.cd-table tfoot td {
+  background: #eef4ff;
+  border-top: 1px solid #d6e2fb;
+  padding: 12px 6px;
+  font-weight: 700;
+  color: #0b1f4d;
+}
+
+/* Status and deadline pills */
+.cd-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cd-blue { background: #dbeafe; color: #1d4ed8; }
+.cd-green { background: #dcfce7; color: #15803d; }
+.cd-orange { background: #ffedd5; color: #c2410c; }
+.cd-red { background: #fee2e2; color: #b91c1c; }
+.cd-pink { background: #fce7f3; color: #be185d; }
+.cd-grey { background: #e5e7eb; color: #374151; }
+
+.cd-pay {
+  display: block;
+  margin: 6px auto 0;
+  background: #0a5cff;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cd-empty {
+  text-align: center;
+  color: #6b7280;
+  padding: 24px 0;
+}
+
+@media (max-width: 380px) {
+  .cd-summary {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cd-summary-right {
+    min-width: 0;
+  }
+  .cd-table table {
+    font-size: 12px;
+  }
+}
