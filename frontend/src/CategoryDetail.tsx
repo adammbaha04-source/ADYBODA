@@ -14,14 +14,14 @@ export interface DetailDebt {
   is_overdue: boolean;
 }
 
-interface Props {
+interface Props<T extends DetailDebt> {
   title: string;
   sub: string;
   /** Header of the second column, e.g. "Kifaa", "Maelezo", "Kazi". */
   secondColumn: string;
-  debts: DetailDebt[];
+  debts: T[];
   onBack: () => void;
-  onPay: (d: DetailDebt) => void;
+  onPay: (d: T) => void;
 }
 
 type Tone = "blue" | "green" | "orange" | "red" | "pink" | "grey";
@@ -80,7 +80,14 @@ function Donut({ percent }: { percent: number }) {
   );
 }
 
-export default function CategoryDetail({ title, sub, secondColumn, debts, onBack, onPay }: Props) {
+export default function CategoryDetail<T extends DetailDebt>({
+  title,
+  sub,
+  secondColumn,
+  debts,
+  onBack,
+  onPay,
+}: Props<T>) {
   const today = localToday();
 
   const total = debts.reduce((a, d) => a + d.amount, 0);
