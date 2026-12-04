@@ -40,6 +40,22 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
     if (!searchOpen) setQuery("");
   }, [searchOpen]);
 
+  // Ctrl/Cmd + K opens global search; Escape closes the active overlay.
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+        setQuickOpen(false);
+      } else if (event.key === "Escape") {
+        setSearchOpen(false);
+        setQuickOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
   const results = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     if (!q) return [
@@ -47,7 +63,16 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
       ...menu.slice(0, 4).map((item) => ({ kind: "page" as const, label: item.label, hint: "Ukurasa", view: item.key })),
     ];
     return [
-      ...vehicles.filter((v) => v.name.toLocaleLowerCase().includes(q)).map((vehicle) => ({ kind: "vehicle" as const, label: vehicle.name, hint: "Gari", vehicle })),
+      ...vehicles.flatMap((vehicle) => {
+        const driver = vehicle.driver_periods?.find((period) =>
+          [period.driver_name, period.phone].some((value) => (value || "").toLocaleLowerCase().includes(q))
+        );
+        const searchable = [vehicle.name, vehicle.vehicle_type, String(vehicle.id)]
+          .some((value) => (value || "").toLocaleLowerCase().includes(q));
+        return searchable || driver
+          ? [{ kind: "vehicle" as const, label: vehicle.name, hint: driver ? `Gari · Dereva: ${driver.driver_name}` : `Gari · ${vehicle.vehicle_type || "Bajaji"}`, vehicle }]
+          : [];
+      }),
       ...menu.filter((m) => m.label.toLocaleLowerCase().includes(q) || m.key.toLocaleLowerCase().includes(q)).map((item) => ({ kind: "page" as const, label: item.label, hint: "Ukurasa", view: item.key })),
     ].slice(0, 12);
   }, [query, vehicles, menu]);
@@ -101,7 +126,7 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
           <section className="ux-search-modal">
             <div className="ux-search-box">
               <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" strokeWidth="2"/><path d="m16 16 5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
-              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tafuta gari au ukurasa..." aria-label="Tafuta gari au ukurasa"/>
+              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tafuta gari, dereva, simu au ukurasa..." aria-label="Tafuta gari, dereva, simu au ukurasa"/>
               <button type="button" onClick={() => setSearchOpen(false)} aria-label="Funga">Esc</button>
             </div>
             <div className="ux-search-meta">{query ? "Matokeo ya utafutaji" : "Vilivyotumika / kurasa"}</div>
@@ -118,7 +143,7 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
               ))}
               {results.length === 0 && <p className="ux-search-empty">Hakuna matokeo. Jaribu jina jingine.</p>}
             </div>
-            <div className="ux-search-foot">Utafutaji wa haraka wa magari na kurasa zinazopatikana kwenye akaunti yako.</div>
+            <div className="ux-search-foot">Utafutaji wa magari, aina ya chombo, dereva, namba ya simu na kurasa. Tumia Ctrl/⌘ + K kufungua haraka.</div>
           </section>
         </div>
       )}
