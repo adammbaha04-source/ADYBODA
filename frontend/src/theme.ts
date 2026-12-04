@@ -1,6 +1,6 @@
 // Appearance: background palettes and dark mode, applied from the user's saved settings.
 export const PALETTES: Record<string, [string, string, string]> = {
-  adybajaj: ["#6366f1", "#8b5cf6", "#ec4899"],
+  adybajaj: ["#102b50", "#f97316", "#f59e0b"],
   ocean: ["#0ea5e9", "#2563eb", "#06b6d4"],
   emerald: ["#065f46", "#10b981", "#14b8a6"],
   sunset: ["#ea580c", "#f97316", "#eab308"],
@@ -19,9 +19,8 @@ export function applyAppearance(p: { theme: string; background: string; accent: 
   root.style.setProperty("--accent", p.accent || pal[1]);
   const dark = p.theme === "dark";
   body.classList.toggle("theme-dark", dark);
-  body.style.backgroundColor = dark ? "#0b1020" : "#f3f4f8";
-  body.style.backgroundImage =
-    `radial-gradient(at 0% 0%, ${pal[0]}b3 0px, transparent 55%), radial-gradient(at 100% 100%, ${pal[2]}8c 0px, transparent 55%)`;
+  body.style.backgroundColor = dark ? "#0b1220" : "#f5f7fb";
+  body.style.backgroundImage = "none";
 }
 
 /** Resize a picked image to a small JPEG data URL so it stays well under the server limit. */
