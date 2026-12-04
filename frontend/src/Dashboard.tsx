@@ -16,6 +16,7 @@ import SettingsPage from "./SettingsPage";
 import Analytics from "./Analytics"; // <-- IMPORT MPYA YA ANALYTICS
 import AIChatPage from "./AIChatPage"; // <-- ChartBot kwenye menyu
 import FleetTools from "./FleetTools";
+import NotificationBell from "./NotificationBell";
 import PeriodBar from "./PeriodBar"; // <-- upau MMOJA wa mwezi/wiki
 import "./appbar.css"; // <-- muonekano mpya wa upau wa juu (menyu + picha)
 import type { Vehicle } from "./types";
@@ -127,7 +128,9 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           </svg>
         </button>
         <div className="ab-title">{menu.find((m) => m.key === view)?.label ?? ""}</div>
-        <div className="ab-user">
+        <div className="ab-actions">
+          <NotificationBell vehicles={vehicles} />
+          <div className="ab-user">
           <button type="button" className="ab-avatar" aria-label="Akaunti yangu" onClick={() => setAvatarOpen((v) => !v)}>
             {avatarSrc ? <img src={avatarSrc} alt="" /> : <span>{initial}</span>}
           </button>
@@ -140,6 +143,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
               <button className="am-item red" onClick={logout}>🚪 Logout</button>
             </div>
           )}
+          </div>
         </div>
       </header>
 
