@@ -31,11 +31,6 @@
 .scroll table{min-width:100%;width:max-content}
 .scroll thead th{position:sticky;top:0;z-index:2}
 .scroll tbody tr:focus-within td{background:#ecfeff}
-body.ux-compact .card,body.ux-compact .vcard{padding:12px}
-body.ux-compact .wrap{padding-top:9px;padding-bottom:9px}
-body.ux-compact .card{margin-top:9px}
-body.ux-compact .grid{gap:8px;margin-top:9px}
-body.ux-compact .row-line{padding:7px 0}
 body.theme-dark .ux-quick-sheet,body.theme-dark .ux-search-modal{background:#111827;color:#f1f5f9}
 body.theme-dark .ux-quick-item{background:#1f2937!important;color:#f1f5f9!important;border-color:#374151}
 body.theme-dark .ux-quick-item:hover,body.theme-dark .ux-search-results>button:hover{background:#273449!important}
