@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { addExpense, addMakato, deleteExpense, getExpenseSummary, listExpenses } from "./api";
 import { todayYMD, tsh } from "./format";
 import type { ExpenseSummary, PersonalExpense } from "./types";
@@ -100,6 +100,9 @@ export default function ExpensesPage({ month }: { month: string }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showVeh, setShowVeh] = useState(true);
+  const [recordQuery, setRecordQuery] = useState("");
+  const [recordPage, setRecordPage] = useState(1);
+  const pageSize = 8;
 
   const [day, setDay] = useState(todayYMD());
   const [category, setCategory] = useState("binafsi");
@@ -155,6 +158,19 @@ export default function ExpensesPage({ month }: { month: string }) {
   }
 
   const fee = feeFor(mType, Number(mTx) || 0);
+  const searchedItems = useMemo(() => {
+    const q = recordQuery.trim().toLocaleLowerCase();
+    return [...items]
+      .filter((x) => !q || [
+        x.day, CAT_LABEL[x.category] ?? x.category, x.note || "",
+        x.makato_type || "", String(x.amount)
+      ].some((value) => value.toLocaleLowerCase().includes(q)))
+      .sort((a, b) => b.day.localeCompare(a.day));
+  }, [items, recordQuery]);
+  const pageCount = Math.max(1, Math.ceil(searchedItems.length / pageSize));
+  const visibleItems = searchedItems.slice((recordPage - 1) * pageSize, recordPage * pageSize);
+  useEffect(() => { setRecordPage(1); }, [recordQuery, month]);
+  useEffect(() => { if (recordPage > pageCount) setRecordPage(pageCount); }, [recordPage, pageCount]);
 
   const total = summary?.total_personal ?? 0;
   const malipo = summary?.vehicle.malipo ?? 0;
@@ -301,18 +317,33 @@ export default function ExpensesPage({ month }: { month: string }) {
         </section>
       )}
 
-      <section className="card">
-        <h3>Orodha ya Matumizi</h3>
-        <ul className="list">
-          {items.length === 0 && <li className="empty">No expenses for this period</li>}
-          {items.map((x) => (
-            <li key={x.id}>
-              <span>{x.day} · {CAT_LABEL[x.category] ?? x.category}{x.category === "makato" && x.makato_type ? ` (${x.makato_type})` : ""}{x.note ? ` · ${x.note}` : ""}</span>
-              <b className={x.category === "makato" ? "purple" : "red"}>{tsh(x.amount)}</b>
-              <button className="danger" onClick={() => remove(x.id)}>Futa</button>
-            </li>
-          ))}
-        </ul>
+      <section className="card xp-record-card">
+        <div className="xp-record-head">
+          <div><h3>Orodha ya Matumizi</h3><small>{searchedItems.length} rekodi zimepatikana</small></div>
+          <input value={recordQuery} onChange={(e) => setRecordQuery(e.target.value)} placeholder="Tafuta tarehe, aina, kiasi..." aria-label="Tafuta matumizi" />
+        </div>
+        {searchedItems.length === 0 ? <p className="empty">Hakuna matumizi yanayolingana na utafutaji.</p> : (
+          <>
+            <div className="xp-table-wrap">
+              <table className="xp-record-table">
+                <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th><th>Hatua</th></tr></thead>
+                <tbody>{visibleItems.map((x) => (
+                  <tr key={x.id}>
+                    <td data-label="Tarehe">{x.day}</td>
+                    <td data-label="Aina"><b>{CAT_LABEL[x.category] ?? x.category}</b>{x.category === "makato" && x.makato_type ? ` · ${x.makato_type}` : ""}</td>
+                    <td data-label="Maelezo">{x.note || "—"}</td>
+                    <td data-label="Kiasi"><b className={x.category === "makato" ? "purple" : "red"}>{tsh(x.amount)}</b></td>
+                    <td data-label="Hatua"><button className="danger" onClick={() => remove(x.id)}>Futa</button></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <div className="xp-table-footer">
+              <small>Inaonyesha {(recordPage - 1) * pageSize + 1}–{Math.min(recordPage * pageSize, searchedItems.length)} kati ya {searchedItems.length}</small>
+              <div><button type="button" disabled={recordPage <= 1} onClick={() => setRecordPage((p) => p - 1)}>Nyuma</button><b>{recordPage} / {pageCount}</b><button type="button" disabled={recordPage >= pageCount} onClick={() => setRecordPage((p) => p + 1)}>Mbele</button></div>
+            </div>
+          </>
+        )}
       </section>
     </>
   );
@@ -373,6 +404,19 @@ const CSS = `
 .xp-all-t small{display:block;font-size:11px;font-style:italic;color:#c7d8fa}
 .xp-all-amt{flex:none;padding:10px 14px;border-radius:999px;font-size:17px;font-weight:800;color:#0b2a5b;background:linear-gradient(90deg,#f59e0b,#fbbf24);box-shadow:0 4px 12px rgba(245,158,11,.4);white-space:nowrap}
 
+.xp-record-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.xp-record-head h3{margin:0}.xp-record-head small{display:block;margin-top:3px;color:var(--muted,#64748b);font-size:12px}
+.xp-record-head input{flex:1;min-width:170px;max-width:300px;padding:10px 12px;border:1px solid var(--line,#dbe3ef);border-radius:12px;background:var(--surface,#fff);color:var(--ink-1,#172033)}
+.xp-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line,#e2e8f0);border-radius:13px}
+.xp-record-table{width:100%;min-width:620px;border-collapse:collapse;font-size:13px}
+.xp-record-table th,.xp-record-table td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--line,#e2e8f0)}
+.xp-record-table th{background:var(--surface-2,#f8fafc);color:var(--ink-2,#475569);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.xp-record-table tbody tr:last-child td{border-bottom:0}
+.xp-table-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
+.xp-table-footer small{color:var(--muted,#64748b)}
+.xp-table-footer div{display:flex;align-items:center;gap:9px}
+.xp-table-footer button{border:1px solid var(--line,#cbd5e1);background:var(--surface,#fff);color:var(--ink-1,#172033);padding:8px 12px;border-radius:9px;font-weight:700}
+.xp-table-footer button:disabled{opacity:.4;cursor:not-allowed}
 @media (max-width:380px){
   .xp-veh-grid{grid-template-columns:1fr 1fr}
   .xp-hero-t b{font-size:23px}
