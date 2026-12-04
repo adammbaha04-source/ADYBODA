@@ -71,5 +71,13 @@ export async function downloadReportPdf(from: string, to: string, vehicleId: str
     throw new Error("Seva haikurudisha PDF. Angalia VITE_API_URL na deploy ya backend.");
   }
   const blob = new Blob([await res.blob()], { type: "application/pdf" });
-  return URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  // Preserve the existing Reports-page auto-download while also returning a chat link.
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `ripoti_${from}_${to}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return url;
 }
