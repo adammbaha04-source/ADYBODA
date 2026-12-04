@@ -21,7 +21,7 @@ from fleet.fees import makato_fee
 from fleet.models import (
     Vehicle, WeekSetting, DriverPeriod, Return, LostDays, ManualLedgerEntry,
     PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord, PersonalExpense,
-    Membership, UserProfile, Challenge,
+    Membership, UserProfile, Challenge, BudgetPlan,
 )
 from fleet.reports import build_report
 from fleet.serializers import (
@@ -357,6 +357,59 @@ class PersonalExpenseViewSet(viewsets.ModelViewSet):
         if data.get("category") == "makato":
             amount = makato_fee(data.get("makato_type", ""), data.get("transaction_amount") or 0)
         serializer.save(owner=self.request.user, amount=amount)
+
+
+class BudgetPlanView(APIView):
+    """Owner-only monthly budget targets, separated into business and personal."""
+    permission_classes = [ScopedPermission]
+
+    PERSONAL_CATEGORIES = {
+        "binafsi", "chakula", "ofisi", "mgonjwa", "hospitali", "michango",
+        "vocha", "umeme", "maji", "mavazi", "mengineyo", "makato",
+    }
+    BUSINESS_CATEGORIES = {"service", "tairi", "bima", "serikali", "deni", "mengineyo"}
+
+    def _validate_key(self, month, scope, category):
+        if not _MONTH.match(str(month or "")):
+            raise ValidationError({"month": "Tumia YYYY-MM."})
+        allowed = self.BUSINESS_CATEGORIES if scope == "business" else self.PERSONAL_CATEGORIES if scope == "personal" else set()
+        if category not in allowed:
+            raise ValidationError({"category": "Aina ya bajeti si sahihi kwa kundi hili."})
+
+    def get(self, request):
+        _require_owner(request)
+        month = request.query_params.get("month", "")
+        if not _MONTH.match(month):
+            raise ValidationError({"month": "Tumia YYYY-MM."})
+        rows = BudgetPlan.objects.filter(owner=request.user, month=month)
+        return Response([{"id": x.id, "month": x.month, "scope": x.scope, "category": x.category, "amount": x.amount} for x in rows])
+
+    def post(self, request):
+        _require_owner(request)
+        month = str(request.data.get("month", ""))
+        scope = str(request.data.get("scope", ""))
+        category = str(request.data.get("category", ""))
+        self._validate_key(month, scope, category)
+        try:
+            amount = int(request.data.get("amount"))
+        except (TypeError, ValueError):
+            raise ValidationError({"amount": "Weka kiasi sahihi."})
+        if amount < 0 or amount > 9_000_000_000_000:
+            raise ValidationError({"amount": "Kiasi lazima kiwe sifuri au zaidi."})
+        obj, _ = BudgetPlan.objects.update_or_create(
+            owner=request.user, month=month, scope=scope, category=category,
+            defaults={"amount": amount},
+        )
+        return Response({"id": obj.id, "month": obj.month, "scope": obj.scope, "category": obj.category, "amount": obj.amount})
+
+    def delete(self, request):
+        _require_owner(request)
+        month = request.query_params.get("month", "")
+        scope = request.query_params.get("scope", "")
+        category = request.query_params.get("category", "")
+        self._validate_key(month, scope, category)
+        BudgetPlan.objects.filter(owner=request.user, month=month, scope=scope, category=category).delete()
+        return Response(status=204)
 
 
 class ExpenseSummaryView(APIView):
