@@ -231,6 +231,13 @@ export const addMakato = (day: string, makatoType: string, transactionAmount: nu
 export const deleteExpense = (id: number) => request<void>(`/personal-expenses/${id}/`, { method: "DELETE" });
 export const getExpenseSummary = (month: string) => request<ExpenseSummary>(`/expense-summary/?month=${month}`);
 
+export interface BudgetPlan { id: number; month: string; scope: "business" | "personal"; category: string; amount: number; }
+export const getBudgets = (month: string) => request<BudgetPlan[]>(`/budgets/?month=${month}`);
+export const saveBudget = (month: string, scope: BudgetPlan["scope"], category: string, amount: number) =>
+  request<BudgetPlan>("/budgets/", { method: "POST", body: JSON.stringify({ month, scope, category, amount }) });
+export const deleteBudget = (month: string, scope: BudgetPlan["scope"], category: string) =>
+  request<void>(`/budgets/?month=${month}&scope=${scope}&category=${category}`, { method: "DELETE" });
+
 export interface ReportTotals { target: number; collected: number; excess: number; new_debt: number; debt_payments: number; expenses: number; lost_days: number; lost_amount: number; personal: number; outstanding: number; profit: number; }
 export interface ReportMonth { month: string; target: number; collected: number; excess: number; new_debt: number; debt_payments: number; outstanding: number; expenses: number; lost_amount: number; lost_days: number; personal: number; profit: number; }
 export interface ReportVehicle { id: number; name: string; type: string; driver: string; target: number; collected: number; excess: number; outstanding: number; new_debt: number; debt_payments: number; lost_days: number; lost_amount: number; service: number; expenses: number; profit: number; }
