@@ -14,8 +14,8 @@ import {
 import { Bar, Line, Pie, Doughnut } from "react-chartjs-2";
 import { getAIChart, downloadReportPdf, type ReportV3 } from "./reportApi";
 import "./report.css";
-import "./adyai.css";
-import "./adyai-pdf-action.css";
+import "./chartbot.css";
+import "./chartbot-pdf-action.css";
 
 ChartJS.register(
   CategoryScale,
@@ -426,7 +426,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
       {/* FLOATING AI BUTTON */}
       {!isOpen && !autoOpen && (
         <button
-          className="adyai-float"
+          className="chartbot-float"
           onClick={() => setIsOpen(true)}
           aria-label="Fungua AdyAI"
         >
@@ -437,18 +437,18 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
               e.currentTarget.style.display = "none";
             }}
           />
-          <span className="adyai-float-dot" />
+          <span className="chartbot-float-dot" />
         </button>
       )}
 
       {isOpen && (
-        <div className="adyai-overlay">
-          <section className="adyai-window">
+        <div className="chartbot-overlay">
+          <section className="chartbot-window">
 
             {/* HEADER */}
-            <header className="adyai-header">
-              <div className="adyai-brand">
-                <div className="adyai-avatar">
+            <header className="chartbot-header">
+              <div className="chartbot-brand">
+                <div className="chartbot-avatar">
                   <img
                     src="/logo.png"
                     alt="AdyAI AI"
@@ -458,22 +458,22 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                   />
                 </div>
 
-                <div className="adyai-brand-info">
-                  <div className="adyai-title">
+                <div className="chartbot-brand-info">
+                  <div className="chartbot-title">
                     AdyAI
-                    <span className="adyai-pro">PRO</span>
+                    <span className="chartbot-pro">PRO</span>
                   </div>
 
-                  <div className="adyai-status">
+                  <div className="chartbot-status">
                     <span className="online-dot" />
                     Msaidizi wako wa kidijitali
                   </div>
                 </div>
               </div>
 
-              <div className="adyai-header-actions">
+              <div className="chartbot-header-actions">
                 <button
-                  className="adyai-header-btn"
+                  className="chartbot-header-btn"
                   onClick={clearChat}
                   disabled={messages.length === 0 || loading}
                   title="Anza mazungumzo mapya"
@@ -482,7 +482,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                 </button>
 
                 <button
-                  className="adyai-close"
+                  className="chartbot-close"
                   onClick={() => { setIsOpen(false); onClose?.(); }}
                   aria-label="Funga AdyAI"
                 >
@@ -492,10 +492,10 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
             </header>
 
             {/* CHAT BODY */}
-            <main className="adyai-body">
+            <main className="chartbot-body">
 
               {messages.length === 0 && (
-                <div className="adyai-welcome">
+                <div className="chartbot-welcome">
 
                   <div className="welcome-glow">
                     <div className="welcome-robot">
@@ -559,7 +559,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                     ))}
                   </div>
 
-                  <div className="adyai-trust">
+                  <div className="chartbot-trust">
                     <span>🔒</span>
                     Uchambuzi unatokana na taarifa za biashara yako
                   </div>
@@ -608,10 +608,10 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                       ))}
 
                       {msg.action === "download-report-pdf" && (
-                        <div className="adyai-pdf-action">
-                          <div className="adyai-pdf-file">
-                            <span className="adyai-pdf-file-icon">PDF</span>
-                            <span className="adyai-pdf-file-info">
+                        <div className="chartbot-pdf-action">
+                          <div className="chartbot-pdf-file">
+                            <span className="chartbot-pdf-file-icon">PDF</span>
+                            <span className="chartbot-pdf-file-info">
                               <strong>Ripoti ya biashara</strong>
                               <small>{report.from} — {report.to}</small>
                               <small>
@@ -623,7 +623,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                           </div>
                           <button
                             type="button"
-                            className="adyai-pdf-button"
+                            className="chartbot-pdf-button"
                             onClick={() => handlePdfDownload(idx)}
                             disabled={msg.pdfStatus === "loading"}
                           >
@@ -636,7 +636,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                                   : "Pakua PDF"}
                           </button>
                           {msg.pdfStatus === "success" && (
-                            <small className="adyai-pdf-success">
+                            <small className="chartbot-pdf-success">
                               PDF imeandaliwa na kutumwa kwenye downloads.
                             </small>
                           )}
@@ -675,14 +675,14 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
             </main>
 
             {/* INPUT AREA */}
-            <footer className="adyai-footer">
+            <footer className="chartbot-footer">
               <div className="input-helper">
                 <span>✦</span>
                 Zungumza na AdyAI kuhusu chochote
               </div>
 
               <form
-                className="adyai-input-box"
+                className="chartbot-input-box"
                 onSubmit={(e) => {
                   e.preventDefault();
                   ask();
