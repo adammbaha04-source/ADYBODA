@@ -15,9 +15,6 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
   const [quickOpen, setQuickOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [online, setOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
-  const [compact, setCompact] = useState(() => {
-    try { return localStorage.getItem("adybajaj_compact_ui") === "1"; } catch { return false; }
-  });
 
   useEffect(() => {
     const onlineNow = () => setOnline(true);
@@ -29,12 +26,6 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
       window.removeEventListener("offline", offlineNow);
     };
   }, []);
-
-  useEffect(() => {
-    document.body.classList.toggle("ux-compact", compact);
-    try { localStorage.setItem("adybajaj_compact_ui", compact ? "1" : "0"); } catch { /* storage may be unavailable */ }
-    return () => document.body.classList.remove("ux-compact");
-  }, [compact]);
 
   useEffect(() => {
     if (!searchOpen) setQuery("");
@@ -113,10 +104,6 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
                 </button>
               ))}
             </div>
-            <label className="ux-compact-option">
-              <span><b>Compact mode</b><small>Punguza nafasi kati ya vipengele</small></span>
-              <input type="checkbox" checked={compact} onChange={(e) => setCompact(e.target.checked)}/>
-            </label>
           </section>
         </>
       )}
