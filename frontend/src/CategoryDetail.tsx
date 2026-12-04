@@ -42,13 +42,13 @@ type Tone = "blue" | "green" | "orange" | "red" | "pink" | "grey";
 
 const fmt = (n: number) => `TSh ${n.toLocaleString("en-US")}`;
 
-// Table: 50000 -> "50k", 25500 -> "25.5k"
-const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k` : String(n));
+// Kiasi kamili kwenye jedwali, mfano 100,000
+const num = (n: number) => n.toLocaleString("en-US");
 
-// yyyy-mm-dd -> d.m.yy (kama 2.2.26)
-const shortDate = (iso: string) => {
+// yyyy-mm-dd -> dd.mm.yyyy
+const fmtDate = (iso: string) => {
   const [y, m, d] = iso.split("-");
-  return `${Number(d)}.${Number(m)}.${y.slice(2)}`;
+  return `${d}.${m}.${y}`;
 };
 
 // Today's date on the phone's clock (not UTC), as yyyy-mm-dd, so deadlines compare correctly.
@@ -166,80 +166,82 @@ export default function CategoryDetail<T extends DetailDebt>({
       {debts.length === 0 ? (
         <p className="cd-empty">Hakuna records kwenye kundi hili.</p>
       ) : (
-        <section className="cd-table">
-          <table>
-            <colgroup>
-              <col className="cd-c-date" />
-              <col className="cd-c-amount" />
-              <col className="cd-c-paid" />
-              <col className="cd-c-balance" />
-              <col className="cd-c-status" />
-              <col className="cd-c-end" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Tarehe</th>
-                <th>Deni</th>
-                <th>Kilicholipwa</th>
-                <th>Baki</th>
-                <th>Hali</th>
-                <th>End date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {debts.map((d) => {
-                const st = statusOf(d, today);
-                const late = isLate(d, today);
-                // Malipo: la zamani juu, jipya chini. Baki ya kila malipo inahesabiwa mfululizo.
-                const payments = [...(d.payments ?? [])].sort(
-                  (a, b) => a.paid_on.localeCompare(b.paid_on) || a.id - b.id
-                );
-                let running = d.amount;
-                return (
-                  <Fragment key={d.id}>
-                    <tr className="cd-row">
-                      <td>{shortDate(d.date_incurred)}</td>
-                      <td>{k(d.amount)}</td>
-                      <td>{k(d.paid_total)}</td>
-                      <td className={d.balance > 0 ? "cd-owed" : "cd-clear"}>{k(d.balance)}</td>
-                      <td>
-                        <span className={`cd-pill cd-${st.tone}`}>{st.label}</span>
-                        {d.balance > 0 && (
-                          <button className="cd-pay" onClick={() => onPay(d)}>Lipa</button>
-                        )}
-                        {onAdjust && d.daily_rate ? (
-                          <button className="cd-pay cd-pay-alt" onClick={() => onAdjust(d)}>Sahihisha</button>
-                        ) : null}
-                      </td>
-                      <td className={late ? "cd-late" : ""}>
-                        {d.due_date ? shortDate(d.due_date) : "-"}
-                      </td>
-                    </tr>
-                    {payments.map((p) => {
-                      running = Math.max(running - p.amount, 0);
-                      return (
-                        <tr key={`p${p.id}`} className="cd-pay-row">
-                          <td>{shortDate(p.paid_on)}</td>
-                          <td></td>
-                          <td>-{k(p.amount)}</td>
-                          <td>{k(running)}</td>
-                          <td colSpan={2} className="cd-pay-note">{p.note || "Malipo"}</td>
-                        </tr>
-                      );
-                    })}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={3}>Jumla iliyobaki</td>
-                <td>{k(balance)}</td>
-                <td colSpan={2}>{nextDue ? shortDate(nextDue) : "-"}</td>
-              </tr>
-            </tfoot>
-          </table>
-          <p className="cd-table-note">Kiasi kwa TSh. k = elfu.</p>
+        <section className="cd-table-box">
+          <p className="cd-scroll-hint">← Telezesha kushoto au kulia kuona safu zote →</p>
+          <div className="cd-table-wrap">
+            <table className="cd-table">
+              <thead>
+                <tr>
+                  <th className="cd-sticky">Tarehe</th>
+                  <th>Deni (TSh)</th>
+                  <th>Kilicholipwa (TSh)</th>
+                  <th>Baki (TSh)</th>
+                  <th>Hali</th>
+                  <th>End date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {debts.map((d) => {
+                  const st = statusOf(d, today);
+                  const late = isLate(d, today);
+                  // Malipo: la zamani juu, jipya chini. Baki ya kila malipo inahesabiwa mfululizo.
+                  const payments = [...(d.payments ?? [])].sort(
+                    (a, b) => a.paid_on.localeCompare(b.paid_on) || a.id - b.id
+                  );
+                  let running = d.amount;
+                  return (
+                    <Fragment key={d.id}>
+                      <tr className="cd-row">
+                        <td className="cd-sticky">{fmtDate(d.date_incurred)}</td>
+                        <td>{num(d.amount)}</td>
+                        <td>{num(d.paid_total)}</td>
+                        <td className={d.balance > 0 ? "cd-owed" : "cd-clear"}>{num(d.balance)}</td>
+                        <td>
+                          <div className="cd-status-cell">
+                            <span className={`cd-pill cd-${st.tone}`}>{st.label}</span>
+                            <div className="cd-actions">
+                              {d.balance > 0 && (
+                                <button className="cd-pay" onClick={() => onPay(d)}>Lipa</button>
+                              )}
+                              {onAdjust && d.daily_rate ? (
+                                <button className="cd-pay cd-pay-alt" onClick={() => onAdjust(d)}>
+                                  Sahihisha
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </td>
+                        <td className={late ? "cd-late" : ""}>
+                          {d.due_date ? fmtDate(d.due_date) : "-"}
+                        </td>
+                      </tr>
+                      {payments.map((p) => {
+                        running = Math.max(running - p.amount, 0);
+                        return (
+                          <tr key={`p${p.id}`} className="cd-pay-row">
+                            <td className="cd-sticky">{fmtDate(p.paid_on)}</td>
+                            <td>{p.note || "Malipo"}</td>
+                            <td className="cd-paid-amount">-{num(p.amount)}</td>
+                            <td>{num(running)}</td>
+                            <td colSpan={2}></td>
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td className="cd-sticky">Jumla iliyobaki</td>
+                  <td colSpan={2}></td>
+                  <td>{num(balance)}</td>
+                  <td></td>
+                  <td>{nextDue ? fmtDate(nextDue) : "-"}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </section>
       )}
     </div>
