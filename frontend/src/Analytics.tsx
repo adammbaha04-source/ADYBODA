@@ -238,7 +238,7 @@ export default function Analytics({
           borderRadius: 6,
         },
         {
-          label: "Actual collected",
+          label: "Mapato halisi",
           data: reportVehicles.map((vehicle) => vehicle.collected),
           backgroundColor: "#16A36A",
           borderRadius: 6,
@@ -333,7 +333,7 @@ export default function Analytics({
     labels: reportVehicles.map((vehicle) => vehicle.name),
     datasets: [
       {
-        label: "Net profit",
+        label: "Faida halisi",
         data: reportVehicles.map((vehicle) => vehicle.profit),
         backgroundColor: reportVehicles.map((vehicle) =>
           vehicle.profit >= 0 ? "#10b981" : "#ef4444"
@@ -348,19 +348,19 @@ export default function Analytics({
     labels: reportVehicles.map((vehicle) => vehicle.name),
     datasets: [
       {
-        label: "New debt",
+        label: "Deni jipya",
         data: reportVehicles.map((vehicle) => vehicle.new_debt),
         backgroundColor: "#f59e0b",
         borderRadius: 5,
       },
       {
-        label: "Debt payments",
+        label: "Malipo ya deni",
         data: reportVehicles.map((vehicle) => vehicle.debt_payments),
         backgroundColor: "#10b981",
         borderRadius: 5,
       },
       {
-        label: "Outstanding debt",
+        label: "Deni linalobaki",
         data: reportVehicles.map((vehicle) => vehicle.outstanding),
         backgroundColor: "#ef4444",
         borderRadius: 5,
@@ -373,13 +373,13 @@ export default function Analytics({
     labels: reportVehicles.map((vehicle) => vehicle.name),
     datasets: [
       {
-        label: "Working days",
+        label: "Siku za kazi",
         data: reportVehicles.map((vehicle) => vehicle.working_days),
         backgroundColor: "#3B82F6",
         borderRadius: 5,
       },
       {
-        label: "Lost days",
+        label: "Siku zilizopotea",
         data: reportVehicles.map((vehicle) => vehicle.lost_days),
         backgroundColor: "#ef4444",
         borderRadius: 5,
@@ -549,29 +549,29 @@ export default function Analytics({
             }}
           >
             <SummaryCard
-              label="Total income"
+              label="Mapato yaliyokusanywa"
               value={money(totals.collected)}
               color="#2563eb"
             />
             <SummaryCard
-              label="Total expenses"
+              label="Matumizi yote"
               value={money(totals.expenses)}
               color="#d97706"
             />
             <SummaryCard
-              label="Net profit"
+              label="Faida halisi"
               value={money(totals.profit)}
               color="#059669"
             />
             <SummaryCard
-              label="Outstanding debt"
+              label="Deni linalobaki"
               value={money(totals.outstanding)}
               color="#dc2626"
             />
           </section>
 
           <section style={cardStyle}>
-            <h3 style={chartTitleStyle}>1. Weekly Income Trend</h3>
+            <h3 style={chartTitleStyle}>1. Mwenendo wa mapato kwa wiki</h3>
             <p style={hintStyle}>
               Linganisha mwenendo wa mapato ya kila bajaji kwa wiki.
             </p>
@@ -581,9 +581,9 @@ export default function Analytics({
           </section>
 
           <section style={cardStyle}>
-            <h3 style={chartTitleStyle}>2. Target vs Actual Income</h3>
+            <h3 style={chartTitleStyle}>2. Target dhidi ya mapato halisi</h3>
             <p style={hintStyle}>
-              Target achievement: <b>{achievement}%</b> ya target ya fleet.
+              Utekelezaji wa target: <b>{achievement}%</b> ya target ya fleet.
             </p>
             <div style={chartHeight}>
               <Bar data={targetVsActualData} options={barOptions} />
@@ -591,7 +591,7 @@ export default function Analytics({
           </section>
 
           <section style={cardStyle}>
-            <h3 style={chartTitleStyle}>3. Expense Intelligence</h3>
+            <h3 style={chartTitleStyle}>3. Uchambuzi wa matumizi</h3>
             <p style={hintStyle}>
               {selectedExpense
                 ? `Gharama za ${EXPENSE_LABELS[selectedExpense]} kwa kila bajaji.`
@@ -621,7 +621,7 @@ export default function Analytics({
           </section>
 
           <section style={cardStyle}>
-            <h3 style={chartTitleStyle}>4. Maintenance Cost Analysis</h3>
+            <h3 style={chartTitleStyle}>4. Gharama za matengenezo</h3>
             <p style={hintStyle}>
               Linganisha gharama za service, matairi na bima kwa kila bajaji.
             </p>
@@ -645,7 +645,7 @@ export default function Analytics({
           </section>
 
           <section style={cardStyle}>
-            <h3 style={chartTitleStyle}>5. Profitability per Bajaji</h3>
+            <h3 style={chartTitleStyle}>5. Faida kwa kila bajaji</h3>
             <p style={hintStyle}>
               Tambua bajaji inayozalisha faida kubwa au hasara.
             </p>
@@ -661,7 +661,7 @@ export default function Analytics({
           </section>
 
           <section style={cardStyle}>
-            <h3 style={chartTitleStyle}>6. Debt & Payment Collection</h3>
+            <h3 style={chartTitleStyle}>6. Madeni na makusanyo</h3>
             <p style={hintStyle}>
               Linganisha madeni mapya, malipo yaliyokusanywa na deni
               linalobaki.
@@ -672,7 +672,7 @@ export default function Analytics({
           </section>
 
           <section style={cardStyle}>
-            <h3 style={chartTitleStyle}>7. Fleet Performance</h3>
+            <h3 style={chartTitleStyle}>7. Ufanisi wa magari</h3>
             <p style={hintStyle}>
               Linganisha siku za kufanya kazi na siku zilizopotea kwa kila
               bajaji.
@@ -685,7 +685,7 @@ export default function Analytics({
           {/* Monthly trend from the API's existing series */}
           {data.series.length > 1 && (
             <section style={cardStyle}>
-              <h3 style={chartTitleStyle}>Monthly Income & Profit Trend</h3>
+              <h3 style={chartTitleStyle}>Mwenendo wa mapato na faida kwa mwezi</h3>
               <p style={hintStyle}>
                 Mwenendo wa mapato na faida kwa miezi iliyochaguliwa.
               </p>
@@ -695,7 +695,7 @@ export default function Analytics({
                     labels: data.series.map((item) => monthLabel(item.month)),
                     datasets: [
                       {
-                        label: "Collected income",
+                        label: "Mapato yaliyokusanywa",
                         data: data.series.map((item) => item.collected),
                         borderColor: "#102B50",
                         backgroundColor: "#102B50",
