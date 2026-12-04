@@ -1,5 +1,12 @@
 import "./CategoryDetail.css";
 
+export interface DebtPayment {
+  id: number;
+  amount: number;
+  paid_on: string;
+  note: string;
+}
+
 // Structural type: any debt record with these fields can be shown here.
 export interface DetailDebt {
   id: number;
@@ -14,6 +21,8 @@ export interface DetailDebt {
   is_overdue: boolean;
   /** Deni linalokua kila siku (Maegesho). Linaweza kusahihishwa kwa mkono. */
   daily_rate?: number | null;
+  /** Malipo yote ya deni hili. */
+  payments?: DebtPayment[];
 }
 
 interface Props<T extends DetailDebt> {
@@ -160,71 +169,82 @@ export default function CategoryDetail<T extends DetailDebt>({
       {debts.length === 0 ? (
         <p className="cd-empty">Hakuna records kwenye kundi hili.</p>
       ) : (
-        <section className="cd-table">
-          <table>
-            <colgroup>
-              <col className="cd-c-date" />
-              <col className="cd-c-item" />
-              <col className="cd-c-amount" />
-              <col className="cd-c-status" />
-              <col className="cd-c-deadline" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Tarehe</th>
-                <th>{secondColumn}</th>
-                <th>Deni</th>
-                <th>Hali</th>
-                <th>Deadline ya Kulipa</th>
-              </tr>
-            </thead>
-            <tbody>
-              {debts.map((d) => {
-                const st = statusOf(d, today);
-                const dl = deadlineOf(d, today);
-                const late = isLate(d, today);
-                return (
-                  <tr key={d.id}>
-                    <td>{fmtDate(d.date_incurred)}</td>
-                    <td>
+        <>
+          <section className="cd-list">
+            {debts.map((d) => {
+              const st = statusOf(d, today);
+              const dl = deadlineOf(d, today);
+              const late = isLate(d, today);
+              // Malipo: la zamani juu, jipya chini.
+              const payments = [...(d.payments ?? [])].sort(
+                (a, b) => a.paid_on.localeCompare(b.paid_on) || a.id - b.id
+              );
+              return (
+                <article key={d.id} className="cd-item-card">
+                  <header className="cd-item-head">
+                    <div className="cd-item-name">
                       <span className="cd-item">{d.description || "-"}</span>
                       <small className="cd-creditor">{d.creditor}</small>
-                    </td>
-                    <td>{fmt(d.amount)}</td>
-                    <td>
+                    </div>
+                    <span className="cd-item-date">{fmtDate(d.date_incurred)}</span>
+                  </header>
+
+                  <div className="cd-item-amounts">
+                    <div>
+                      <span className="cd-label">Deni</span>
+                      <b>{fmt(d.amount)}</b>
+                    </div>
+                    <div>
+                      <span className="cd-label">Baki</span>
+                      <b className={d.balance > 0 ? "cd-owed" : "cd-clear"}>{fmt(d.balance)}</b>
+                    </div>
+                  </div>
+
+                  {payments.length > 0 && (
+                    <div className="cd-payments">
+                      <span className="cd-label">Malipo</span>
+                      <ul>
+                        {payments.map((p) => (
+                          <li key={p.id}>
+                            <span>
+                              {fmtDate(p.paid_on)}
+                              {p.note ? ` · ${p.note}` : ""}
+                            </span>
+                            <b>- {fmt(p.amount)}</b>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <footer className="cd-item-foot">
+                    <div className="cd-pills">
                       <span className={`cd-pill cd-${st.tone}`}>{st.label}</span>
+                      <span className={`cd-pill cd-${dl.tone}`}>{dl.label}</span>
+                      <span className={`cd-date ${late ? "cd-late" : ""}`}>
+                        {d.due_date ? fmtDate(d.due_date) : "-"}
+                      </span>
+                    </div>
+                    <div className="cd-actions">
                       {d.balance > 0 && (
                         <button className="cd-pay" onClick={() => onPay(d)}>Lipa</button>
                       )}
                       {onAdjust && d.daily_rate ? (
-                        <button className="cd-pay" onClick={() => onAdjust(d)}>Sahihisha</button>
+                        <button className="cd-pay cd-pay-alt" onClick={() => onAdjust(d)}>Sahihisha</button>
                       ) : null}
-                    </td>
-                    <td className="cd-deadline-cell">
-                      <span className={`cd-date ${late ? "cd-late" : ""}`}>
-                        {d.due_date ? fmtDate(d.due_date) : "-"}
-                      </span>
-                      <span className={`cd-pill cd-${dl.tone}`}>{dl.label}</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={2}>Jumla iliyobaki</td>
-                <td colSpan={2}>{fmt(balance)}</td>
-                <td className="cd-deadline-cell">
-                  {nextDue ? (
-                    <span className="cd-date">{fmtDate(nextDue)}</span>
-                  ) : (
-                    <span className="cd-date">-</span>
-                  )}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </section>
+                    </div>
+                  </footer>
+                </article>
+              );
+            })}
+          </section>
+
+          <section className="cd-total">
+            <span>Jumla iliyobaki</span>
+            <b>{fmt(balance)}</b>
+            <span className="cd-date">{nextDue ? fmtDate(nextDue) : "-"}</span>
+          </section>
+        </>
       )}
     </div>
   );
