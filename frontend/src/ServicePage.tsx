@@ -22,6 +22,11 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [recordQuery, setRecordQuery] = useState("");
+  const [recordSort, setRecordSort] = useState<"day" | "vehicleName" | "tool" | "total">("day");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [recordPage, setRecordPage] = useState(1);
+  const pageSize = 8;
 
   // form
   const [chombo, setChombo] = useState("ALL");
@@ -48,6 +53,25 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
     [rows, fVehicle, month],
   );
   const total = filtered.reduce((a, r) => a + r.total, 0);
+  const searchedRows = useMemo(() => {
+    const q = recordQuery.trim().toLocaleLowerCase();
+    const matching = filtered.filter((r) =>
+      !q || [r.day, r.tool, r.vehicleName, r.seller || "", String(r.total)]
+        .some((value) => value.toLocaleLowerCase().includes(q))
+    );
+    return [...matching].sort((a, b) => {
+      const left = a[recordSort];
+      const right = b[recordSort];
+      const result = typeof left === "number" && typeof right === "number"
+        ? left - right
+        : String(left || "").localeCompare(String(right || ""), undefined, { numeric: true });
+      return sortDirection === "asc" ? result : -result;
+    });
+  }, [filtered, recordQuery, recordSort, sortDirection]);
+  const pageCount = Math.max(1, Math.ceil(searchedRows.length / pageSize));
+  const visibleRows = searchedRows.slice((recordPage - 1) * pageSize, recordPage * pageSize);
+  useEffect(() => { setRecordPage(1); }, [recordQuery, fVehicle, month]);
+  useEffect(() => { if (recordPage > pageCount) setRecordPage(pageCount); }, [recordPage, pageCount]);
   const byTool = useMemo(() => {
     const m: Record<string, number> = {};
     filtered.forEach((r) => { const k = (r.tool || "Nyingine").trim(); m[k] = (m[k] || 0) + r.total; });
@@ -180,18 +204,45 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
         ))}
       </section>
 
-      <section className="card">
-        <h3>Service Records</h3>
-        <ul className="list">
-          {filtered.length === 0 && <li className="empty">No service records found</li>}
-          {[...filtered].sort((a, b) => b.day.localeCompare(a.day)).map((r) => (
-            <li key={`${r.vehicleId}-${r.id}`}>
-              <span>{r.day} · {r.tool} × {r.count} · {r.vehicleName}{r.seller ? ` · ${r.seller}` : ""}</span>
-              <b className="blue">{tsh(r.total)}</b>
-              <button className="danger" onClick={() => remove(r)}>Futa</button>
-            </li>
-          ))}
-        </ul>
+      <section className="card sv-record-card">
+        <div className="sv-record-heading">
+          <div><h3>Service Records</h3><small>{searchedRows.length} rekodi zimepatikana</small></div>
+          <input value={recordQuery} onChange={(e) => setRecordQuery(e.target.value)} placeholder="Tafuta tarehe, gari, huduma..." aria-label="Tafuta service records" />
+        </div>
+        {searchedRows.length === 0 ? <p className="empty">Hakuna service records zinazolingana na utafutaji.</p> : (
+          <>
+            <div className="sv-table-wrap">
+              <table className="sv-record-table">
+                <thead><tr>
+                  {([
+                    ["day", "Tarehe"], ["vehicleName", "Chombo"], ["tool", "Huduma"], ["total", "Jumla"]
+                  ] as const).map(([key, label]) => (
+                    <th key={key}><button type="button" onClick={() => {
+                      if (recordSort === key) setSortDirection((v) => v === "asc" ? "desc" : "asc");
+                      else { setRecordSort(key); setSortDirection(key === "day" || key === "total" ? "desc" : "asc"); }
+                    }}>{label}{recordSort === key ? (sortDirection === "asc" ? " ↑" : " ↓") : " ↕"}</button></th>
+                  ))}
+                  <th>Idadi</th><th>Muuzaji</th><th>Hatua</th>
+                </tr></thead>
+                <tbody>{visibleRows.map((r) => (
+                  <tr key={`${r.vehicleId}-${r.id}`}>
+                    <td data-label="Tarehe">{r.day}</td>
+                    <td data-label="Chombo"><b>{r.vehicleName}</b></td>
+                    <td data-label="Huduma">{r.tool}</td>
+                    <td data-label="Jumla"><b className="blue">{tsh(r.total)}</b></td>
+                    <td data-label="Idadi">{r.count}</td>
+                    <td data-label="Muuzaji">{r.seller || "—"}</td>
+                    <td data-label="Hatua"><button className="danger" onClick={() => remove(r)}>Futa</button></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <div className="sv-table-footer">
+              <small>Inaonyesha {(recordPage - 1) * pageSize + 1}–{Math.min(recordPage * pageSize, searchedRows.length)} kati ya {searchedRows.length}</small>
+              <div><button type="button" disabled={recordPage <= 1} onClick={() => setRecordPage((p) => p - 1)}>Nyuma</button><b>{recordPage} / {pageCount}</b><button type="button" disabled={recordPage >= pageCount} onClick={() => setRecordPage((p) => p + 1)}>Mbele</button></div>
+            </div>
+          </>
+        )}
       </section>
 
       <FleetTools vehicles={vehicles} mode="service" />
@@ -213,6 +264,21 @@ const CSS = `
 .sv-pick{flex:1;min-width:0;margin:0;font-size:12px;font-weight:700;color:#3b5a8c}
 .sv-pick select{display:block;width:100%;margin-top:4px;height:46px;border-radius:14px}
 .sv-add{flex:none;width:auto;height:46px;padding:0 16px;border:0;border-radius:14px;font-size:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 6px 14px rgba(5,150,105,.3);cursor:pointer}
+.sv-record-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sv-record-heading h3{margin:0}.sv-record-heading small{display:block;color:var(--muted,#64748b);font-size:12px;margin-top:3px}
+.sv-record-heading input{flex:1;min-width:180px;max-width:320px;padding:10px 12px;border:1px solid var(--line,#dbe3ef);border-radius:12px;background:var(--surface,#fff);color:var(--ink-1,#172033)}
+.sv-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line,#e2e8f0);border-radius:13px}
+.sv-record-table{width:100%;border-collapse:collapse;min-width:720px;font-size:13px}
+.sv-record-table th,.sv-record-table td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--line,#e2e8f0);white-space:nowrap}
+.sv-record-table th{background:var(--surface-2,#f8fafc);color:var(--ink-2,#475569);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.sv-record-table th button{border:0;background:none;color:inherit;font:inherit;font-weight:800;cursor:pointer;padding:0}
+.sv-record-table tbody tr:last-child td{border-bottom:0}
+.sv-record-table tbody tr:hover{background:var(--surface-2,#f8fafc)}
+.sv-table-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
+.sv-table-footer small{color:var(--muted,#64748b)}
+.sv-table-footer div{display:flex;align-items:center;gap:9px}
+.sv-table-footer button{border:1px solid var(--line,#cbd5e1);background:var(--surface,#fff);color:var(--ink-1,#172033);padding:8px 12px;border-radius:9px;font-weight:700}
+.sv-table-footer button:disabled{opacity:.4;cursor:not-allowed}
 .sv-pay{margin:10px 0 4px;font-size:13px;font-weight:600;color:#334155}
 .sv-pay>span{display:block;margin-bottom:6px}
 .sv-pay small{display:block;margin-top:6px;font-size:12px;font-weight:500;color:#b45309}
