@@ -30,29 +30,73 @@ const GET_TIMEOUT_MS = 30000;
 const POST_TIMEOUT_MS = 45000;
 const _fetch = window.fetch.bind(window);
 
+// Global indicator for backend/database requests. A short delay avoids flashing on fast responses.
+let activeRequests = 0;
+let activeWrites = 0;
+let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+let loadingElement: HTMLDivElement | null = null;
+
+function updateLoadingIndicator() {
+  if (!loadingElement) {
+    loadingElement = document.createElement("div");
+    loadingElement.className = "api-loading-indicator";
+    loadingElement.setAttribute("role", "status");
+    loadingElement.setAttribute("aria-live", "polite");
+    loadingElement.innerHTML = '<span class="api-loading-spinner" aria-hidden="true"></span><span class="api-loading-text">Inatafuta taarifa...</span>';
+    document.body.appendChild(loadingElement);
+  }
+  const label = loadingElement.querySelector(".api-loading-text");
+  if (label) label.textContent = activeWrites > 0 ? "Inahifadhi taarifa..." : "Inatafuta taarifa...";
+  loadingElement.classList.toggle("is-visible", activeRequests > 0);
+}
+
+function beginApiLoading(isWrite: boolean) {
+  activeRequests += 1;
+  if (isWrite) activeWrites += 1;
+  if (loadingTimer) clearTimeout(loadingTimer);
+  loadingTimer = setTimeout(() => {
+    if (activeRequests > 0) updateLoadingIndicator();
+  }, 220);
+}
+
+function endApiLoading(isWrite: boolean) {
+  activeRequests = Math.max(0, activeRequests - 1);
+  if (isWrite) activeWrites = Math.max(0, activeWrites - 1);
+  if (activeRequests === 0) {
+    if (loadingTimer) clearTimeout(loadingTimer);
+    loadingTimer = undefined;
+    if (loadingElement) loadingElement.classList.remove("is-visible");
+    return;
+  }
+  updateLoadingIndicator();
+}
+
 window.fetch = async (input, init) => {
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   const isSafe = method === "GET" || method === "HEAD";
+  const isWrite = !isSafe;
   const attempts = isSafe ? 3 : 1;
   const timeoutMs = isSafe ? GET_TIMEOUT_MS : POST_TIMEOUT_MS;
 
-  let lastErr: unknown = null;
-
-  for (let i = 0; i < attempts; i++) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-
-    try {
-      return await _fetch(input, { ...init, signal: ctrl.signal });
-    } catch (err) {
-      lastErr = err;
-      if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 1000 * (i + 1)));
-    } finally {
-      clearTimeout(timer);
+  beginApiLoading(isWrite);
+  try {
+    let lastErr: unknown = null;
+    for (let i = 0; i < attempts; i++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await _fetch(input, { ...init, signal: ctrl.signal });
+      } catch (err) {
+        lastErr = err;
+        if (i < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 1000 * (i + 1)));
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    throw new NetworkError(lastErr instanceof Error ? `${lastErr.name}: ${lastErr.message}` : String(lastErr));
+  } finally {
+    endApiLoading(isWrite);
   }
-
-  throw new NetworkError(lastErr instanceof Error ? `${lastErr.name}: ${lastErr.message}` : String(lastErr));
 };
 
 const TOKEN_KEY = "adybajaj_token";
