@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useState } from "react";
+import { listPayments, listInsurances, listChallenges } from "./api";
+import { addDays, shortDate, todayYMD, tsh } from "./format";
+import type { PaymentRecord, InsuranceRecord, Vehicle } from "./types";
+import type { Challenge } from "./api";
+
+type AlertRow = { id:string; date:string; title:string; detail:string; vehicle:string; kind:string };
+const addMonths = (date:string, months:number) => {
+  const [y,m,d] = date.split("-").map(Number);
+  const dt = new Date(y, m - 1 + months, d);
+  if (dt.getDate() !== d) dt.setDate(0);
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
+};
+const fmt = (date:string) => date ? shortDate(date) + " " + date.slice(0,4) : "—";
+
+export default function NotificationBell({ vehicles }: { vehicles: Vehicle[] }) {
+  const [open,setOpen] = useState(false);
+  const [payments,setPayments] = useState<(PaymentRecord & {vehicleId:number; vehicleName:string})[]>([]);
+  const [insurances,setInsurances] = useState<(InsuranceRecord & {vehicleId:number; vehicleName:string})[]>([]);
+  const [challenges,setChallenges] = useState<Challenge[]>([]);
+  const [loaded,setLoaded] = useState(false);
+  const [error,setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    setLoaded(false);
+    Promise.all(vehicles.map(async v => {
+      const [p,i] = await Promise.all([listPayments(v.id),listInsurances(v.id)]);
+      return { payments:p.map(x=>({...x,vehicleId:v.id,vehicleName:v.name})), insurances:i.map(x=>({...x,vehicleId:v.id,vehicleName:v.name})) };
+    })).then(async data => {
+      const c = await listChallenges("ALL","ALL");
+      if (!live) return;
+      setPayments(data.flatMap(x=>x.payments));
+      setInsurances(data.flatMap(x=>x.insurances));
+      setChallenges(c);
+      setError("");
+    }).catch((e:Error)=>{if(live)setError(e.message);})
+      .finally(()=>{if(live)setLoaded(true);});
+    return ()=>{live=false;};
+  },[vehicles]);
+
+  const alerts = useMemo<AlertRow[]>(()=>{
+    const today=todayYMD(), lower=addDays(today,-30), upper=addDays(today,30);
+    const rows:AlertRow[]=[];
+    payments.forEach(p=>{
+      if(p.end_date && !p.is_paid && p.end_date>=lower && p.end_date<=upper)
+        rows.push({id:`pay-${p.id}`,date:p.end_date,title:"Deadline ya malipo",detail:`${p.payment_type} · ${tsh(p.amount)} bado haijalipwa`,vehicle:vehicles.find(v=>v.id===p.vehicleId)?.name||"Gari",kind:"deadline"});
+    });
+    insurances.forEach(i=>{
+      const expiry=addMonths(i.day,i.months||12);
+      if(expiry>=lower && expiry<=upper)
+        rows.push({id:`ins-${i.id}`,date:expiry,title:"Bima inaisha",detail:i.insurance_type||"Bima",vehicle:vehicles.find(v=>v.id===i.vehicleId)?.name||"Gari",kind:"insurance"});
+    });
+    challenges.filter(c=>c.status==="open").forEach(c=>rows.push({id:`challenge-${c.id}`,date:c.created_at.slice(0,10),title:"Changamoto haijatatuliwa",detail:c.title,vehicle:c.vehicle_name,kind:"challenge"}));
+    return rows.sort((a,b)=>a.date.localeCompare(b.date));
+  },[payments,insurances,challenges,vehicles]);
+
+  return <div className="ab-notify">
+    <button type="button" className="ab-bell" aria-label="Arifa" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      {alerts.length>0 && <span className="ab-bell-count">{alerts.length>99?"99+":alerts.length}</span>}
+    </button>
+    {open && <>
+      <button className="ab-notify-dismiss" aria-label="Funga arifa" onClick={()=>setOpen(false)} />
+      <section className="ab-notify-panel">
+        <div className="ab-notify-head"><div><b>Arifa</b><small>Matukio yanayohitaji uangalizi</small></div><span>{alerts.length}</span></div>
+        {!loaded ? <p className="ab-notify-empty">Inapakia arifa...</p> : error ? <p className="ab-notify-empty">{error}</p> : alerts.length===0 ? <p className="ab-notify-empty">Hakuna arifa mpya kwa sasa.</p> : <div className="ab-notify-list">{alerts.map(a=><article className="ab-notify-row" key={a.id}><i className={a.kind}/><div><b>{a.title}</b><p>{a.vehicle} · {a.detail}</p></div><time>{fmt(a.date)}</time></article>)}</div>}
+      </section>
+    </>}
+  </div>;
+}
