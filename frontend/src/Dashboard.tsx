@@ -6,6 +6,7 @@ import { asRole, canOpen, menuFor, ROLE_NAME, type View } from "./roles";
 import VehicleDetail from "./VehicleDetail";
 import VehiclesPage, { type PeriodSel } from "./VehiclesPage";
 import ExpensesPage from "./ExpensesPage";
+import BudgetPage from "./BudgetPage";
 import ServicePage from "./ServicePage";
 import DebtPage from "./DebtPage";
 import ChallengesPage from "./ChallengesPage";
@@ -199,6 +200,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         )}
 
         {view === "income" && <ExpensesPage month={month} />}
+        {view === "budget" && <BudgetPage month={month} vehicles={vehicles} />}
         {view === "service" && <ServicePage vehicles={vehicles} month={month} />}
         {view === "debt" && <DebtPage vehicles={vehicles} month={month} period={period} />}
         {view === "changamoto" && <ChallengesPage vehicles={vehicles} role={role} />}
