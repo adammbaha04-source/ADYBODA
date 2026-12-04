@@ -52,7 +52,7 @@ function WeeklyChart({ data, period }: DataProps) {
   if (!data.single_month) {
     return (
       <>
-        <h3 style={TITLE}>Weekly Income - {period}</h3>
+        <h3 style={TITLE}>Mapato ya wiki - {period}</h3>
         <p className="hint" style={{ textAlign: "center" }}>The weekly chart is shown for a single month. Choose Monthly Report to see it.</p>
       </>
     );
@@ -67,7 +67,7 @@ function WeeklyChart({ data, period }: DataProps) {
 
   return (
     <>
-      <h3 style={TITLE}>Weekly Income for {period}</h3>
+      <h3 style={TITLE}>Mapato ya wiki kwa {period}</h3>
       <ul style={LEGEND}>
         {data.vehicles.map((v, vi) => (
           <li key={v.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -83,7 +83,7 @@ function WeeklyChart({ data, period }: DataProps) {
             <text x={L - 8} y={py(val) + 5} textAnchor="end" fontSize="14" fill="#718096">{tsh(val)}</text>
           </g>
         ))}
-        <text transform={`translate(18, ${T + ih / 2}) rotate(-90)`} textAnchor="middle" fontSize="14" fill="#4b5563">Amount (TSh)</text>
+        <text transform={`translate(18, ${T + ih / 2}) rotate(-90)`} textAnchor="middle" fontSize="14" fill="#4b5563">Kiasi (TSh)</text>
         {data.vehicles.map((v, vi) => {
           const color = LINE_COLORS[vi % LINE_COLORS.length];
           const byNum = new Map(v.weeks.map((w) => [w.number, w.amount]));
@@ -112,7 +112,7 @@ function ExpensePie({ cats, period }: { cats: ExpCat[]; period: string }) {
   if (total <= 0) {
     return (
       <>
-        <h3 style={TITLE}>Expenses by Category - {period}</h3>
+        <h3 style={TITLE}>Matumizi kwa kundi - {period}</h3>
         <p className="hint" style={{ textAlign: "center" }}>No expenses recorded for this period</p>
       </>
     );
@@ -133,7 +133,7 @@ function ExpensePie({ cats, period }: { cats: ExpCat[]; period: string }) {
 
   return (
     <>
-      <h3 style={TITLE}>Expenses by Category - {period}</h3>
+      <h3 style={TITLE}>Matumizi kwa kundi - {period}</h3>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 18 }}>
         <svg viewBox="0 0 240 240" width="220" height="220" role="img" aria-label="Expenses pie chart">
           {slices.map((s, i) => (
@@ -167,7 +167,7 @@ function TargetChart({ data, period }: DataProps) {
   if (vs.length === 0) {
     return (
       <>
-        <h3 style={TITLE}>Target vs Actual Income - {period}</h3>
+        <h3 style={TITLE}>Target dhidi ya mapato halisi - {period}</h3>
         <p className="hint" style={{ textAlign: "center" }}>No vehicles recorded for this period</p>
       </>
     );
@@ -181,13 +181,13 @@ function TargetChart({ data, period }: DataProps) {
 
   return (
     <>
-      <h3 style={TITLE}>Target vs Actual Income - {period}</h3>
+      <h3 style={TITLE}>Target dhidi ya mapato halisi - {period}</h3>
       <ul style={LEGEND}>
         <li style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ ...DOT, background: TARGET_COLOR }} />Target
         </li>
         <li style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ ...DOT, background: ACTUAL_COLOR }} />Actual Income
+          <span style={{ ...DOT, background: ACTUAL_COLOR }} />Actual Mapato
         </li>
       </ul>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Target versus actual income bar chart">
@@ -197,7 +197,7 @@ function TargetChart({ data, period }: DataProps) {
             <text x={L - 8} y={py(val) + 5} textAnchor="end" fontSize="14" fill="#4b5563">{tsh(val)}</text>
           </g>
         ))}
-        <text transform={`translate(18, ${T + ih / 2}) rotate(-90)`} textAnchor="middle" fontSize="14" fill="#4b5563">Amount (TSh)</text>
+        <text transform={`translate(18, ${T + ih / 2}) rotate(-90)`} textAnchor="middle" fontSize="14" fill="#4b5563">Kiasi (TSh)</text>
         {vs.map((v, i) => {
           const gx = L + i * groupW;
           const cx = gx + groupW / 2;
@@ -315,7 +315,7 @@ function Analysis({ data, period }: DataProps) {
   if (rows.length === 0) {
     return (
       <>
-        <h3 style={TITLE}>Analysis - {period}</h3>
+        <h3 style={TITLE}>Uchambuzi - {period}</h3>
         <p className="hint" style={{ textAlign: "center" }}>No data for this period</p>
       </>
     );
@@ -356,7 +356,7 @@ function Analysis({ data, period }: DataProps) {
   ];
   return (
     <>
-      <h3 style={TITLE}>Analysis - {period}</h3>
+      <h3 style={TITLE}>Uchambuzi - {period}</h3>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
         {cards.map((c) => (
           <div key={c.label} style={{ border: "1px solid #e2e8f0", borderRadius: 14, padding: 12, background: "#f8fafc" }}>
@@ -376,12 +376,12 @@ function MonthlyBars({ data, period }: DataProps) {
   const rows = data.series;
   return (
     <>
-      <h3 style={TITLE}>Target vs Income by Month - {period}</h3>
+      <h3 style={TITLE}>Target dhidi ya mapato kwa mwezi - {period}</h3>
       <GroupedBars
         labels={rows.map((r) => mLabel(r.month))}
         series={[
           { name: "Target", color: TARGET_COLOR, values: rows.map((r) => r.target) },
-          { name: "Income", color: ACTUAL_COLOR, values: rows.map((r) => r.collected) },
+          { name: "Mapato", color: ACTUAL_COLOR, values: rows.map((r) => r.collected) },
         ]}
       />
     </>
@@ -399,27 +399,27 @@ function QuarterBars({ data, period }: DataProps) {
   }
   return (
     <>
-      <h3 style={TITLE}>Quarterly Income - {period}</h3>
+      <h3 style={TITLE}>Mapato kwa robo ya mwaka - {period}</h3>
       <GroupedBars
         labels={order}
         series={[
           { name: "Target", color: TARGET_COLOR, values: order.map((q) => agg[q].target) },
-          { name: "Income", color: ACTUAL_COLOR, values: order.map((q) => agg[q].collected) },
+          { name: "Mapato", color: ACTUAL_COLOR, values: order.map((q) => agg[q].collected) },
         ]}
       />
     </>
   );
 }
 
-function IncomeLine({ data, period }: DataProps) {
+function MapatoLine({ data, period }: DataProps) {
   const rows = data.series;
   return (
     <>
-      <h3 style={TITLE}>Income Line vs Target - {period}</h3>
+      <h3 style={TITLE}>Mwenendo wa mapato dhidi ya target - {period}</h3>
       <Trend
         labels={rows.map((r) => mLabel(r.month))}
         series={[
-          { name: "Income", color: ACTUAL_COLOR, values: rows.map((r) => r.collected) },
+          { name: "Mapato", color: ACTUAL_COLOR, values: rows.map((r) => r.collected) },
           { name: "Target", color: TARGET_COLOR, values: rows.map((r) => r.target) },
         ]}
       />
@@ -431,12 +431,12 @@ function DebtChart({ data, period }: DataProps) {
   const rows = data.series;
   return (
     <>
-      <h3 style={TITLE}>Debt: New vs Payments - {period}</h3>
+      <h3 style={TITLE}>Deni jipya dhidi ya malipo - {period}</h3>
       <GroupedBars
         labels={rows.map((r) => mLabel(r.month))}
         series={[
-          { name: "New debt", color: "#f59e0b", values: rows.map((r) => r.new_debt) },
-          { name: "Debt payments", color: "#0ea5e9", values: rows.map((r) => r.debt_payments) },
+          { name: "Deni jipya", color: "#f59e0b", values: rows.map((r) => r.new_debt) },
+          { name: "Malipo ya deni", color: "#0ea5e9", values: rows.map((r) => r.debt_payments) },
         ]}
       />
     </>
@@ -448,7 +448,7 @@ export default function GraphsView({ data, expCats, period }: Props) {
   return (
     <>
       <section className="card graph-card"><Analysis data={data} period={period} /></section>
-      <section className="card"><IncomeLine data={data} period={period} /></section>
+      <section className="card"><MapatoLine data={data} period={period} /></section>
       <section className="card"><ExpensePie cats={expCats} period={period} /></section>
       <section className="card"><MonthlyBars data={data} period={period} /></section>
       {hasQuarters && <section className="card"><QuarterBars data={data} period={period} /></section>}
