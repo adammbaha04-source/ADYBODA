@@ -29,88 +29,59 @@ ChartJS.register(
   Legend
 );
 
-const COLORS = [
-  "#6366f1",
-  "#10b981",
-  "#f59e0b",
-  "#ef4444",
-  "#8b5cf6",
-  "#06b6d4",
-  "#ec4899",
-  "#14b8a6",
-];
+const COLORS = ["#102B50", "#F97316", "#16A36A", "#3B82F6", "#8B5CF6", "#0F9D9A", "#D97706", "#64748B"];
 
 type Period = "month" | "q1" | "q2" | "q3" | "q4" | "year" | "custom";
 type ExpenseKey = "service" | "tyres" | "insurance" | "other_payments";
-
 const EXPENSE_LABELS: Record<ExpenseKey, string> = {
-  service: "Service",
-  tyres: "Matairi",
-  insurance: "Bima",
-  other_payments: "Malipo mengine",
+  service: "Service", tyres: "Matairi", insurance: "Bima", other_payments: "Malipo mengine",
 };
-
-const money = (value: number) =>
-  `TSh ${Number(value || 0).toLocaleString("en-US")}`;
-
+const money = (value: number) => `TSh ${Number(value || 0).toLocaleString("en-US")}`;
+const compactMoney = (value: number) => {
+  const n = Number(value || 0);
+  if (Math.abs(n) >= 1_000_000) return `TSh ${(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1_000) return `TSh ${(n / 1_000).toFixed(0)}k`;
+  return `TSh ${n.toLocaleString("en-US")}`;
+};
 const chartBaseOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
+  responsive: true, maintainAspectRatio: false, animation: { duration: 650 },
+  layout: { padding: { top: 8, right: 10, bottom: 2, left: 4 } },
   plugins: {
-    legend: { position: "bottom" as const },
+    legend: { position: "bottom" as const, labels: {
+      usePointStyle: true, pointStyle: "circle" as const, boxWidth: 8, boxHeight: 8,
+      padding: 18, color: "#64748B", font: { size: 11, weight: "600" as const },
+    }},
     tooltip: {
-      callbacks: {
-        label: (context: any) =>
-          `${context.dataset.label || context.label}: ${money(
-            Number(context.parsed?.y ?? context.parsed ?? context.raw ?? 0)
-          )}`,
-      },
+      backgroundColor: "#102B50", titleColor: "#FFFFFF", bodyColor: "#E8EEF7",
+      borderColor: "rgba(255,255,255,.14)", borderWidth: 1, padding: 12,
+      cornerRadius: 10, displayColors: true,
+      callbacks: { label: (context: any) => `${context.dataset.label || context.label}: ${money(Number(context.parsed?.y ?? context.parsed ?? context.raw ?? 0))}` },
     },
   },
 };
-
+const axisStyle = {
+  border: { display: false },
+  grid: { color: "rgba(148,163,184,.16)", drawTicks: false },
+  ticks: { color: "#8290A5", padding: 9, font: { size: 10, weight: "500" as const } },
+};
 const barOptions: ChartOptions<"bar"> = {
   ...chartBaseOptions,
   scales: {
-    y: {
-      beginAtZero: true,
-      ticks: {
-        callback: (value) => `TSh ${Number(value).toLocaleString("en-US")}`,
-      },
-    },
+    x: { ...axisStyle, grid: { display: false } },
+    y: { ...axisStyle, beginAtZero: true, ticks: { ...axisStyle.ticks, callback: (value) => compactMoney(Number(value)) } },
   },
 };
-
 const lineOptions: ChartOptions<"line"> = {
-  ...chartBaseOptions,
-  interaction: { mode: "index", intersect: false },
-  elements: {
-    line: { tension: 0.35, borderWidth: 3 },
-    point: { radius: 4, hoverRadius: 7 },
-  },
+  ...chartBaseOptions, interaction: { mode: "index", intersect: false },
+  elements: { line: { tension: 0.38, borderWidth: 3, capBezierPoints: true }, point: { radius: 3, hoverRadius: 6, borderWidth: 2, hitRadius: 12 } },
   scales: {
-    y: {
-      beginAtZero: true,
-      ticks: {
-        callback: (value) => `TSh ${Number(value).toLocaleString("en-US")}`,
-      },
-    },
+    x: { ...axisStyle, grid: { display: false } },
+    y: { ...axisStyle, beginAtZero: true, ticks: { ...axisStyle.ticks, callback: (value) => compactMoney(Number(value)) } },
   },
 };
-
 const doughnutOptions: ChartOptions<"doughnut"> = {
-  responsive: true,
-  maintainAspectRatio: false,
-  cutout: "62%",
-  plugins: {
-    legend: { position: "bottom" },
-    tooltip: {
-      callbacks: {
-        label: (context) =>
-          `${context.label}: ${money(Number(context.raw || 0))}`,
-      },
-    },
-  },
+  responsive: true, maintainAspectRatio: false, cutout: "70%", layout: { padding: 8 },
+  plugins: { legend: chartBaseOptions.plugins.legend, tooltip: chartBaseOptions.plugins.tooltip },
 };
 
 function quarterMonths(year: string, quarter: number) {
@@ -263,13 +234,13 @@ export default function Analytics({
         {
           label: "Target",
           data: reportVehicles.map((vehicle) => vehicle.target),
-          backgroundColor: "#8b5cf6",
+          backgroundColor: "#102B50",
           borderRadius: 6,
         },
         {
           label: "Actual collected",
           data: reportVehicles.map((vehicle) => vehicle.collected),
-          backgroundColor: "#10b981",
+          backgroundColor: "#16A36A",
           borderRadius: 6,
         },
       ],
@@ -298,7 +269,7 @@ export default function Analytics({
     datasets: [
       {
         data: expenseKeys.map((key) => expenseValues[key]),
-        backgroundColor: ["#6366f1", "#f59e0b", "#10b981", "#8b5cf6"],
+        backgroundColor: ["#102B50", "#F97316", "#16A36A", "#3B82F6"],
         borderColor: "#ffffff",
         borderWidth: 2,
       },
@@ -339,13 +310,13 @@ export default function Analytics({
       {
         label: "Service",
         data: reportVehicles.map((vehicle) => vehicle.service),
-        backgroundColor: "#6366f1",
+        backgroundColor: "#102B50",
         borderRadius: 5,
       },
       {
         label: "Matairi",
         data: reportVehicles.map((vehicle) => vehicle.tyres),
-        backgroundColor: "#f59e0b",
+        backgroundColor: "#F97316",
         borderRadius: 5,
       },
       {
@@ -404,7 +375,7 @@ export default function Analytics({
       {
         label: "Working days",
         data: reportVehicles.map((vehicle) => vehicle.working_days),
-        backgroundColor: "#06b6d4",
+        backgroundColor: "#3B82F6",
         borderRadius: 5,
       },
       {
@@ -428,13 +399,14 @@ export default function Analytics({
 
   const cardStyle: CSSProperties = {
     padding: "18px",
-    borderRadius: "18px",
+    borderRadius: "20px",
     background: "var(--card-bg, #ffffff)",
-    boxShadow: "0 4px 18px rgba(15, 23, 42, 0.07)",
+    border: "1px solid var(--line, #E5EAF1)",
+    boxShadow: "0 8px 26px rgba(16, 43, 80, 0.07)",
   };
 
   const chartHeight: CSSProperties = {
-    height: "290px",
+    height: "300px",
     position: "relative",
   };
 
@@ -725,14 +697,14 @@ export default function Analytics({
                       {
                         label: "Collected income",
                         data: data.series.map((item) => item.collected),
-                        borderColor: "#2563eb",
-                        backgroundColor: "#2563eb",
+                        borderColor: "#102B50",
+                        backgroundColor: "#102B50",
                         tension: 0.35,
                       },
                       {
                         label: "Profit",
                         data: data.series.map((item) => item.profit),
-                        borderColor: "#10b981",
+                        borderColor: "#16A36A",
                         backgroundColor: "#10b981",
                         tension: 0.35,
                       },
