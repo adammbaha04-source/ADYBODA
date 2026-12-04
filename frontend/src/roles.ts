@@ -16,7 +16,7 @@ export const MENU: MenuItem[] = [
   { key: "changamoto", label: "Changamoto", icon: "⚠️" },
   { key: "ripoti", label: "Ripoti", icon: "📊" },
   { key: "grafu", label: "Grafu", icon: "📈" },
-  { key: "chatbot", label: "ChartBot", icon: "🤖" },
+  { key: "chatbot", label: "AdyAI", icon: "✨" },
   { key: "users", label: "Users", icon: "👥" },
   { key: "tools", label: "Risiti", icon: "🧾" },
   { key: "budget", label: "Bajeti", icon: "🎯" },
