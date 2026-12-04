@@ -183,7 +183,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           />
         )}
         {view === "vehicles" && !detail && vehiclesLoading ? <div className="ux-skeleton-grid" aria-label="Inapakia magari"><div className="ux-skeleton-card"><i/><i/><i/><i/></div><div className="ux-skeleton-card"><i/><i/><i/><i/></div></div> : null}
-        {view === "vehicles" && !detail && !vehiclesLoading && role === "owner" && (
+        {view === "vehicles" && !detail && !vehiclesLoading && me && role === "owner" && (
           <SmartDashboard month={month} userKey={me?.username || me?.business_name || "owner"} />
         )}
 
