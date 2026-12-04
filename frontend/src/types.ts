@@ -71,7 +71,10 @@ export interface LostDays {
   days: number;
 }
 
-export interface PaymentRecord { id: number; day: string; payment_type: string; amount: number; note: string; }
+export interface PaymentRecord {
+  id: number; day: string; payment_type: string; amount: number; note: string;
+  start_date?: string | null; end_date?: string | null; is_paid?: boolean;
+}
 export interface ServiceRecord { id: number; day: string; tool: string; count: number; unit_price: number; seller: string; note: string; total: number; }
 export interface TyreRecord { id: number; day: string; tyre_number: string; amount: number; note: string; }
 export interface InsuranceRecord { id: number; day: string; insurance_type: string; amount: number; months: number; note: string; }
