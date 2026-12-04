@@ -15,12 +15,13 @@ import ProfilePage from "./ProfilePage";
 import SettingsPage from "./SettingsPage";
 import Analytics from "./Analytics"; // <-- IMPORT MPYA YA ANALYTICS
 import AIChatPage from "./AIChatPage"; // <-- ChartBot kwenye menyu
+import FleetTools from "./FleetTools";
 import PeriodBar from "./PeriodBar"; // <-- upau MMOJA wa mwezi/wiki
 import "./appbar.css"; // <-- muonekano mpya wa upau wa juu (menyu + picha)
 import type { Vehicle } from "./types";
 
 // Pages that do not use the month/period bar.
-const NO_PERIOD: View[] = ["profile", "settings", "changamoto", "users", "chatbot"];
+const NO_PERIOD: View[] = ["profile", "settings", "changamoto", "users", "chatbot", "tools"];
 // Pages that also use the week choice (Mwezi / Wiki).
 const WEEK_VIEWS: View[] = ["vehicles", "debt"];
 
@@ -201,6 +202,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         {view === "ripoti" && <ReportsPage vehicles={vehicles} month={month} onMonthChange={setMonth} />}
         {view === "users" && <UsersPage vehicles={vehicles} />}
+        {view === "tools" && <FleetTools vehicles={vehicles} />}
         {view === "profile" && <ProfilePage onChanged={(p) => applyAppearance(p)} />}
         {view === "settings" && <SettingsPage />}
       </div>
