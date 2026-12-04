@@ -121,14 +121,14 @@ const isPdfRequest = (question: string): boolean => {
   // "Niandalie pdf", "Nipe PDF", "Pakua ripoti", and "Download report".
   const normalized = question
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
 
   return (
-    /\\b(pdf|pakua|kupakua|download|print|chapisha)\\b/i.test(normalized) ||
-    /\\b(niandalie|nitengenezee|tengeneza|nahitaji|nataka|nipe)\\b.{0,45}\\b(ripoti|report|pdf)\\b/i.test(normalized) ||
-    /\\b(ripoti|report)\\b.{0,30}\\b(ya|kwa|la)\\b.{0,20}\\b(pdf|download)\\b/i.test(normalized)
+    /\b(pdf|pakua|kupakua|download|print|chapisha)\b/i.test(normalized) ||
+    /\b(niandalie|nitengenezee|tengeneza|nahitaji|nataka|nipe)\b.{0,45}\b(ripoti|report|pdf)\b/i.test(normalized) ||
+    /\b(ripoti|report)\b.{0,30}\b(ya|kwa|la)\b.{0,20}\b(pdf|download)\b/i.test(normalized)
   );
 };
 
