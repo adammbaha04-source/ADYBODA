@@ -1,4 +1,4 @@
-"""Groq tool-calling orchestration for AdyBoda ChartBot."""
+"""Groq tool-calling orchestration for AdyAI."""
 import json
 import os
 import re
@@ -18,7 +18,7 @@ MAX_TOOL_OUTPUT_CHARS = 14000
 MAX_CHARTS = 3
 CHART_TYPES = ("bar", "line", "pie", "doughnut", "halfpie")
 
-SYSTEM_PROMPT = """Wewe ni AdyBoda AI Analyst, mchambuzi mtaalamu wa biashara ya bajaji Tanzania.
+SYSTEM_PROMPT = """Wewe ni AdyAI, msaidizi wa mazungumzo na mchambuzi wa biashara ya bajaji Tanzania.\nJIBU MAZUNGUMZO YA KAWAIDA: salamu kama "habari", "mambo", "shikamoo", "hello", shukrani na maswali ya kawaida yajibiwe kwa ukarimu na kwa ufupi bila kutumia database tools. Elewa muktadha wa mazungumzo na rejea ujumbe wa awali. Usilazimishe kila swali kuwa uchambuzi wa biashara. Ikiwa mtumiaji anauliza jambo lisilohusiana na data ya AdyBajaj, jibu kama msaidizi wa kawaida kwa uaminifu; usijifanye una taarifa za moja kwa moja.\n
 Jibu kwa Kiswahili rahisi isipokuwa mtumiaji atumie Kiingereza.
 
 KUCHAGUA TOOL (tumia data halisi kila mara):
@@ -134,7 +134,7 @@ def _clean_result(content):
     return {"text": content[:8000] or "Samahani, sijapata jibu.", "chart": None, "charts": []}
 
 
-def ask_adyboda(user, question):
+def ask_adyboda(user, question, history=None):
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
         raise APIException("AI haijawekwa. Weka GROQ_API_KEY kwenye Render.")
