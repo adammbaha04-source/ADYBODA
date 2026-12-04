@@ -12,6 +12,8 @@ export interface DetailDebt {
   balance: number;
   status: "unpaid" | "partial" | "paid";
   is_overdue: boolean;
+  /** Deni linalokua kila siku (Maegesho). Linaweza kusahihishwa kwa mkono. */
+  daily_rate?: number | null;
 }
 
 interface Props<T extends DetailDebt> {
@@ -22,6 +24,8 @@ interface Props<T extends DetailDebt> {
   debts: T[];
   onBack: () => void;
   onPay: (d: T) => void;
+  /** Inaonyesha kitufe cha "Sahihisha" kwa madeni yanayokua kila siku. */
+  onAdjust?: (d: T) => void;
 }
 
 type Tone = "blue" | "green" | "orange" | "red" | "pink" | "grey";
@@ -87,6 +91,7 @@ export default function CategoryDetail<T extends DetailDebt>({
   debts,
   onBack,
   onPay,
+  onAdjust,
 }: Props<T>) {
   const today = localToday();
 
@@ -191,6 +196,9 @@ export default function CategoryDetail<T extends DetailDebt>({
                       {d.balance > 0 && (
                         <button className="cd-pay" onClick={() => onPay(d)}>Lipa</button>
                       )}
+                      {onAdjust && d.daily_rate ? (
+                        <button className="cd-pay" onClick={() => onAdjust(d)}>Sahihisha</button>
+                      ) : null}
                     </td>
                     <td className="cd-deadline-cell">
                       <span className={`cd-date ${late ? "cd-late" : ""}`}>

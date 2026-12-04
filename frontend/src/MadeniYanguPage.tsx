@@ -26,6 +26,9 @@ interface Debt {
   balance: number;
   status: DebtStatus;
   is_overdue: boolean;
+  vehicle: number | null;
+  gov_type: string;
+  daily_rate: number | null;
 }
 
 interface Summary {
@@ -36,6 +39,13 @@ interface Summary {
   overdue_count: number;
   by_category: Record<string, { total: number; balance: number; count: number }>;
 }
+
+interface VehicleOpt {
+  id: number;
+  name: string;
+}
+
+type Body = Record<string, string | number | null>;
 
 interface Props {
   /** Shown above the title on the category list only (e.g. the Debt tab navigation). */
@@ -58,6 +68,25 @@ const INSTITUTIONS = [
   { name: "Wrong Parking", cls: "mn-chip-noparking" },
 ];
 
+// Aina za malipo ya serikali kwenye fomu ya kuongeza deni. `type` ni aina ya deni kwenye server.
+const GOV_KINDS = [
+  { name: "TRA", type: "tra" },
+  { name: "Bima", type: "bima" },
+  { name: "LATRA", type: "" },
+  { name: "Maegesho", type: "maegesho" },
+  { name: "Wrong Parking", type: "wrong_parking" },
+  { name: "Police Fine", type: "police" },
+];
+
+const GOV_HINTS: Record<string, string> = {
+  tra: "Makadirio ya mwaka yatagawanywa robo 4 sawa (Q1 hadi Q4). Robo ikiisha bila kulipwa, deni lake litaonekana hapa. Ukilipa kupitia Payment (TRA), robo ya zamani zaidi inafungwa.",
+  maegesho:
+    "Ushuru wa kawaida ni TSh 500 kwa siku. Si kila siku unatozwa, kwa hiyo andika deni halisi ulilolikuta ili mfumo uanze sawa. Unaweza kulisahihisha wakati wowote.",
+  bima: "Deni la bima hutengenezwa lenyewe ukiweka Insurance kwenye gari. Tumia hapa kama bima imeshaisha tayari.",
+  wrong_parking: "Malipo yoyote yanakubaliwa, hata kwa awamu.",
+  police: "Faini ya police kawaida hulipwa papo hapo. Weka deni hapa ikitokea tu.",
+};
+
 const fmt = (n: number) => `TSh ${n.toLocaleString("en-US")}`;
 const today = () => new Date().toISOString().slice(0, 10);
 // yyyy-mm-dd -> dd-mm-yyyy, kama kwenye design
@@ -70,8 +99,10 @@ const plural = (n: number) => (n === 1 || n === 0 ? "deni" : "madeni");
 export default function MadeniYanguPage({ header }: Props) {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [vehicles, setVehicles] = useState<VehicleOpt[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [paying, setPaying] = useState<Debt | null>(null);
+  const [adjusting, setAdjusting] = useState<Debt | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
@@ -93,6 +124,13 @@ export default function MadeniYanguPage({ header }: Props) {
     load();
   }, [load]);
 
+  // Magari ya kuchagua kwenye fomu ya madeni ya serikali.
+  useEffect(() => {
+    request<VehicleOpt[] | { results: VehicleOpt[] }>("/vehicles/")
+      .then((v) => setVehicles(Array.isArray(v) ? v : v.results))
+      .catch(() => setVehicles([]));
+  }, []);
+
   // Madeni yenye salio, yaliyopangwa kwa tarehe ya mwisho ya karibu kwanza
   const unpaid = useMemo(
     () =>
@@ -111,7 +149,6 @@ export default function MadeniYanguPage({ header }: Props) {
         .filter((d) => d.category === active)
         .sort((a, b) => b.date_incurred.localeCompare(a.date_incurred))
     : [];
-  const categoryBalance = inCategory.reduce((sum, d) => sum + d.balance, 0);
 
   // Majina ya safu kwa kila aina: [kifaa/maelezo, muuzaji/mdai]
   const HEAD: Record<string, [string, string]> = {
@@ -138,11 +175,27 @@ export default function MadeniYanguPage({ header }: Props) {
         />
       )}
 
+      {adjusting && (
+        <AdjustModal
+          debt={adjusting}
+          onClose={() => setAdjusting(null)}
+          onSubmit={async (currentDebt) => {
+            await request(`/personal-debts/${adjusting.id}/adjust/`, {
+              method: "POST",
+              body: JSON.stringify({ current_debt: currentDebt }),
+            });
+            setAdjusting(null);
+            load();
+          }}
+        />
+      )}
+
       {adding && (
         <AddModal
+          vehicles={vehicles}
           onClose={() => setAdding(false)}
-          onSubmit={async (body) => {
-            await request("/personal-debts/", { method: "POST", body: JSON.stringify(body) });
+          onSubmit={async (path, body) => {
+            await request(path, { method: "POST", body: JSON.stringify(body) });
             setAdding(false);
             load();
           }}
@@ -163,6 +216,7 @@ export default function MadeniYanguPage({ header }: Props) {
           debts={inCategory}
           onBack={() => setActive(null)}
           onPay={(d) => setPaying(d)}
+          onAdjust={(d) => setAdjusting(d)}
         />
         {modals}
       </>
@@ -291,6 +345,9 @@ export default function MadeniYanguPage({ header }: Props) {
             <div className="mn-debt-right">
               <b>{fmt(d.balance)}</b>
               <button className="mn-pay-small" onClick={() => setPaying(d)}>Lipa</button>
+              {d.daily_rate ? (
+                <button className="mn-pay-small" onClick={() => setAdjusting(d)}>Sahihisha</button>
+              ) : null}
             </div>
           </article>
         );
@@ -357,46 +414,148 @@ function PayModal({
   );
 }
 
-function AddModal({
+// Kusahihisha deni linalokua kila siku (Maegesho) kwa kiasi halisi ulichokiona.
+function AdjustModal({
+  debt,
   onClose,
   onSubmit,
 }: {
+  debt: Debt;
   onClose: () => void;
-  onSubmit: (body: Record<string, string | number | null>) => Promise<void>;
+  onSubmit: (currentDebt: number) => Promise<void>;
 }) {
-  const [category, setCategory] = useState("fundi");
-  const [institution, setInstitution] = useState("TRA");
-  const [creditor, setCreditor] = useState("");
-  const [vehiclePlate, setVehiclePlate] = useState("");
-  const [description, setDescription] = useState("");
-  const [amount, setAmount] = useState("");
-  const [dateIncurred, setDateIncurred] = useState(today());
-  const [dueDate, setDueDate] = useState("");
+  const [value, setValue] = useState(String(debt.balance));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const isGov = category === "serikali";
-  const finalCreditor = isGov ? institution : creditor.trim();
 
   const submit = async () => {
     setErr("");
     setBusy(true);
     try {
-      await onSubmit({
-        creditor: finalCreditor,
-        category,
-        vehicle_plate: vehiclePlate.trim(),
-        description: description.trim(),
-        amount: Number(amount),
-        date_incurred: dateIncurred,
-        due_date: dueDate || null,
-      });
+      await onSubmit(Number(value));
     } catch (e) {
       setErr(errorText(e));
     } finally {
       setBusy(false);
     }
   };
+
+  return (
+    <Modal title={`Sahihisha: ${debt.creditor}`} onClose={onClose}>
+      <p className="mn-modal-hint">Mfumo unaonyesha: {fmt(debt.balance)}</p>
+      <label>
+        Deni halisi ulilolikuta (TSh)
+        <input type="number" min={0} value={value} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <p className="mn-modal-hint">
+        Kuanzia hapo, mfumo utaendelea kuongeza TSh {debt.daily_rate?.toLocaleString("en-US")} kwa kila siku.
+      </p>
+      {err && <div className="mn-madeni-error">{err}</div>}
+      <button className="mn-submit" disabled={busy || value === ""} onClick={submit}>
+        {busy ? "Inahifadhi..." : "Hifadhi Marekebisho"}
+      </button>
+    </Modal>
+  );
+}
+
+function AddModal({
+  vehicles,
+  onClose,
+  onSubmit,
+}: {
+  vehicles: VehicleOpt[];
+  onClose: () => void;
+  onSubmit: (path: string, body: Body) => Promise<void>;
+}) {
+  const [category, setCategory] = useState("fundi");
+  const [kindName, setKindName] = useState("TRA");
+  const [creditor, setCreditor] = useState("");
+  const [vehicleId, setVehicleId] = useState(vehicles.length === 1 ? String(vehicles[0].id) : "");
+  const [vehiclePlate, setVehiclePlate] = useState("");
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [dateIncurred, setDateIncurred] = useState(today());
+  const [dueDate, setDueDate] = useState("");
+  // TRA
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [annual, setAnnual] = useState("");
+  // Maegesho
+  const [startDate, setStartDate] = useState(today());
+  const [rate, setRate] = useState("500");
+  const [currentDebt, setCurrentDebt] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const isGov = category === "serikali";
+  const kind = GOV_KINDS.find((k) => k.name === kindName) ?? GOV_KINDS[0];
+  const govType = isGov ? kind.type : "";
+  const isTra = govType === "tra";
+  const isMaegesho = govType === "maegesho";
+  // Madeni ya serikali yanayounganishwa na fomu ya Payment yanahitaji gari.
+  const needsVehicle = isGov && kind.type !== "";
+
+  const canSubmit = (() => {
+    if (needsVehicle && !vehicleId) return false;
+    if (isTra) return !!annual && !!year;
+    if (isMaegesho) return !!startDate;
+    if (isGov) return !!amount;
+    return !!creditor.trim() && !!amount;
+  })();
+
+  const submit = async () => {
+    setErr("");
+    setBusy(true);
+    try {
+      if (isTra) {
+        await onSubmit("/personal-debts/tra-plan/", {
+          vehicle: Number(vehicleId),
+          year: Number(year),
+          annual_amount: Number(annual),
+        });
+      } else if (isMaegesho) {
+        await onSubmit("/personal-debts/maegesho-start/", {
+          vehicle: Number(vehicleId),
+          start_date: startDate,
+          daily_rate: Number(rate) || 500,
+          current_debt: currentDebt === "" ? null : Number(currentDebt),
+        });
+      } else {
+        await onSubmit("/personal-debts/", {
+          creditor: isGov ? kind.name : creditor.trim(),
+          category,
+          vehicle: vehicleId ? Number(vehicleId) : null,
+          vehicle_plate: vehicleId ? "" : vehiclePlate.trim(),
+          gov_type: govType,
+          description: description.trim(),
+          amount: Number(amount),
+          date_incurred: dateIncurred,
+          due_date: dueDate || null,
+        });
+      }
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const vehicleField =
+    vehicles.length > 0 ? (
+      <label>
+        Gari {needsVehicle ? "" : "(si lazima)"}
+        <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+          <option value="">Chagua gari</option>
+          {vehicles.map((v) => (
+            <option key={v.id} value={v.id}>{v.name}</option>
+          ))}
+        </select>
+      </label>
+    ) : (
+      <label>
+        Gari (si lazima)
+        <input value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} />
+      </label>
+    );
 
   return (
     <Modal title="Ongeza Deni Jipya" onClose={onClose}>
@@ -411,9 +570,9 @@ function AddModal({
       {isGov ? (
         <label>
           Taasisi
-          <select value={institution} onChange={(e) => setInstitution(e.target.value)}>
-            {INSTITUTIONS.map((i) => (
-              <option key={i.name} value={i.name}>{i.name}</option>
+          <select value={kindName} onChange={(e) => setKindName(e.target.value)}>
+            {GOV_KINDS.map((k) => (
+              <option key={k.name} value={k.name}>{k.name}</option>
             ))}
           </select>
         </label>
@@ -423,29 +582,76 @@ function AddModal({
           <input value={creditor} onChange={(e) => setCreditor(e.target.value)} />
         </label>
       )}
-      <label>
-        Gari (si lazima)
-        <input value={vehiclePlate} onChange={(e) => setVehiclePlate(e.target.value)} />
-      </label>
-      <label>
-        Maelezo
-        <input value={description} onChange={(e) => setDescription(e.target.value)} />
-      </label>
-      <label>
-        Kiasi (TSh)
-        <input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
-      </label>
-      <label>
-        Tarehe ya deni
-        <input type="date" value={dateIncurred} onChange={(e) => setDateIncurred(e.target.value)} />
-      </label>
-      <label>
-        Tarehe ya mwisho ya kulipa (si lazima)
-        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-      </label>
+
+      {isGov && GOV_HINTS[kind.type] && <p className="mn-modal-hint">{GOV_HINTS[kind.type]}</p>}
+
+      {vehicleField}
+
+      {isTra && (
+        <>
+          <label>
+            Mwaka
+            <input type="number" min={2000} max={2100} value={year} onChange={(e) => setYear(e.target.value)} />
+          </label>
+          <label>
+            Makadirio ya mwaka mzima (TSh)
+            <input type="number" min={4} value={annual} onChange={(e) => setAnnual(e.target.value)} />
+          </label>
+          {Number(annual) >= 4 && (
+            <p className="mn-modal-hint">
+              Kila robo: {fmt(Math.floor(Number(annual) / 4))}. Robo huisha Machi 31, Juni 30, Septemba 30 na Desemba 31.
+            </p>
+          )}
+        </>
+      )}
+
+      {isMaegesho && (
+        <>
+          <label>
+            Anza kuhesabu tarehe
+            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </label>
+          <label>
+            Ushuru kwa siku (TSh)
+            <input type="number" min={1} value={rate} onChange={(e) => setRate(e.target.value)} />
+          </label>
+          <label>
+            Deni halisi ulilolikuta (si lazima)
+            <input
+              type="number"
+              min={0}
+              value={currentDebt}
+              onChange={(e) => setCurrentDebt(e.target.value)}
+              placeholder="Mfano 7000"
+            />
+          </label>
+        </>
+      )}
+
+      {!isTra && !isMaegesho && (
+        <>
+          <label>
+            Maelezo
+            <input value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label>
+            Kiasi (TSh)
+            <input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </label>
+          <label>
+            Tarehe ya deni
+            <input type="date" value={dateIncurred} onChange={(e) => setDateIncurred(e.target.value)} />
+          </label>
+          <label>
+            Tarehe ya mwisho ya kulipa (si lazima)
+            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </label>
+        </>
+      )}
+
       {err && <div className="mn-madeni-error">{err}</div>}
-      <button className="mn-submit" disabled={busy || !finalCreditor || !amount} onClick={submit}>
-        {busy ? "Inahifadhi..." : "Hifadhi Deni"}
+      <button className="mn-submit" disabled={busy || !canSubmit} onClick={submit}>
+        {busy ? "Inahifadhi..." : isTra ? "Weka Makadirio" : isMaegesho ? "Anza Kuhesabu" : "Hifadhi Deni"}
       </button>
     </Modal>
   );

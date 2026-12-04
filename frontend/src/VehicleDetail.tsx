@@ -1,14 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
-  addManualEntry, createInsurance, createService,
+  addManualEntry, createInsurance, createPayment, createService,
   deleteRecord, deleteVehicle, getDebt, listInsurances, listLostDays, listPayments,
-  listServices, listTyres, setCarry, updateService, updateVehicle,
+  listServices, listTyres, request, setCarry, updateService, updateVehicle,
 } from "./api";
 import { confirmIncome, deleteIncome, listIncome, type IncomeRow } from "./incomeApi";
-import {
-  confirmManualEntry, confirmPayment, createPaymentFull, listManualEntries,
-  type ManualEntry, type PaymentRow,
-} from "./roleApi";
+import { confirmManualEntry, confirmPayment, listManualEntries, type ManualEntry, type PaymentRow } from "./roleApi";
 import { deleteLostDays, saveLostDaysFull, updateRecord } from "./recordApi";
 import IncomeForm from "./IncomeForm";
 import WeekTable from "./WeekTable";
@@ -31,6 +28,20 @@ const PAYMENT_TYPES = [
   { key: "police", label: "Police Fine" },
   { key: "debt_payment", label: "Malipo ya Deni" },
 ];
+
+// Madeni ya serikali ya gari hili (kutoka Madeni Yangu). Mmiliki pekee ndiye anayeyaona.
+interface GovInfo {
+  debts: Record<string, { balance: number; count: number; first: string }>;
+  tra_plan_years: number[];
+  maegesho_started: boolean;
+}
+// Aina ya malipo kwenye fomu ya Payment -> aina ya deni la serikali.
+const GOV_OF: Record<string, { key: string; label: string }> = {
+  TRA: { key: "tra", label: "TRA" },
+  maegesho: { key: "maegesho", label: "Maegesho" },
+  wrong_parking: { key: "wrong_parking", label: "Wrong Parking" },
+  police: { key: "police", label: "Police Fine" },
+};
 
 const FORM_TITLE: Record<Form, string> = {
   income: "Ingiza Mapato",
@@ -154,10 +165,6 @@ export default function VehicleDetail(props: {
   const [editId, setEditId] = useState<number | null>(null);
   const [editLostId, setEditLostId] = useState<number | null>(null);
   const [fPayType, setFPayType] = useState("TRA");
-  // Government payment period: start date, end date and whether it is already paid.
-  const [fStart, setFStart] = useState("");
-  const [fEnd, setFEnd] = useState("");
-  const [fPaid, setFPaid] = useState(false);
   const [fTool, setFTool] = useState("");
   const [fCount, setFCount] = useState("1");
   const [fUnit, setFUnit] = useState("");
@@ -167,6 +174,14 @@ export default function VehicleDetail(props: {
   const [fMonths, setFMonths] = useState("12");
   const [fWeek, setFWeek] = useState("1");
   const [fLostDays, setFLostDays] = useState("1");
+
+  // Madeni ya serikali kwenye fomu ya Payment (mmiliki pekee).
+  const [govInfo, setGovInfo] = useState<GovInfo | null>(null);
+  const [govBusy, setGovBusy] = useState(false);
+  const [govErr, setGovErr] = useState("");
+  const [fPlanAmount, setFPlanAmount] = useState("");
+  const [fMStart, setFMStart] = useState(todayYMD());
+  const [fMCurrent, setFMCurrent] = useState("");
 
   const currentYM = todayYMD().slice(0, 7);
   const prevMonth = shiftMonth(month, -1);
@@ -212,6 +227,61 @@ export default function VehicleDetail(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle.id, month]);
 
+  // Fomu ya Payment ikifunguliwa, mmiliki anapata madeni ya serikali ya gari hili.
+  async function loadGov() {
+    if (!isOwner) return;
+    try {
+      setGovInfo(await request<GovInfo>(`/personal-debts/vehicle-summary/?vehicle=${vehicle.id}`));
+    } catch {
+      setGovInfo(null);
+    }
+  }
+  useEffect(() => {
+    if (form === "payment") loadGov();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, vehicle.id]);
+
+  // Makadirio ya TRA ya mwaka wa tarehe ya malipo: robo 4 zinatengenezwa Madeni Yangu.
+  async function setupTra() {
+    const year = Number(fDay.slice(0, 4));
+    setGovBusy(true);
+    setGovErr("");
+    try {
+      await request("/personal-debts/tra-plan/", {
+        method: "POST",
+        body: JSON.stringify({ vehicle: vehicle.id, year, annual_amount: Number(fPlanAmount) }),
+      });
+      setFPlanAmount("");
+      await loadGov();
+    } catch (e) {
+      setGovErr((e as Error).message);
+    } finally {
+      setGovBusy(false);
+    }
+  }
+
+  // Anza kuhesabu ushuru wa Maegesho (TSh 500 kwa siku) kwa gari hili.
+  async function startMaegesho() {
+    setGovBusy(true);
+    setGovErr("");
+    try {
+      await request("/personal-debts/maegesho-start/", {
+        method: "POST",
+        body: JSON.stringify({
+          vehicle: vehicle.id,
+          start_date: fMStart,
+          current_debt: fMCurrent === "" ? null : Number(fMCurrent),
+        }),
+      });
+      setFMCurrent("");
+      await loadGov();
+    } catch (e) {
+      setGovErr((e as Error).message);
+    } finally {
+      setGovBusy(false);
+    }
+  }
+
   function resetEditing() {
     setForm(null);
     setEditingService(null);
@@ -237,9 +307,6 @@ export default function VehicleDetail(props: {
   function clearFields() {
     setFAmount("");
     setFNote("");
-    setFStart("");
-    setFEnd("");
-    setFPaid(false);
     setFTool("");
     setFCount("1");
     setFUnit("");
@@ -249,6 +316,10 @@ export default function VehicleDetail(props: {
     setFMonths("12");
     setFWeek("1");
     setFLostDays("1");
+    setFPlanAmount("");
+    setFMStart(todayYMD());
+    setFMCurrent("");
+    setGovErr("");
   }
 
   function open(key: Form | "saveMonth" | "delete") {
@@ -294,9 +365,6 @@ export default function VehicleDetail(props: {
     setFPayType(p.payment_type);
     setFAmount(String(p.amount));
     setFNote(p.note ?? "");
-    setFStart(p.start_date ?? "");
-    setFEnd(p.end_date ?? "");
-    setFPaid(p.is_paid ?? true);
     setEditKind("payment");
     setEditId(p.id);
     setForm("recordEdit");
@@ -364,30 +432,82 @@ export default function VehicleDetail(props: {
   const toolCost = toolHistory.reduce((a, x) => a + x.total, 0);
   const toolLast = toolHistory[0]?.day;
 
-  // Checks the start date, end date and paid fields of a payment. Returns null (and shows an error) if wrong.
-  function periodFields(): { start_date: string | null; end_date: string | null; is_paid: boolean } | null {
-    if (fPayType === "debt_payment" || (!fStart && !fEnd)) {
-      return { start_date: null, end_date: null, is_paid: true };
-    }
-    if (!fStart || !fEnd) {
-      setError("Jaza start date na end date zote mbili.");
-      return null;
-    }
-    if (fEnd < fStart) {
-      setError("End date iwe baada ya start date.");
-      return null;
-    }
-    return { start_date: fStart, end_date: fEnd, is_paid: fPaid };
-  }
+  // Kisanduku cha madeni ya serikali kwenye fomu ya Payment (mmiliki pekee).
+  const govKind = isOwner ? GOV_OF[fPayType] : undefined;
+  const govDebt = govKind && govInfo ? govInfo.debts[govKind.key] : undefined;
+  const payYear = Number(fDay.slice(0, 4));
+  const needTraPlan = govKind?.key === "tra" && govInfo !== null && !govInfo.tra_plan_years.includes(payYear);
+  const needMaegesho = govKind?.key === "maegesho" && govInfo !== null && !govInfo.maegesho_started;
+  const govBox =
+    govKind && govInfo ? (
+      <div
+        style={{
+          border: "1px solid #cbd5e1",
+          borderRadius: 12,
+          padding: 12,
+          margin: "8px 0",
+          display: "grid",
+          gap: 8,
+        }}
+      >
+        <b>
+          {govDebt && govDebt.balance > 0
+            ? `Deni la ${govKind.label} la gari hili: ${tsh(govDebt.balance)}${govDebt.first ? ` (${govDebt.first})` : ""}`
+            : `Hakuna deni la ${govKind.label} kwa gari hili kwa sasa.`}
+        </b>
+        {govDebt && govDebt.balance > 0 && (
+          <span className="hint">Malipo haya yatafunga deni la zamani zaidi kwanza.</span>
+        )}
 
-  // Short text for the payment history: the period and whether it is (or will become) debt.
-  function paymentPeriodText(p: PaymentRow): string {
-    if (!p.start_date || !p.end_date) return "";
-    const range = ` · ${shortDate(p.start_date)} - ${shortDate(p.end_date)}`;
-    if (p.is_paid) return `${range} · Imelipwa`;
-    if (p.end_date < todayYMD()) return `${range} · Limekuwa deni`;
-    return `${range} · Litakuwa deni baada ya ${shortDate(p.end_date)}`;
-  }
+        {needTraPlan && (
+          <>
+            <span className="hint">Makadirio ya TRA ya {payYear} hayajawekwa kwa gari hili.</span>
+            <label>
+              Makadirio ya mwaka {payYear} (TSh)
+              <input
+                type="number"
+                inputMode="numeric"
+                min={4}
+                value={fPlanAmount}
+                onChange={(e) => setFPlanAmount(e.target.value)}
+              />
+            </label>
+            {Number(fPlanAmount) >= 4 && (
+              <span className="hint">Kila robo: {tsh(Math.floor(Number(fPlanAmount) / 4))}</span>
+            )}
+            <button type="button" disabled={govBusy || Number(fPlanAmount) < 4} onClick={setupTra}>
+              {govBusy ? "Inahifadhi..." : "Weka Makadirio (robo 4)"}
+            </button>
+          </>
+        )}
+
+        {needMaegesho && (
+          <>
+            <span className="hint">Maegesho ya gari hili hayajaanza kuhesabiwa (TSh 500 kwa siku).</span>
+            <label>
+              Anza kuhesabu tarehe
+              <input type="date" value={fMStart} onChange={(e) => setFMStart(e.target.value)} />
+            </label>
+            <label>
+              Deni halisi ulilolikuta (si lazima)
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={fMCurrent}
+                onChange={(e) => setFMCurrent(e.target.value)}
+                placeholder="Mfano 7000"
+              />
+            </label>
+            <button type="button" disabled={govBusy || !fMStart} onClick={startMaegesho}>
+              {govBusy ? "Inahifadhi..." : "Anza Kuhesabu"}
+            </button>
+          </>
+        )}
+
+        {govErr && <p className="error">{govErr}</p>}
+      </div>
+    ) : null;
 
   function submitDebt(e: FormEvent) {
     e.preventDefault();
@@ -396,17 +516,8 @@ export default function VehicleDetail(props: {
 
   function submitPayment(e: FormEvent) {
     e.preventDefault();
-    const period = periodFields();
-    if (!period) return;
     run(
-      () =>
-        createPaymentFull(vehicle.id, {
-          day: fDay,
-          payment_type: fPayType,
-          amount: Number(fAmount),
-          note: fNote.trim(),
-          ...period,
-        }),
+      () => createPayment(vehicle.id, fDay, fPayType, Number(fAmount), fNote.trim()),
       "Malipo yamehifadhiwa.",
     );
   }
@@ -450,10 +561,8 @@ export default function VehicleDetail(props: {
     const amount = Number(fAmount) || 0;
     const note = fNote.trim();
     if (kind === "payment") {
-      const period = periodFields();
-      if (!period) return;
       run(
-        () => updateRecord("payment-records", id, { day, payment_type: fPayType, amount, note, ...period }),
+        () => updateRecord("payment-records", id, { day, payment_type: fPayType, amount, note }),
         "Malipo yamehaririwa.",
       );
       return;
@@ -528,35 +637,6 @@ export default function VehicleDetail(props: {
   const manualLabel = (k: string) =>
     k === "MANUAL_PAYMENT" ? "Malipo ya deni" : k === "CARRY_OVER" ? "Deni lililobaki" : "Deni";
   const moreItems = MORE.filter((a) => !a.ownerOnly || isOwner);
-
-  // Start date, end date and paid fields. Shown for every payment type except "Malipo ya Deni".
-  const hasPeriod = !!fStart && !!fEnd;
-  const periodInputs =
-    fPayType !== "debt_payment" ? (
-      <>
-        <label>
-          Tarehe ya Kuanza (Start date)
-          <input type="date" value={fStart} onChange={(e) => setFStart(e.target.value)} />
-        </label>
-        <label>
-          Tarehe ya Kuisha (End date)
-          <input type="date" value={fEnd} min={fStart || undefined} onChange={(e) => setFEnd(e.target.value)} />
-        </label>
-        {hasPeriod && (
-          <label className="toggle">
-            <input type="checkbox" checked={fPaid} onChange={(e) => setFPaid(e.target.checked)} />
-            <span>Tayari imelipwa</span>
-          </label>
-        )}
-        <p className="hint">
-          {!hasPeriod
-            ? "Bila start date na end date, hii ni gharama tu na haipunguzi wala kuongeza deni."
-            : fPaid
-              ? "Imelipwa: haitakuwa deni."
-              : `Kama haijalipwa, ${tsh(Number(fAmount) || 0)} itakuwa deni baada ya ${shortDate(fEnd)}.`}
-        </p>
-      </>
-    ) : null;
 
   return (
     <div className="detail vd-root">
@@ -789,7 +869,6 @@ export default function VehicleDetail(props: {
             <li key={p.id}>
               <span>
                 {p.day} · {paymentLabel(p.payment_type)}
-                {paymentPeriodText(p)}
                 {p.note ? ` · ${p.note}` : ""}
                 {p.confirmed_at ? " · Confirmed" : " · Pending"}
               </span>
@@ -1028,6 +1107,7 @@ export default function VehicleDetail(props: {
                   ))}
                 </select>
               </label>
+              {govBox}
               <label>
                 Tarehe ya Malipo
                 <input type="date" value={fDay} onChange={(e) => setFDay(e.target.value)} required />
@@ -1043,11 +1123,11 @@ export default function VehicleDetail(props: {
                   min={1}
                 />
               </label>
-              {periodInputs}
               <label>
                 Maelezo
                 <input value={fNote} onChange={(e) => setFNote(e.target.value)} placeholder="Maelezo ya ziada" />
               </label>
+              {fPayType !== "debt_payment" && <p className="hint">Aina hii ni gharama tu. Haipunguzi deni la dereva.</p>}
               <div className="vd-actions">
                 <button type="submit">Hifadhi</button>
                 <button type="button" className="ghost" onClick={closeForm}>
@@ -1113,7 +1193,6 @@ export default function VehicleDetail(props: {
                   required
                 />
               </label>
-              {editKind === "payment" && periodInputs}
               <label>
                 Maelezo
                 <input value={fNote} onChange={(e) => setFNote(e.target.value)} placeholder="Maelezo ya ziada" />
