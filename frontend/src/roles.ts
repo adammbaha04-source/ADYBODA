@@ -4,7 +4,7 @@ export type Role = "owner" | "manager" | "driver";
 
 export type View =
   | "vehicles" | "income" | "service" | "debt" | "changamoto" | "ripoti"
-  | "grafu" | "chatbot" | "users" | "profile" | "settings";
+  | "grafu" | "chatbot" | "users" | "tools" | "profile" | "settings";
 
 export interface MenuItem { key: View; label: string; icon: string; }
 
@@ -18,14 +18,15 @@ export const MENU: MenuItem[] = [
   { key: "grafu", label: "Grafu", icon: "📈" },
   { key: "chatbot", label: "ChartBot", icon: "🤖" },
   { key: "users", label: "Users", icon: "👥" },
+  { key: "tools", label: "Business Tools", icon: "🧰" },
   { key: "profile", label: "Profile", icon: "👤" },
   { key: "settings", label: "Settings", icon: "⚙️" },
 ];
 
 const ALLOWED: Record<Role, View[]> = {
   owner: MENU.map((m) => m.key),
-  manager: ["vehicles", "service", "changamoto", "profile", "settings"],
-  driver: ["vehicles", "changamoto", "profile", "settings"],
+  manager: ["vehicles", "service", "changamoto", "tools", "profile", "settings"],
+  driver: ["vehicles", "changamoto", "tools", "profile", "settings"],
 };
 
 export const ROLE_NAME: Record<Role, string> = { owner: "OWNER", manager: "MANAGER", driver: "DRIVER" };
