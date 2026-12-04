@@ -181,6 +181,20 @@ class PersonalExpense(models.Model):
         ordering = ["day", "id"]
 
 
+class BudgetPlan(models.Model):
+    """Monthly budget target, separated into business and personal spending."""
+    SCOPES = [("business", "Biashara"), ("personal", "Binafsi")]
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="budget_plans")
+    month = models.CharField(max_length=7)  # YYYY-MM
+    scope = models.CharField(max_length=10, choices=SCOPES)
+    category = models.CharField(max_length=30)
+    amount = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        unique_together = [("owner", "month", "scope", "category")]
+        ordering = ["scope", "category"]
+
+
 class Membership(models.Model):
     """A manager or driver who works for one owner (business_owner)."""
     ROLES = [("manager", "Manager"), ("driver", "Driver")]
