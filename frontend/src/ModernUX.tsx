@@ -12,7 +12,6 @@ type Props = {
 
 export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [online, setOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
 
@@ -37,10 +36,8 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setSearchOpen(true);
-        setQuickOpen(false);
       } else if (event.key === "Escape") {
         setSearchOpen(false);
-        setQuickOpen(false);
       }
     };
     window.addEventListener("keydown", handleShortcut);
@@ -68,14 +65,6 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
     ].slice(0, 12);
   }, [query, vehicles, menu]);
 
-  const shortcuts = ([
-    { view: "service", icon: "🔧", label: "Service", tone: "service" },
-    { view: "income", icon: "💵", label: "Matumizi", tone: "income" },
-    { view: "debt", icon: "📉", label: "Madeni", tone: "debt" },
-    { view: "changamoto", icon: "⚠️", label: "Changamoto", tone: "challenge" },
-  ] satisfies { view: View; icon: string; label: string; tone: string }[])
-    .filter((item) => menu.some((m) => m.key === item.view));
-
   return (
     <>
       <button type="button" className="ux-search-trigger" aria-label="Tafuta" title="Global Search" onClick={() => setSearchOpen(true)}>
@@ -86,27 +75,6 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
         <span className={online ? "is-online" : "is-offline"}/>
         {online ? "Online" : "Offline"}
       </div>
-
-      <button type="button" className={"ux-quick-toggle" + (quickOpen ? " active" : "")} aria-label="Quick actions" aria-expanded={quickOpen} onClick={() => setQuickOpen((v) => !v)}>
-        <span>{quickOpen ? "×" : "+"}</span>
-      </button>
-
-      {quickOpen && (
-        <>
-          <button className="ux-sheet-backdrop" aria-label="Funga quick actions" onClick={() => setQuickOpen(false)}/>
-          <section className="ux-quick-sheet" aria-label="Quick actions">
-            <div className="ux-sheet-grip"/>
-            <div className="ux-sheet-heading"><div><b>Quick Actions</b><small>Fungua sehemu unayotumia mara nyingi</small></div><span>⚡</span></div>
-            <div className="ux-quick-grid">
-              {shortcuts.map((item) => (
-                <button key={item.view} type="button" className={"ux-quick-item " + item.tone} onClick={() => { setQuickOpen(false); onNavigate(item.view); }}>
-                  <span>{item.icon}</span><b>{item.label}</b><i>›</i>
-                </button>
-              ))}
-            </div>
-          </section>
-        </>
-      )}
 
       {searchOpen && (
         <div className="ux-search-overlay" role="dialog" aria-modal="true" aria-label="Global search" onMouseDown={(e) => { if (e.target === e.currentTarget) setSearchOpen(false); }}>
