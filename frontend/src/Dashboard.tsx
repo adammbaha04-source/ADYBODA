@@ -17,6 +17,7 @@ import Analytics from "./Analytics"; // <-- IMPORT MPYA YA ANALYTICS
 import AIChatPage from "./AIChatPage"; // <-- ChartBot kwenye menyu
 import FleetTools from "./FleetTools";
 import NotificationBell from "./NotificationBell";
+import ModernUX from "./ModernUX";
 import PeriodBar from "./PeriodBar"; // <-- upau MMOJA wa mwezi/wiki
 import "./appbar.css"; // <-- muonekano mpya wa upau wa juu (menyu + picha)
 import type { Vehicle } from "./types";
@@ -28,6 +29,7 @@ const WEEK_VIEWS: View[] = ["vehicles", "debt"];
 
 export default function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [vehiclesLoading, setVehiclesLoading] = useState(true);
   const [vehicleId, setVehicleId] = useState<number | null>(null);
   const [detailId, setDetailId] = useState<number | null>(null);
   const [month, setMonth] = useState(currentMonth());
@@ -50,7 +52,8 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
   const loadVehicles = useCallback(() => {
     listVehicles()
       .then((v) => { setVehicles(v); setVehicleId((cur) => cur ?? (v.length ? v[0].id : null)); })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setVehiclesLoading(false));
   }, []);
 
   useEffect(() => { loadVehicles(); }, [loadVehicles]);
@@ -130,6 +133,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         <div className="ab-title">{menu.find((m) => m.key === view)?.label ?? ""}</div>
         <div className="ab-actions">
           <NotificationBell vehicles={vehicles} />
+          <ModernUX vehicles={vehicles} menu={menu} onNavigate={go} onOpenVehicle={(v) => { setDetailId(v.id); setView("vehicles"); }} />
           <div className="ab-user">
           <button type="button" className="ab-avatar" aria-label="Akaunti yangu" onClick={() => setAvatarOpen((v) => !v)}>
             {avatarSrc ? <img src={avatarSrc} alt="" /> : <span>{initial}</span>}
@@ -176,7 +180,8 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
             onDeleted={() => { setDetailId(null); loadVehicles(); bump(); }}
           />
         )}
-        {view === "vehicles" && !detail && (
+        {view === "vehicles" && !detail && vehiclesLoading ? <div className="ux-skeleton-grid" aria-label="Inapakia magari"><div className="ux-skeleton-card"><i/><i/><i/><i/></div><div className="ux-skeleton-card"><i/><i/><i/><i/></div></div> : null}
+        {view === "vehicles" && !detail && !vehiclesLoading && (
           <VehiclesPage
             vehicles={vehicles}
             canManage={canManageVehicles}
