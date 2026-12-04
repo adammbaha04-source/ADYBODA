@@ -92,7 +92,11 @@ class ManualLedgerEntry(models.Model):
 
 
 class PaymentRecord(models.Model):
-    """Payments from the old app's "Add Payment" form. Only debt_payment reduces debt."""
+    """Payments from the old app's "Add Payment" form. Only debt_payment reduces debt.
+
+    Government payments (TRA, parking, fines) may have a period (start_date and end_date).
+    When both dates are set, is_paid is False and end_date has passed, the amount
+    becomes debt from the next day. The debt is computed, never stored."""
     TYPES = [
         ("TRA", "TRA Taxes"),
         ("maegesho", "Maegesho (Parking)"),
@@ -106,6 +110,9 @@ class PaymentRecord(models.Model):
     amount = models.PositiveIntegerField()
     note = models.CharField(max_length=200, blank=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    is_paid = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["day", "id"]

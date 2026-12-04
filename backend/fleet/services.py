@@ -1,11 +1,37 @@
 from fleet.engine import DriverPeriod, VehicleConfig, WeekOverride, plan_month
 """Glue between Django models and the pure debt engine."""
+from datetime import date, timedelta
+
 from fleet.engine import (VehicleConfig, DriverPeriod, ReturnRecord, DebtEntry,
                           generate_entries, rebuild_chain)
 
 
 def _month_of(d) -> str:
     return f"{d.year:04d}-{d.month:02d}"
+
+
+def _government_debts(vehicle, end_month: str):
+    """Malipo ya serikali (TRA, maegesho, faini) yenye start date na end date.
+    Kama hayajalipwa na end date imepita, kiasi chote kinakuwa deni kuanzia siku inayofuata.
+    Deni linahesabiwa kila mara, halihifadhiwi."""
+    today = date.today()
+    out = []
+    for p in vehicle.payment_records.exclude(payment_type="debt_payment"):
+        if p.is_paid or not p.start_date or not p.end_date:
+            continue
+        if p.end_date >= today:
+            continue
+        due = p.end_date + timedelta(days=1)
+        month = _month_of(due)
+        if month > end_month:
+            continue
+        label = p.get_payment_type_display()
+        notes = (f"Deni la serikali: {label} ({p.start_date.strftime('%d/%m/%Y')} - "
+                 f"{p.end_date.strftime('%d/%m/%Y')})")
+        if p.note:
+            notes += f" - {p.note}"
+        out.append(DebtEntry(month=month, day=due, type="GOV_DEBT", new_debt=p.amount, notes=notes, sub=0))
+    return out
 
 
 def vehicle_debt(vehicle, end_month: str):
@@ -16,7 +42,8 @@ def vehicle_debt(vehicle, end_month: str):
                             r.confirmed_at is not None) for r in vehicle.returns.all()]
     lost = {(l.month, l.week_number): l.days for l in vehicle.lost_days.all()}
     manual = list(vehicle.manual_entries.all())
-    # Only "Malipo ya Deni" payments reduce debt. TRA, parking and fines are expenses only.
+    # Only "Malipo ya Deni" payments reduce debt. TRA, parking and fines are expenses only,
+    # unless they have a period, are unpaid and the end date has passed (then they become debt).
     debt_payments = list(vehicle.payment_records.filter(payment_type="debt_payment"))
 
     earliest = [(r.record_month or _month_of(r.day)) for r in vehicle.returns.all()] + \
@@ -33,6 +60,7 @@ def vehicle_debt(vehicle, end_month: str):
     for p in debt_payments:
         entries.append(DebtEntry(month=_month_of(p.day), day=p.day, type="MANUAL_PAYMENT",
                                  paid_debt=p.amount, notes=p.note or "Malipo ya Deni", sub=0))
+    entries.extend(_government_debts(vehicle, end_month))
     return rebuild_chain(entries, carry_over=0)
 
 

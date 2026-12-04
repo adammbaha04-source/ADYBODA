@@ -105,8 +105,22 @@ class ManualLedgerEntrySerializer(serializers.ModelSerializer):
 class PaymentRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = PaymentRecord
-        fields = ["id", "vehicle", "day", "payment_type", "amount", "note", "confirmed_at"]
+        fields = ["id", "vehicle", "day", "payment_type", "amount", "note", "confirmed_at",
+                  "start_date", "end_date", "is_paid"]
         read_only_fields = ["vehicle", "confirmed_at"]
+
+    def validate(self, data):
+        inst = self.instance
+        start = data.get("start_date", getattr(inst, "start_date", None))
+        end = data.get("end_date", getattr(inst, "end_date", None))
+        ptype = data.get("payment_type", getattr(inst, "payment_type", None))
+        if (start is None) != (end is None):
+            raise serializers.ValidationError({"end_date": "Weka tarehe zote mbili: ya kuanza na ya kuisha."})
+        if start and end and end < start:
+            raise serializers.ValidationError({"end_date": "Tarehe ya kuisha iwe baada ya ya kuanza."})
+        if ptype == "debt_payment" and start:
+            raise serializers.ValidationError({"start_date": "Malipo ya Deni hayana tarehe za kipindi."})
+        return data
 
 
 class ServiceRecordSerializer(serializers.ModelSerializer):
