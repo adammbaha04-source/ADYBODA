@@ -52,12 +52,13 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
     ].slice(0, 12);
   }, [query, vehicles, menu]);
 
-  const shortcuts: { view: View; icon: string; label: string; tone: string }[] = [
+  const shortcuts = ([
     { view: "service", icon: "🔧", label: "Service", tone: "service" },
     { view: "income", icon: "💵", label: "Matumizi", tone: "income" },
     { view: "debt", icon: "📉", label: "Madeni", tone: "debt" },
     { view: "changamoto", icon: "⚠️", label: "Changamoto", tone: "challenge" },
-  ].filter((item) => menu.some((m) => m.key === item.view));
+  ] satisfies { view: View; icon: string; label: string; tone: string }[])
+    .filter((item) => menu.some((m) => m.key === item.view));
 
   return (
     <>
