@@ -14,8 +14,8 @@ import {
 import { Bar, Line, Pie, Doughnut } from "react-chartjs-2";
 import { getAIChart, downloadReportPdf, type ReportV3 } from "./reportApi";
 import "./report.css";
-import "./chartbot.css";
-import "./chartbot-pdf-action.css";
+import "./adyai.css";
+import "./adyai-pdf-action.css";
 
 ChartJS.register(
   CategoryScale,
@@ -40,6 +40,7 @@ interface Message {
   charts?: any[];
   action?: "download-report-pdf";
   pdfStatus?: "idle" | "loading" | "success" | "error";
+  pdfUrl?: string;
 }
 
 const QUICK_PROMPTS = [
@@ -201,14 +202,14 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
     );
 
     try {
-      await downloadReportPdf(
+      const pdfUrl = await downloadReportPdf(
         report.from,
         report.to,
         report.vehicle_id == null ? "ALL" : String(report.vehicle_id)
       );
       setMessages((prev) =>
         prev.map((message, index) =>
-          index === messageIndex ? { ...message, pdfStatus: "success" } : message
+          index === messageIndex ? { ...message, pdfStatus: "success", pdfUrl } : message
         )
       );
     } catch (error) {
@@ -261,7 +262,8 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
     setLoading(true);
 
     try {
-      const res = await getAIChart(q, report);
+      const history = messages.slice(-12).map((m) => ({ role: m.role === "ai" ? "assistant" : "user", content: m.text }));
+      const res = await getAIChart(q, report, history);
       const result: any = res.result;
 
       const aiText = result?.text || "Samahani, sikuweza kupata majibu.";
@@ -424,54 +426,54 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
       {/* FLOATING AI BUTTON */}
       {!isOpen && !autoOpen && (
         <button
-          className="chartbot-float"
+          className="adyai-float"
           onClick={() => setIsOpen(true)}
-          aria-label="Fungua ChartBot"
+          aria-label="Fungua AdyAI"
         >
           <img
             src="/logo.png"
-            alt="ChartBot"
+            alt="AdyAI"
             onError={(e) => {
               e.currentTarget.style.display = "none";
             }}
           />
-          <span className="chartbot-float-dot" />
+          <span className="adyai-float-dot" />
         </button>
       )}
 
       {isOpen && (
-        <div className="chartbot-overlay">
-          <section className="chartbot-window">
+        <div className="adyai-overlay">
+          <section className="adyai-window">
 
             {/* HEADER */}
-            <header className="chartbot-header">
-              <div className="chartbot-brand">
-                <div className="chartbot-avatar">
+            <header className="adyai-header">
+              <div className="adyai-brand">
+                <div className="adyai-avatar">
                   <img
                     src="/logo.png"
-                    alt="ChartBot AI"
+                    alt="AdyAI AI"
                     onError={(e) => {
                       e.currentTarget.style.display = "none";
                     }}
                   />
                 </div>
 
-                <div className="chartbot-brand-info">
-                  <div className="chartbot-title">
-                    ChartBot
-                    <span className="chartbot-pro">PRO</span>
+                <div className="adyai-brand-info">
+                  <div className="adyai-title">
+                    AdyAI
+                    <span className="adyai-pro">PRO</span>
                   </div>
 
-                  <div className="chartbot-status">
+                  <div className="adyai-status">
                     <span className="online-dot" />
-                    Msaidizi wako wa biashara
+                    Msaidizi wako wa kidijitali
                   </div>
                 </div>
               </div>
 
-              <div className="chartbot-header-actions">
+              <div className="adyai-header-actions">
                 <button
-                  className="chartbot-header-btn"
+                  className="adyai-header-btn"
                   onClick={clearChat}
                   disabled={messages.length === 0 || loading}
                   title="Anza mazungumzo mapya"
@@ -480,9 +482,9 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                 </button>
 
                 <button
-                  className="chartbot-close"
+                  className="adyai-close"
                   onClick={() => { setIsOpen(false); onClose?.(); }}
-                  aria-label="Funga ChartBot"
+                  aria-label="Funga AdyAI"
                 >
                   ×
                 </button>
@@ -490,10 +492,10 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
             </header>
 
             {/* CHAT BODY */}
-            <main className="chartbot-body">
+            <main className="adyai-body">
 
               {messages.length === 0 && (
-                <div className="chartbot-welcome">
+                <div className="adyai-welcome">
 
                   <div className="welcome-glow">
                     <div className="welcome-robot">
@@ -504,12 +506,12 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                           e.currentTarget.style.display = "none";
                         }}
                       />
-                      <span>AI</span>
+                      <span>✨</span>
                     </div>
                   </div>
 
                   <div className="welcome-label">
-                    <span>✦</span> YOUR AI BUSINESS ANALYST
+                    <span>✦</span> ADYAI • MSAIDIZI WAKO
                   </div>
 
                   <h2>
@@ -557,7 +559,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                     ))}
                   </div>
 
-                  <div className="chartbot-trust">
+                  <div className="adyai-trust">
                     <span>🔒</span>
                     Uchambuzi unatokana na taarifa za biashara yako
                   </div>
@@ -578,9 +580,9 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
 
                   <div className="message-content">
                     <div className="message-name">
-                      {msg.role === "ai" ? "ChartBot AI" : "Wewe"}
+                      {msg.role === "ai" ? "AdyAI AI" : "Wewe"}
                       {msg.role === "ai" && (
-                        <span className="ai-tag">ANALYST</span>
+                        <span className="ai-tag">ADYAI</span>
                       )}
                     </div>
 
@@ -593,9 +595,9 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                         <div className="chart-result-card" key={chartIdx}>
                           <div className="chart-card-heading">
                             <span>📊</span>
-                            <strong>Business Analytics</strong>
+                            <strong>Uchambuzi wa Biashara</strong>
                             <span className="chart-card-badge">
-                              LIVE DATA
+                              DATA HALISI
                             </span>
                           </div>
 
@@ -606,10 +608,10 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                       ))}
 
                       {msg.action === "download-report-pdf" && (
-                        <div className="chartbot-pdf-action">
-                          <div className="chartbot-pdf-file">
-                            <span className="chartbot-pdf-file-icon">PDF</span>
-                            <span className="chartbot-pdf-file-info">
+                        <div className="adyai-pdf-action">
+                          <div className="adyai-pdf-file">
+                            <span className="adyai-pdf-file-icon">PDF</span>
+                            <span className="adyai-pdf-file-info">
                               <strong>Ripoti ya biashara</strong>
                               <small>{report.from} — {report.to}</small>
                               <small>
@@ -621,7 +623,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                           </div>
                           <button
                             type="button"
-                            className="chartbot-pdf-button"
+                            className="adyai-pdf-button"
                             onClick={() => handlePdfDownload(idx)}
                             disabled={msg.pdfStatus === "loading"}
                           >
@@ -634,7 +636,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                                   : "Pakua PDF"}
                           </button>
                           {msg.pdfStatus === "success" && (
-                            <small className="chartbot-pdf-success">
+                            <small className="adyai-pdf-success">
                               PDF imeandaliwa na kutumwa kwenye downloads.
                             </small>
                           )}
@@ -660,7 +662,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                     </div>
 
                     <div>
-                      <strong>ChartBot anachambua...</strong>
+                      <strong>AdyAI anafikiria...</strong>
                       <small>
                         Inasoma taarifa na kutengeneza uchambuzi
                       </small>
@@ -673,14 +675,14 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
             </main>
 
             {/* INPUT AREA */}
-            <footer className="chartbot-footer">
+            <footer className="adyai-footer">
               <div className="input-helper">
                 <span>✦</span>
-                Uliza ChartBot kuhusu biashara yako
+                Zungumza na AdyAI kuhusu chochote
               </div>
 
               <form
-                className="chartbot-input-box"
+                className="adyai-input-box"
                 onSubmit={(e) => {
                   e.preventDefault();
                   ask();
@@ -691,7 +693,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Andika swali lako hapa..."
+                  placeholder="Habari AdyAI, naomba..."
                   disabled={loading}
                 />
 
@@ -705,7 +707,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
               </form>
 
               <div className="footer-note">
-                ChartBot inaweza kufanya makosa.
+                AdyAI anaweza kufanya makosa.
                 Hakiki taarifa muhimu za biashara yako.
               </div>
             </footer>
