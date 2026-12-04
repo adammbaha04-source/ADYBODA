@@ -639,7 +639,7 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                             <a className="chartbot-pdf-button" href={msg.pdfUrl} download={`adybajaj_ripoti_${report.from}_${report.to}.pdf`}>
                               Fungua / Pakua PDF
                             </a>
-                          )}}
+                          )}
                         </div>
                       )}
                     </div>
