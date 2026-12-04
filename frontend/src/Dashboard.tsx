@@ -19,6 +19,7 @@ import AIChatPage from "./AIChatPage"; // <-- ChartBot kwenye menyu
 import FleetTools from "./FleetTools";
 import NotificationBell from "./NotificationBell";
 import ModernUX from "./ModernUX";
+import SmartDashboard from "./SmartDashboard";
 import PeriodBar from "./PeriodBar"; // <-- upau MMOJA wa mwezi/wiki
 import "./appbar.css"; // <-- muonekano mpya wa upau wa juu (menyu + picha)
 import type { Vehicle } from "./types";
@@ -182,6 +183,10 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           />
         )}
         {view === "vehicles" && !detail && vehiclesLoading ? <div className="ux-skeleton-grid" aria-label="Inapakia magari"><div className="ux-skeleton-card"><i/><i/><i/><i/></div><div className="ux-skeleton-card"><i/><i/><i/><i/></div></div> : null}
+        {view === "vehicles" && !detail && !vehiclesLoading && role === "owner" && (
+          <SmartDashboard month={month} userKey={me?.username || me?.business_name || "owner"} />
+        )}
+
         {view === "vehicles" && !detail && !vehiclesLoading && (
           <VehiclesPage
             vehicles={vehicles}
