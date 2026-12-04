@@ -756,3 +756,50 @@ body.theme-dark .fb-message { color: #cbd5e1; }
 
 /* Ujumbe wa ndani umehamishiwa kwenye popup */
 .fb-bridged { display: none !important; }
+
+
+/* Lightweight global indicator for backend/database activity. */
+.api-loading-indicator {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 28px);
+  padding: 10px 16px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, .94);
+  color: #fff;
+  box-shadow: 0 8px 28px rgba(0,0,0,.24);
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -10px);
+  transition: opacity .18s ease, transform .18s ease, visibility .18s ease;
+}
+.api-loading-indicator.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.api-loading-spinner {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  border: 2px solid rgba(255,255,255,.32);
+  border-top-color: #2dd4bf;
+  border-radius: 50%;
+  animation: api-loading-spin .7s linear infinite;
+}
+@keyframes api-loading-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-loading-spinner { animation-duration: 1.8s; }
+  .api-loading-indicator { transition: none; }
+}
