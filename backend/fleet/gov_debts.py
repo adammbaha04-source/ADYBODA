@@ -1,0 +1,175 @@
+"""Madeni ya serikali ndani ya Madeni Yangu.
+
+TRA: makadirio ya mwaka yanagawanywa robo 4. Robo ikiisha bila kulipwa, deni lake linaonekana.
+Bima: ukiweka bima, deni la bima ijayo linatengenezwa na linaonekana mwaka ukiisha.
+Maegesho: ushuru wa kawaida TSh 500 kwa siku unakua yenyewe hadi ulipe. Awamu zinaruhusiwa.
+  Si kila siku unatozwa, kwa hiyo deni halisi unaweza kulisahihisha kwa mkono (adjust).
+Wrong Parking: malipo yoyote yanakubaliwa, hata kwa awamu.
+Police Fine: inalipwa papo hapo. Deni linawekwa kwa mkono tu ikitokea.
+
+Malipo kwenye fomu ya Payment au Insurance yanafunga deni husika kiotomatiki (kuanzia deni la zamani zaidi).
+"""
+import calendar
+from datetime import date, timedelta
+
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from rest_framework.exceptions import ValidationError
+
+from fleet.models import InsuranceRecord, PaymentRecord
+from fleet.personal_debts import DebtPayment, PersonalDebt
+
+# Aina ya malipo kwenye fomu ya Payment -> aina ya deni la serikali.
+PAYMENT_TO_GOV = {
+    "TRA": "tra",
+    "maegesho": "maegesho",
+    "wrong_parking": "wrong_parking",
+    "police": "police",
+}
+QUARTER_ENDS = [(3, 31), (6, 30), (9, 30), (12, 31)]
+MAEGESHO_RATE = 500  # TSh kwa siku
+
+
+def add_months(d: date, n: int) -> date:
+    m = d.month - 1 + n
+    y = d.year + m // 12
+    m = m % 12 + 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
+def open_debts(vehicle, gov_type):
+    """Madeni ya serikali yenye salio kwa gari hili, la zamani zaidi kwanza."""
+    qs = PersonalDebt.objects.filter(owner=vehicle.owner, vehicle=vehicle, gov_type=gov_type)
+    debts = [d for d in qs if d.balance > 0]
+    debts.sort(key=lambda d: (d.active_from or d.date_incurred, d.id))
+    return debts
+
+
+def apply_payment(vehicle, gov_type, amount, paid_on, note, **link) -> int:
+    """Inagawa malipo kwenye madeni yaliyo wazi. Inarudisha kiasi kilichotumika."""
+    left = amount
+    for debt in open_debts(vehicle, gov_type):
+        if left <= 0:
+            break
+        balance = debt.balance
+        if debt.allow_partial:
+            pay = min(left, balance)
+        elif left >= balance:
+            pay = balance  # hulipwa lote kwa pamoja
+        else:
+            continue
+        DebtPayment.objects.create(debt=debt, amount=pay, paid_on=paid_on, note=note, **link)
+        left -= pay
+    return amount - left
+
+
+def _new_debt(vehicle, **fields):
+    return PersonalDebt.objects.create(
+        owner=vehicle.owner,
+        vehicle=vehicle,
+        vehicle_plate=vehicle.name,
+        category="serikali",
+        **fields,
+    )
+
+
+def create_tra_plan(vehicle, year: int, annual_amount: int):
+    """Makadirio ya mwaka -> robo 4. Madeni ya robo yanaonekana siku inayofuata baada ya robo kuisha."""
+    if PersonalDebt.objects.filter(owner=vehicle.owner, vehicle=vehicle, gov_type="tra",
+                                   date_incurred__year=year).exists():
+        raise ValidationError({"year": f"Makadirio ya TRA ya {year} kwa gari hili yameshawekwa."})
+    base = annual_amount // 4
+    amounts = [base, base, base, annual_amount - 3 * base]
+    created = []
+    for i, (month, day) in enumerate(QUARTER_ENDS):
+        end = date(year, month, day)
+        created.append(_new_debt(
+            vehicle,
+            creditor="TRA",
+            gov_type="tra",
+            description=f"TRA Q{i + 1} {year}",
+            amount=amounts[i],
+            date_incurred=end,
+            due_date=end,
+            active_from=end + timedelta(days=1),
+            allow_partial=True,
+        ))
+    # Malipo ya TRA ya mwaka huu yaliyokwisha andikwa yanafunga robo za mwanzo.
+    old = PaymentRecord.objects.filter(vehicle=vehicle, payment_type="TRA", day__year=year,
+                                       debt_payments__isnull=True).order_by("day", "id")
+    for p in old:
+        apply_payment(vehicle, "tra", p.amount, p.day, p.note or "Malipo ya TRA", payment_record=p)
+    return created
+
+
+def create_maegesho_debt(vehicle, start: date, rate: int = MAEGESHO_RATE, current_debt=None):
+    """Ushuru wa kila siku unaanza kuhesabiwa tarehe `start`.
+    Kama `current_debt` imetolewa, deni la sasa linawekwa sawa na kiasi hicho."""
+    if PersonalDebt.objects.filter(owner=vehicle.owner, vehicle=vehicle, gov_type="maegesho",
+                                   daily_rate__isnull=False).exists():
+        raise ValidationError({"vehicle": "Maegesho ya gari hili yameshaanza kuhesabiwa."})
+    debt = _new_debt(
+        vehicle,
+        creditor="Maegesho",
+        gov_type="maegesho",
+        description=f"Ushuru wa kila siku TSh {rate:,} tangu {start.strftime('%d-%m-%Y')}",
+        amount=0,
+        date_incurred=start,
+        daily_rate=rate,
+        accrue_from=start,
+        allow_partial=True,
+    )
+    old = PaymentRecord.objects.filter(vehicle=vehicle, payment_type="maegesho", day__gte=start,
+                                       debt_payments__isnull=True).order_by("day", "id")
+    for p in old:
+        apply_payment(vehicle, "maegesho", p.amount, p.day, p.note or "Malipo ya Maegesho", payment_record=p)
+    if current_debt is not None:
+        set_current_debt(debt, current_debt)
+    return [debt]
+
+
+def set_current_debt(debt, current_debt: int):
+    """Inasahihisha deni linalokua kila siku ili salio la sasa liwe `current_debt`.
+    Kuanzia hapo linaendelea kukua kawaida kila siku."""
+    raw = debt.accrued + debt.adjustment - debt.paid_total
+    debt.adjustment += current_debt - raw
+    debt.save(update_fields=["adjustment"])
+
+
+# ------------------------------------------------------------------ signals
+
+@receiver(post_save, sender=PaymentRecord)
+def _payment_closes_debt(sender, instance, created, update_fields=None, **kwargs):
+    # Kuthibitisha rekodi (confirmed_at) hakubadilishi madeni.
+    if update_fields and not ({"amount", "day", "payment_type", "vehicle"} & set(update_fields)):
+        return
+    instance.debt_payments.all().delete()  # hariri: hesabu upya
+    gov_type = PAYMENT_TO_GOV.get(instance.payment_type)
+    if gov_type:
+        apply_payment(instance.vehicle, gov_type, instance.amount, instance.day,
+                      instance.note or instance.get_payment_type_display(), payment_record=instance)
+
+
+@receiver(post_save, sender=InsuranceRecord)
+def _insurance_logic(sender, instance, created, **kwargs):
+    """Bima ikilipwa: inafunga deni la bima lililo wazi, kisha inatengeneza deni la mwaka ujao."""
+    if not created:
+        return
+    vehicle = instance.vehicle
+    if instance.amount > 0:
+        apply_payment(vehicle, "bima", instance.amount, instance.day, "Bima imelipwa",
+                      insurance_record=instance)
+    if instance.amount > 0 and instance.months > 0:
+        expiry = add_months(instance.day, instance.months)
+        _new_debt(
+            vehicle,
+            creditor="Bima",
+            gov_type="bima",
+            description=f"Bima mpya, bima ya sasa inaisha {expiry.strftime('%d-%m-%Y')}",
+            amount=instance.amount,
+            date_incurred=expiry,
+            due_date=expiry,
+            active_from=expiry,
+            allow_partial=True,
+            source_insurance=instance,
+        )
