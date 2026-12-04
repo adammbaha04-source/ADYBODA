@@ -7,13 +7,13 @@ type ExpCat = { label: string; amount: number };
 type Props = { data: ReportV3; expCats: ExpCat[]; period: string };
 type DataProps = { data: ReportV3; period: string };
 
-const LINE_COLORS = ["#6366f1", "#a855f7", "#3b82f6", "#1e40af", "#ec4899", "#10b981", "#f97316", "#14b8a6"];
-const PIE_COLORS = ["#7077f0", "#eda020", "#9b6cf5", "#10b981", "#ec4899", "#3b82f6", "#f97316"];
-const TARGET_COLOR = "#7b7ef0";
-const ACTUAL_COLOR = "#34c38f";
-const TITLE: CSSProperties = { textAlign: "center", fontSize: 17, fontWeight: 800, color: "#4b5563", margin: "4px 0 14px" };
-const LEGEND: CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "6px 16px", listStyle: "none", padding: 0, margin: "0 0 8px", fontSize: 14, color: "#4b5563" };
-const DOT: CSSProperties = { display: "inline-block", width: 16, height: 16, borderRadius: "50%" };
+const LINE_COLORS = ["#102B50", "#F97316", "#16A36A", "#3B82F6", "#8B5CF6", "#0F9D9A", "#D97706", "#64748B"];
+const PIE_COLORS = ["#102B50", "#F97316", "#16A36A", "#3B82F6", "#8B5CF6", "#0F9D9A", "#D97706"];
+const TARGET_COLOR = "#102B50";
+const ACTUAL_COLOR = "#16A36A";
+const TITLE: CSSProperties = { textAlign: "left", fontSize: 16, fontWeight: 850, color: "#102B50", margin: "2px 0 14px", letterSpacing: "-.2px" };
+const LEGEND: CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "6px 16px", listStyle: "none", padding: 0, margin: "0 0 8px", fontSize: 12, color: "#718096" };
+const DOT: CSSProperties = { display: "inline-block", width: 9, height: 9, borderRadius: "50%", flex: "0 0 9px" };
 
 // Picks a neat axis step so the chart has about five gridlines.
 function axis(maxVal: number) {
@@ -79,8 +79,8 @@ function WeeklyChart({ data, period }: DataProps) {
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Weekly income line chart">
         {Array.from({ length: 6 }, (_, k) => k * step).map((val) => (
           <g key={val}>
-            <line x1={L} x2={W - R} y1={py(val)} y2={py(val)} stroke="#e5e7eb" />
-            <text x={L - 8} y={py(val) + 5} textAnchor="end" fontSize="14" fill="#4b5563">{tsh(val)}</text>
+            <line x1={L} x2={W - R} y1={py(val)} y2={py(val)} stroke="#E8EDF4" />
+            <text x={L - 8} y={py(val) + 5} textAnchor="end" fontSize="14" fill="#718096">{tsh(val)}</text>
           </g>
         ))}
         <text transform={`translate(18, ${T + ih / 2}) rotate(-90)`} textAnchor="middle" fontSize="14" fill="#4b5563">Amount (TSh)</text>
@@ -137,13 +137,13 @@ function ExpensePie({ cats, period }: { cats: ExpCat[]; period: string }) {
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 18 }}>
         <svg viewBox="0 0 240 240" width="220" height="220" role="img" aria-label="Expenses pie chart">
           {slices.map((s, i) => (
-            <path key={s.label} d={s.d} fill={s.color} stroke="#fff" strokeWidth={sel === i ? 4 : 2}
+            <path key={s.label} d={s.d} fill={s.color} stroke="#fff" strokeWidth={sel === i ? 5 : 3}
               onClick={() => setSel(sel === i ? null : i)} style={{ cursor: "pointer" }}>
               <title>{`${s.label}: ${tsh(s.amount)} (${s.pct.toFixed(0)}%)`}</title>
             </path>
           ))}
         </svg>
-        <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 15, color: "#4b5563" }}>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, fontSize: 13, color: "#64748B" }}>
           {slices.map((s, i) => (
             <li key={s.label} onClick={() => setSel(sel === i ? null : i)}
               style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", cursor: "pointer" }}>
@@ -447,7 +447,7 @@ export default function GraphsView({ data, expCats, period }: Props) {
   const hasQuarters = data.series.length >= 6;
   return (
     <>
-      <section className="card"><Analysis data={data} period={period} /></section>
+      <section className="card graph-card"><Analysis data={data} period={period} /></section>
       <section className="card"><IncomeLine data={data} period={period} /></section>
       <section className="card"><ExpensePie cats={expCats} period={period} /></section>
       <section className="card"><MonthlyBars data={data} period={period} /></section>
