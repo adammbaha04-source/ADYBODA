@@ -50,13 +50,13 @@ export const getReportV3 = (from: string, to: string, vehicleId: string) =>
 export const getInsights = (report: ReportV3) =>
   request<InsightsResponse>("/ai/insights/", { method: "POST", body: JSON.stringify({ report }) });
 
-export const getAIChart = (question: string, _report?: ReportV3) =>
+export const getAIChart = (question: string, _report?: ReportV3, history: { role: string; content: string }[] = []) =>
   request<ChartResponse>("/ai/chart/", {
     method: "POST",
-    body: JSON.stringify({ question })
+    body: JSON.stringify({ question, history })
   });
 
-export async function downloadReportPdf(from: string, to: string, vehicleId: string): Promise<void> {
+export async function downloadReportPdf(from: string, to: string, vehicleId: string): Promise<string> {
   const token = getToken();
   const res = await fetch(`${API_BASE}/api/reports/pdf/?${qs(from, to, vehicleId)}&_t=${Date.now()}`, {
     cache: "no-store",
@@ -71,15 +71,5 @@ export async function downloadReportPdf(from: string, to: string, vehicleId: str
     throw new Error("Seva haikurudisha PDF. Angalia VITE_API_URL na deploy ya backend.");
   }
   const blob = new Blob([await res.blob()], { type: "application/pdf" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `ripoti_${from}_${to}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-
-  // Android browsers may start reading the Blob after the click handler ends.
-  // Revoking immediately can cancel the download on some mobile devices.
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return URL.createObjectURL(blob);
 }
