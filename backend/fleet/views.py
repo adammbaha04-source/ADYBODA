@@ -367,7 +367,7 @@ class BudgetPlanView(APIView):
         "binafsi", "chakula", "ofisi", "mgonjwa", "hospitali", "michango",
         "vocha", "umeme", "maji", "mavazi", "mengineyo", "makato",
     }
-    BUSINESS_CATEGORIES = {"service", "tairi", "bima", "serikali", "deni", "mengineyo"}
+    BUSINESS_CATEGORIES = {"service", "tairi", "bima", "gov_tra", "gov_maegesho", "gov_wrong_parking", "gov_police", "serikali", "deni", "mengineyo"}
 
     def _validate_key(self, month, scope, category):
         if not _MONTH.match(str(month or "")):
