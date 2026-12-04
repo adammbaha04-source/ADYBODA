@@ -90,7 +90,8 @@ export default function FleetTools({ vehicles }: { vehicles: Vehicle[] }) {
   const notifications = useMemo(() => {
     const today = todayYMD();
     const limit = addDays(today, 30);
-    const rows: EventRow[] = events.filter(e => e.kind !== "service" && e.date <= limit)
+    const lowerLimit = addDays(today, -30);
+    const rows: EventRow[] = events.filter(e => e.kind !== "service" && e.date >= lowerLimit && e.date <= limit)
       .map(e => ({ ...e, detail: e.date < today ? "IMEPITA · " + e.detail : e.date === today ? "LEO · " + e.detail : e.detail }));
     challenges.filter(c => c.status === "open").forEach(c => rows.push({
       id: `challenge-${c.id}`, date: c.created_at.slice(0,10), title: "Changamoto haijatatuliwa",
