@@ -12,10 +12,4 @@
 .scroll table{min-width:100%;width:max-content}
 .scroll thead th{position:sticky;top:0;z-index:2}
 .scroll tbody tr:focus-within td{background:#ecfeff}
-body.theme-dark .ux-quick-sheet,body.theme-dark .ux-search-modal{background:#111827;color:#f1f5f9}
-body.theme-dark .ux-quick-item{background:#1f2937!important;color:#f1f5f9!important;border-color:#374151}
-body.theme-dark .ux-quick-item:hover,body.theme-dark .ux-search-results>button:hover{background:#273449!important}
 body.theme-dark .ux-search-box input{color:#f1f5f9}
-@media(min-width:700px){.ux-quick-sheet{left:auto;right:22px;bottom:22px;width:370px}.ux-connection{right:22px;bottom:94px}.ux-search-overlay{padding-top:90px}}
-@media(max-width:390px){.ux-search-trigger{width:36px;height:38px}.ux-quick-toggle{right:13px;bottom:14px;width:52px;height:52px}.ux-connection{bottom:76px}}
-@media(prefers-reduced-motion:reduce){.ux-skeleton-card i{animation:none}.ux-quick-sheet{animation:none}}
