@@ -141,9 +141,16 @@ def ask_adyboda(user, question, history=None):
     today = timezone.now().astimezone(ZoneInfo("Africa/Dar_es_Salaam")).date()
     month_start = today.replace(day=1)
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT + f"\nTarehe ya leo Tanzania: {today.isoformat()}. Mwezi huu: {month_start.isoformat()} hadi {today.isoformat()}."},
-        {"role": "user", "content": question[:2000]},
+        {"role": "system", "content": SYSTEM_PROMPT + f"\\nTarehe ya leo Tanzania: {today.isoformat()}. Mwezi huu: {month_start.isoformat()} hadi {today.isoformat()}."},
     ]
+    # Keep a short, validated conversation window; clients cannot inject system/tool messages.
+    for item in (history or [])[-12:]:
+        if not isinstance(item, dict) or item.get("role") not in ("user", "assistant"):
+            continue
+        content = item.get("content")
+        if isinstance(content, str) and content.strip():
+            messages.append({"role": item["role"], "content": content[:2000]})
+    messages.append({"role": "user", "content": question[:2000]})
     last_error = None
     for model in dict.fromkeys([PRIMARY_MODEL, FALLBACK_MODEL]):
         try:
