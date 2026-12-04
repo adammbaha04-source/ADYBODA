@@ -18,7 +18,7 @@ export const MENU: MenuItem[] = [
   { key: "grafu", label: "Grafu", icon: "📈" },
   { key: "chatbot", label: "ChartBot", icon: "🤖" },
   { key: "users", label: "Users", icon: "👥" },
-  { key: "tools", label: "Business Tools", icon: "🧰" },
+  { key: "tools", label: "Risiti", icon: "🧾" },
   { key: "profile", label: "Profile", icon: "👤" },
   { key: "settings", label: "Settings", icon: "⚙️" },
 ];
