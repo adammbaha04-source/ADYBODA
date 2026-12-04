@@ -49,7 +49,7 @@ const chartBaseOptions = {
   plugins: {
     legend: { position: "bottom" as const, labels: {
       usePointStyle: true, pointStyle: "circle" as const, boxWidth: 8, boxHeight: 8,
-      padding: 18, color: "#64748B", font: { size: 11, weight: "600" as const },
+      padding: 18, color: "#64748B", font: { size: 11, weight: 600 },
     }},
     tooltip: {
       backgroundColor: "#102B50", titleColor: "#FFFFFF", bodyColor: "#E8EEF7",
@@ -62,7 +62,7 @@ const chartBaseOptions = {
 const axisStyle = {
   border: { display: false },
   grid: { color: "rgba(148,163,184,.16)", drawTicks: false },
-  ticks: { color: "#8290A5", padding: 9, font: { size: 10, weight: "500" as const } },
+  ticks: { color: "#8290A5", padding: 9, font: { size: 10, weight: 500 } },
 };
 const barOptions: ChartOptions<"bar"> = {
   ...chartBaseOptions,
