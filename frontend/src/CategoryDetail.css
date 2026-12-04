@@ -205,159 +205,112 @@
   flex-shrink: 0;
 }
 
-/* ---- Debt list: one card per debt, readable on a phone ---- */
+/* ---- Table: fixed layout so every column fits a phone ---- */
 
-.cd-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.cd-item-card {
+.cd-table {
   background: #ffffff;
-  border-radius: 18px;
-  padding: 14px;
+  border-radius: 20px;
+  overflow: hidden;
   box-shadow: 0 4px 14px rgba(11, 31, 77, 0.08);
-  min-width: 0;
 }
 
-.cd-item-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.cd-item-name {
-  min-width: 0;
-}
-
-.cd-item {
-  display: block;
-  font-size: 15px;
-  font-weight: 700;
-  color: #0b1f4d;
-  word-break: break-word;
-}
-
-.cd-creditor {
-  display: block;
-  color: #6b7280;
+.cd-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
   font-size: 12px;
-  margin-top: 2px;
 }
 
-.cd-item-date {
-  font-size: 12px;
-  font-weight: 600;
-  color: #4b5563;
-  white-space: nowrap;
-}
+.cd-c-date    { width: 15%; }
+.cd-c-amount  { width: 14%; }
+.cd-c-paid    { width: 16%; }
+.cd-c-balance { width: 14%; }
+.cd-c-status  { width: 26%; }
+.cd-c-end     { width: 15%; }
 
-.cd-label {
-  display: block;
+.cd-table thead th {
+  background: #0a2a6b;
+  color: #ffffff;
   font-size: 11px;
   font-weight: 700;
-  color: #6b7280;
-  text-transform: uppercase;
-  margin-bottom: 2px;
+  padding: 10px 4px;
+  text-align: left;
+  line-height: 1.2;
 }
 
-.cd-item-amounts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  padding: 12px 0;
-}
-
-.cd-item-amounts b {
-  font-size: 16px;
-  font-weight: 800;
+.cd-table tbody td {
+  padding: 9px 4px;
+  border-top: 1px solid #e5e7eb;
+  vertical-align: middle;
   color: #0b1f4d;
+  font-weight: 600;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.cd-item-amounts .cd-owed {
+.cd-table .cd-owed {
   color: #dc2626;
 }
 
-.cd-item-amounts .cd-clear {
+.cd-table .cd-clear {
   color: #15803d;
 }
 
-/* Payment history: oldest on top, newest at the bottom */
-.cd-payments {
+.cd-table .cd-late {
+  color: #dc2626;
+}
+
+/* Payment sub-rows sit directly under the debt they belong to */
+.cd-table tr.cd-pay-row td {
   background: #f5f8ff;
-  border-radius: 12px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-}
-
-.cd-payments ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.cd-payments li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #0b1f4d;
-  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: #374151;
+  padding: 6px 4px;
   border-top: 1px dashed #cbd5e1;
 }
 
-.cd-payments li:first-child {
-  border-top: none;
+.cd-table tr.cd-pay-row td:first-child {
+  padding-left: 14px;
 }
 
-.cd-payments li b {
+.cd-table tr.cd-pay-row td:nth-child(3) {
   color: #15803d;
-  white-space: nowrap;
-}
-
-.cd-item-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.cd-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.cd-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* Status and deadline pills */
-.cd-pill {
-  display: inline-block;
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 11px;
   font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
 }
 
-.cd-date {
-  font-size: 13px;
+.cd-table .cd-pay-note {
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cd-table tfoot td {
+  background: #eef4ff;
+  border-top: 1px solid #d6e2fb;
+  padding: 10px 4px;
   font-weight: 700;
   color: #0b1f4d;
 }
 
-.cd-date.cd-late {
-  color: #dc2626;
+.cd-table-note {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #6b7280;
+}
+
+/* Status pill and action buttons inside the Hali cell */
+.cd-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 3px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: normal;
+  max-width: 100%;
 }
 
 .cd-blue { background: #dbeafe; color: #1d4ed8; }
@@ -368,46 +321,20 @@
 .cd-grey { background: #e5e7eb; color: #374151; }
 
 .cd-pay {
-  flex: 1;
+  display: block;
+  margin: 5px auto 0;
   background: #0a5cff;
   color: #ffffff;
   border: none;
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-size: 14px;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .cd-pay-alt {
   background: #ff9a1a;
-}
-
-/* Total row under the list */
-.cd-total {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 4px 10px;
-  background: #eef4ff;
-  border: 1px solid #d6e2fb;
-  border-radius: 18px;
-  padding: 14px;
-  margin-top: 14px;
-  font-weight: 700;
-  color: #0b1f4d;
-}
-
-.cd-total b {
-  font-size: 17px;
-  font-weight: 800;
-  text-align: right;
-}
-
-.cd-total .cd-date {
-  grid-column: 1 / -1;
-  font-size: 13px;
-  color: #4b5563;
 }
 
 .cd-empty {
@@ -424,7 +351,7 @@
   .cd-summary-right {
     min-width: 0;
   }
-  .cd-item-amounts b {
-    font-size: 14px;
+  .cd-table table {
+    font-size: 11px;
   }
 }

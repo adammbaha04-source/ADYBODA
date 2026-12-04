@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import "./CategoryDetail.css";
 
 export interface DebtPayment {
@@ -41,9 +42,13 @@ type Tone = "blue" | "green" | "orange" | "red" | "pink" | "grey";
 
 const fmt = (n: number) => `TSh ${n.toLocaleString("en-US")}`;
 
-const fmtDate = (iso: string) => {
+// Table: 50000 -> "50k", 25500 -> "25.5k"
+const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k` : String(n));
+
+// yyyy-mm-dd -> d.m.yy (kama 2.2.26)
+const shortDate = (iso: string) => {
   const [y, m, d] = iso.split("-");
-  return `${d}-${m}-${y}`;
+  return `${Number(d)}.${Number(m)}.${y.slice(2)}`;
 };
 
 // Today's date on the phone's clock (not UTC), as yyyy-mm-dd, so deadlines compare correctly.
@@ -62,13 +67,6 @@ function statusOf(d: DetailDebt, today: string): { label: string; tone: Tone } {
   if (isLate(d, today)) return { label: "Imechelewa", tone: "red" };
   if (d.status === "partial") return { label: "Imelipwa sehemu", tone: "orange" };
   return { label: "Haijalipwa", tone: "blue" };
-}
-
-function deadlineOf(d: DetailDebt, today: string): { label: string; tone: Tone } {
-  if (!d.due_date) return { label: "Hakuna deadline", tone: "grey" };
-  if (d.balance <= 0) return { label: "Imekamilika", tone: "green" };
-  if (isLate(d, today)) return { label: "Muda umepita", tone: "red" };
-  return { label: "Bado muda upo", tone: "pink" };
 }
 
 function Donut({ percent }: { percent: number }) {
@@ -96,7 +94,6 @@ function Donut({ percent }: { percent: number }) {
 export default function CategoryDetail<T extends DetailDebt>({
   title,
   sub,
-  secondColumn,
   debts,
   onBack,
   onPay,
@@ -169,82 +166,81 @@ export default function CategoryDetail<T extends DetailDebt>({
       {debts.length === 0 ? (
         <p className="cd-empty">Hakuna records kwenye kundi hili.</p>
       ) : (
-        <>
-          <section className="cd-list">
-            {debts.map((d) => {
-              const st = statusOf(d, today);
-              const dl = deadlineOf(d, today);
-              const late = isLate(d, today);
-              // Malipo: la zamani juu, jipya chini.
-              const payments = [...(d.payments ?? [])].sort(
-                (a, b) => a.paid_on.localeCompare(b.paid_on) || a.id - b.id
-              );
-              return (
-                <article key={d.id} className="cd-item-card">
-                  <header className="cd-item-head">
-                    <div className="cd-item-name">
-                      <span className="cd-item">{d.description || "-"}</span>
-                      <small className="cd-creditor">{d.creditor}</small>
-                    </div>
-                    <span className="cd-item-date">{fmtDate(d.date_incurred)}</span>
-                  </header>
-
-                  <div className="cd-item-amounts">
-                    <div>
-                      <span className="cd-label">Deni</span>
-                      <b>{fmt(d.amount)}</b>
-                    </div>
-                    <div>
-                      <span className="cd-label">Baki</span>
-                      <b className={d.balance > 0 ? "cd-owed" : "cd-clear"}>{fmt(d.balance)}</b>
-                    </div>
-                  </div>
-
-                  {payments.length > 0 && (
-                    <div className="cd-payments">
-                      <span className="cd-label">Malipo</span>
-                      <ul>
-                        {payments.map((p) => (
-                          <li key={p.id}>
-                            <span>
-                              {fmtDate(p.paid_on)}
-                              {p.note ? ` · ${p.note}` : ""}
-                            </span>
-                            <b>- {fmt(p.amount)}</b>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  <footer className="cd-item-foot">
-                    <div className="cd-pills">
-                      <span className={`cd-pill cd-${st.tone}`}>{st.label}</span>
-                      <span className={`cd-pill cd-${dl.tone}`}>{dl.label}</span>
-                      <span className={`cd-date ${late ? "cd-late" : ""}`}>
-                        {d.due_date ? fmtDate(d.due_date) : "-"}
-                      </span>
-                    </div>
-                    <div className="cd-actions">
-                      {d.balance > 0 && (
-                        <button className="cd-pay" onClick={() => onPay(d)}>Lipa</button>
-                      )}
-                      {onAdjust && d.daily_rate ? (
-                        <button className="cd-pay cd-pay-alt" onClick={() => onAdjust(d)}>Sahihisha</button>
-                      ) : null}
-                    </div>
-                  </footer>
-                </article>
-              );
-            })}
-          </section>
-
-          <section className="cd-total">
-            <span>Jumla iliyobaki</span>
-            <b>{fmt(balance)}</b>
-            <span className="cd-date">{nextDue ? fmtDate(nextDue) : "-"}</span>
-          </section>
-        </>
+        <section className="cd-table">
+          <table>
+            <colgroup>
+              <col className="cd-c-date" />
+              <col className="cd-c-amount" />
+              <col className="cd-c-paid" />
+              <col className="cd-c-balance" />
+              <col className="cd-c-status" />
+              <col className="cd-c-end" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Tarehe</th>
+                <th>Deni</th>
+                <th>Kilicholipwa</th>
+                <th>Baki</th>
+                <th>Hali</th>
+                <th>End date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {debts.map((d) => {
+                const st = statusOf(d, today);
+                const late = isLate(d, today);
+                // Malipo: la zamani juu, jipya chini. Baki ya kila malipo inahesabiwa mfululizo.
+                const payments = [...(d.payments ?? [])].sort(
+                  (a, b) => a.paid_on.localeCompare(b.paid_on) || a.id - b.id
+                );
+                let running = d.amount;
+                return (
+                  <Fragment key={d.id}>
+                    <tr className="cd-row">
+                      <td>{shortDate(d.date_incurred)}</td>
+                      <td>{k(d.amount)}</td>
+                      <td>{k(d.paid_total)}</td>
+                      <td className={d.balance > 0 ? "cd-owed" : "cd-clear"}>{k(d.balance)}</td>
+                      <td>
+                        <span className={`cd-pill cd-${st.tone}`}>{st.label}</span>
+                        {d.balance > 0 && (
+                          <button className="cd-pay" onClick={() => onPay(d)}>Lipa</button>
+                        )}
+                        {onAdjust && d.daily_rate ? (
+                          <button className="cd-pay cd-pay-alt" onClick={() => onAdjust(d)}>Sahihisha</button>
+                        ) : null}
+                      </td>
+                      <td className={late ? "cd-late" : ""}>
+                        {d.due_date ? shortDate(d.due_date) : "-"}
+                      </td>
+                    </tr>
+                    {payments.map((p) => {
+                      running = Math.max(running - p.amount, 0);
+                      return (
+                        <tr key={`p${p.id}`} className="cd-pay-row">
+                          <td>{shortDate(p.paid_on)}</td>
+                          <td></td>
+                          <td>-{k(p.amount)}</td>
+                          <td>{k(running)}</td>
+                          <td colSpan={2} className="cd-pay-note">{p.note || "Malipo"}</td>
+                        </tr>
+                      );
+                    })}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={3}>Jumla iliyobaki</td>
+                <td>{k(balance)}</td>
+                <td colSpan={2}>{nextDue ? shortDate(nextDue) : "-"}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className="cd-table-note">Kiasi kwa TSh. k = elfu.</p>
+        </section>
       )}
     </div>
   );
