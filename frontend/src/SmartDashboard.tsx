@@ -4,7 +4,7 @@ import { monthLabel, tsh } from "./format";
 import "./smart-dashboard.css";
 
 type WidgetId = "income" | "expenses" | "profit" | "debt" | "target" | "lostDays";
-type Widget = { id: WidgetId; label: string; icon: string; tone: string; value: (r: ReportV3) => string; detail: (r: ReportV3) => string };
+type Widget = { id: WidgetId; label: string; icon: string; tone: string; value: (r: ReportV3) => string; detail: string | ((r: ReportV3) => string) };
 
 const WIDGETS: Widget[] = [
   { id: "income", label: "Mapato", icon: "↗", tone: "blue", value: r => tsh(r.totals.collected), detail: r => `Target: ${tsh(r.totals.target)}` },
