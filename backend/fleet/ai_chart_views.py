@@ -18,7 +18,10 @@ class ChartView(APIView):
         if len(question) > 2000:
             return Response({"detail": "Swali ni refu sana. Punguza hadi herufi 2,000."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            history = request.data.get("history", [])\n            if not isinstance(history, list):\n                history = []\n            return Response(ask_adyboda(request.user, question.strip(), history=history))
+            history = request.data.get("history", [])
+            if not isinstance(history, list):
+                history = []
+            return Response(ask_adyboda(request.user, question.strip(), history=history))
         except Exception as exc:
             from rest_framework.exceptions import APIException
             if isinstance(exc, APIException):
