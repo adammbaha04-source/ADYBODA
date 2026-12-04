@@ -4,7 +4,7 @@ export type Role = "owner" | "manager" | "driver";
 
 export type View =
   | "vehicles" | "income" | "service" | "debt" | "changamoto" | "ripoti"
-  | "grafu" | "chatbot" | "users" | "tools" | "profile" | "settings";
+  | "grafu" | "chatbot" | "users" | "tools" | "budget" | "profile" | "settings";
 
 export interface MenuItem { key: View; label: string; icon: string; }
 
@@ -19,6 +19,7 @@ export const MENU: MenuItem[] = [
   { key: "chatbot", label: "ChartBot", icon: "🤖" },
   { key: "users", label: "Users", icon: "👥" },
   { key: "tools", label: "Risiti", icon: "🧾" },
+  { key: "budget", label: "Bajeti", icon: "🎯" },
   { key: "profile", label: "Profile", icon: "👤" },
   { key: "settings", label: "Settings", icon: "⚙️" },
 ];
