@@ -10,6 +10,7 @@ export interface MenuItem { key: View; label: string; icon: string; }
 
 export const MENU: MenuItem[] = [
   { key: "vehicles", label: "Vehicles", icon: "🚗" },
+  { key: "budget", label: "Bajeti", icon: "🎯" },
   { key: "income", label: "Matumizi", icon: "💵" },
   { key: "service", label: "Service", icon: "🔧" },
   { key: "debt", label: "Deni", icon: "📉" },
@@ -19,7 +20,6 @@ export const MENU: MenuItem[] = [
   { key: "chatbot", label: "AdyAI", icon: "✨" },
   { key: "users", label: "Users", icon: "👥" },
   { key: "tools", label: "Risiti", icon: "🧾" },
-  { key: "budget", label: "Bajeti", icon: "🎯" },
   { key: "profile", label: "Profile", icon: "👤" },
   { key: "settings", label: "Settings", icon: "⚙️" },
 ];
