@@ -1,0 +1,38 @@
+/* AdyBajaj Premium UI system — presentation only; no data or workflow changes. */
+:root {
+  --brand-1:#102B50; --brand-2:#F97316; --brand-3:#F59E0B;
+  --brand-grad:linear-gradient(135deg,#102B50 0%,#173F70 58%,#F97316 100%);
+  --accent:#F97316; --app-bg:#F5F7FB; --surface:#FFFFFF; --surface-2:#F8FAFC;
+  --ink-1:#152238; --ink-2:#40516A; --ink-3:#718096; --ink-4:#9AA7B8;
+  --line:#E5EAF1; --line-soft:#EEF2F7; --success:#16A36A; --success-dark:#128454;
+  --danger:#DC3F4D; --danger-dark:#B92E3B; --r-sm:10px; --r-md:16px; --r-lg:20px;
+  --sh-sm:0 2px 8px rgba(16,43,80,.045); --sh-md:0 8px 26px rgba(16,43,80,.075);
+}
+html{background:var(--app-bg)}
+body{background:var(--app-bg)!important;background-image:none!important;color:var(--ink-1)}
+body.theme-dark{
+  --app-bg:#0B1220;--surface:#111C2D;--surface-2:#172438;--ink-1:#F2F6FC;
+  --ink-2:#D2DCE9;--ink-3:#9AAAC0;--ink-4:#74869F;--line:#26364C;
+  --line-soft:#1D2B3F;--card-bg:#111C2D;background:#0B1220!important;
+}
+.wrap{width:min(100%,1240px);max-width:1240px;padding:18px clamp(12px,2.5vw,28px) 32px}
+.card{background:var(--surface)!important;color:var(--ink-1);border:1px solid var(--line)!important;border-radius:var(--r-lg)!important;box-shadow:var(--sh-sm)!important}
+h1,h2,h3,h4{letter-spacing:-.25px}h3{color:var(--ink-1)}
+input,select,textarea{border:1px solid var(--line)!important;border-radius:11px!important;background:var(--surface)!important;color:var(--ink-1)!important;box-shadow:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand-2)!important;box-shadow:0 0 0 3px rgba(249,115,22,.13)!important}
+button{transition:transform .16s ease,box-shadow .16s ease,opacity .16s ease}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(249,115,22,.28);outline-offset:2px}
+.ab{background:linear-gradient(115deg,#102B50,#163B67)!important;border-bottom:1px solid rgba(255,255,255,.12);box-shadow:0 5px 18px rgba(16,43,80,.16);border-radius:0 0 18px 18px}
+.pb{background:linear-gradient(120deg,#102B50,#173F70)!important;border:1px solid rgba(255,255,255,.1);border-radius:18px!important;box-shadow:0 8px 20px rgba(16,43,80,.13)!important}
+.pb-seg button.on{background:#F97316!important}.pb-weeks button.on{background:#fff!important;color:#102B50!important}
+.drawer{background:#102B50!important;box-shadow:16px 0 42px rgba(7,20,39,.22)}
+.drawer .item{border-radius:12px}.drawer .item.active{background:rgba(249,115,22,.18)!important;color:#fff!important;box-shadow:inset 3px 0 #F97316}
+.drawer .item.active .ico{color:#FDBA74}.logout-btn{background:rgba(255,255,255,.12)!important;box-shadow:none!important}
+.scroll{border:1px solid var(--line);background:var(--surface)}thead th{background:#173B63!important}
+tbody tr:nth-child(even) td{background:var(--surface-2)}tbody tr:hover td{background:rgba(249,115,22,.055)}
+.graph-card{padding:clamp(14px,2.2vw,22px)!important;margin-top:0!important;border-radius:20px!important;box-shadow:0 8px 26px rgba(16,43,80,.055)!important;overflow:hidden}
+.graph-card svg{display:block;max-width:100%;overflow:visible}.graph-card ul{font-size:12px!important}.graph-card h3{color:var(--ink-1)!important}
+body.theme-dark .graph-card svg text{fill:#A9B8CC!important}body.theme-dark .graph-card svg line{stroke:#2B3A50!important}
+body.theme-dark .budget-row,body.theme-dark .budget-summary>div{background:var(--surface)!important;border-color:var(--line)!important}
+@media(min-width:760px){.wrap{padding-top:24px}.graph-card{padding:22px 24px!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
