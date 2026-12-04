@@ -635,11 +635,11 @@ export default function AIChart({ report, autoOpen = false, onClose }: AIChartPr
                                   ? "Jaribu tena"
                                   : "Pakua PDF"}
                           </button>
-                          {msg.pdfStatus === "success" && (
-                            <small className="chartbot-pdf-success">
-                              PDF imeandaliwa na kutumwa kwenye downloads.
-                            </small>
-                          )}
+                          {msg.pdfStatus === "success" && msg.pdfUrl && (
+                            <a className="chartbot-pdf-button" href={msg.pdfUrl} download={`adybajaj_ripoti_${report.from}_${report.to}.pdf`}>
+                              Fungua / Pakua PDF
+                            </a>
+                          )}}
                         </div>
                       )}
                     </div>
