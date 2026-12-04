@@ -21,6 +21,7 @@ router.register("challenges", views.ChallengeViewSet, basename="challenge")
 router.register("personal-debts", PersonalDebtViewSet, basename="personal-debt")
 
 urlpatterns = router.urls + [
+    path("budgets/", views.BudgetPlanView.as_view()),
     path("expense-summary/", views.ExpenseSummaryView.as_view()),
     path("reports/", views.ReportView.as_view()),
     path("reports/pdf/", ReportPdfView.as_view()),
