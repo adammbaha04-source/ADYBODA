@@ -3,6 +3,7 @@ import { createService, deleteRecord, listServices, request } from "./api";
 import { monthLabel, todayYMD, tsh } from "./format";
 import { Bar, Pie, type Slice } from "./Charts";
 import type { ServiceRecord, Vehicle } from "./types";
+import FleetTools from "./FleetTools";
 
 type Row = ServiceRecord & { vehicleId: number; vehicleName: string };
 
@@ -192,6 +193,8 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
           ))}
         </ul>
       </section>
+
+      <FleetTools vehicles={vehicles} mode="service" />
     </>
   );
 }
