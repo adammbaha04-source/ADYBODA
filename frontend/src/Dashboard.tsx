@@ -36,6 +36,8 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [month, setMonth] = useState(currentMonth());
   const [view, setView] = useState<View>("vehicles");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [debtMenuOpen, setDebtMenuOpen] = useState(false);
+  const [debtSection, setDebtSection] = useState<"owner" | "drivers">("owner");
   const [tick, setTick] = useState(0);
   const [error, setError] = useState("");
   const [me, setMe] = useState<MeProfile | null>(null);
@@ -70,6 +72,14 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
   }, [me, role, view]);
 
   const bump = useCallback(() => setTick((t) => t + 1), []);
+
+  function goDebtSection(section: "owner" | "drivers") {
+    setDebtSection(section);
+    setView("debt");
+    setMenuOpen(false);
+    setAvatarOpen(false);
+    setDetailId(null);
+  }
 
   function go(v: View) {
     setView(v);
@@ -116,7 +126,19 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           </div>
         </div>
         <nav>
-          {menu.map((m) => (
+          {menu.map((m) => m.key === "debt" ? (
+            <div key={m.key} className="drawer-group">
+              <button type="button" className={"item" + (view === "debt" ? " active" : "")} aria-expanded={debtMenuOpen} onClick={() => setDebtMenuOpen((open) => !open)}>
+                <span className="ico">{m.icon}</span>{m.label}<span className="drawer-sub-arrow">{debtMenuOpen ? "⌃" : "⌄"}</span>
+              </button>
+              {debtMenuOpen && (
+                <div className="drawer-submenu">
+                  <button type="button" className={"drawer-subitem" + (view === "debt" && debtSection === "owner" ? " active" : "")} onClick={() => goDebtSection("owner")}><span>↳</span> Madeni Yangu</button>
+                  <button type="button" className={"drawer-subitem" + (view === "debt" && debtSection === "drivers" ? " active" : "")} onClick={() => goDebtSection("drivers")}><span>↳</span> Madeni ya Madereva</button>
+                </div>
+              )}
+            </div>
+          ) : (
             <button key={m.key} className={"item" + (view === m.key ? " active" : "")} onClick={() => go(m.key)}>
               <span className="ico">{m.icon}</span>{m.label}
             </button>
@@ -131,7 +153,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
             <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" fill="none" />
           </svg>
         </button>
-        <div className="ab-title">{menu.find((m) => m.key === view)?.label ?? ""}</div>
+        <div className="ab-title">{view === "debt" ? (debtSection === "owner" ? "Madeni Yangu" : "Madeni ya Madereva") : menu.find((m) => m.key === view)?.label ?? ""}</div>
         <div className="ab-actions">
           <NotificationBell vehicles={vehicles} />
           <ModernUX vehicles={vehicles} menu={menu} onNavigate={go} onOpenVehicle={(v) => { setDetailId(v.id); setView("vehicles"); }} />
@@ -203,7 +225,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         {view === "income" && <ExpensesPage month={month} />}
         {view === "budget" && <BudgetPage month={month} vehicles={vehicles} />}
         {view === "service" && <ServicePage vehicles={vehicles} month={month} />}
-        {view === "debt" && <DebtPage vehicles={vehicles} month={month} period={period} />}
+        {view === "debt" && <DebtPage vehicles={vehicles} month={month} period={period} section={debtSection} />}
         {view === "changamoto" && <ChallengesPage vehicles={vehicles} role={role} />}
 
         {/* HAPA NDIPO ANALYTICS INAPOINGIA BADALA YA REPORTS ZA GRAFYS */}
