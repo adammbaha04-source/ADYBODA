@@ -29,13 +29,8 @@ interface Props {
   onNavigate?: (page: string) => void;
   /** Owner and manager: true. Driver view: false (hides limit editing). */
   canEditLimit?: boolean;
+  section?: "owner" | "drivers";
 }
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: "pending", label: "Madeni Yangu" },
-  { key: "drivers", label: "Driver Debts" },
-  { key: "all", label: "All Debts" },
-];
 
 function latestDriver(v: Vehicle): DriverPeriod | undefined {
   const periods = [...(v.driver_periods ?? [])].sort((a, b) => a.from_date.localeCompare(b.from_date));
@@ -184,7 +179,7 @@ function DetailTable({ entries, s, onDownload }: { entries: DebtEntry[]; s: Debt
   );
 }
 
-export default function DebtPage({ vehicles, month, period, onNavigate, canEditLimit = true }: Props) {
+export default function DebtPage({ vehicles, month, period, onNavigate, canEditLimit = true, section = "owner" }: Props) {
   const vs = vehicles as VehicleX[];
 
   // Month and week are chosen in the ONE period bar at the top, not on this page.
@@ -194,7 +189,15 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
   const [bundles, setBundles] = useState<DebtBundle[]>([]);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
-  const [tab, setTab] = useState<Tab>("pending");
+  const [tab, setTab] = useState<Tab>(section === "owner" ? "pending" : "drivers");
+
+  useEffect(() => {
+    setTab(section === "owner" ? "pending" : "drivers");
+    setOpenId(null);
+    setManageId(null);
+    setFormMode(null);
+    clearMessages();
+  }, [section]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
@@ -365,28 +368,12 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
     { cls: "purple", icon: iconProfit, label: "Drivers", value: String(drivers) },
   ];
 
-  const tabNav = (
-    <nav className="dm-tabs" role="tablist" aria-label="Debt views">
-      {TABS.map((t) => (
-        <button
-          key={t.key}
-          role="tab"
-          aria-selected={tab === t.key}
-          className={tab === t.key ? "active" : ""}
-          onClick={() => changeTab(t.key)}
-        >
-          {t.key === "pending" ? t.label : `${t.label} (${counts[t.key]})`}
-        </button>
-      ))}
-    </nav>
-  );
-
   // Tab "Madeni Yangu": debts the owner owes to mafundi and suppliers. Separate from driver debts.
   // The tab nav is passed in as a header, so it only shows on the list, not inside a category record.
   if (tab === "pending") {
     return (
       <div className="dm">
-        <MadeniYanguPage header={tabNav} />
+        <MadeniYanguPage header={null} />
       </div>
     );
   }
@@ -419,7 +406,6 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
         ))}
       </section>
 
-      {tabNav}
 
       {formMode && (
         <form className="dm-form" onSubmit={submit}>
