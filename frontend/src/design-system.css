@@ -36,3 +36,13 @@ body.theme-dark .graph-card svg text{fill:#A9B8CC!important}body.theme-dark .gra
 body.theme-dark .budget-row,body.theme-dark .budget-summary>div{background:var(--surface)!important;border-color:var(--line)!important}
 @media(min-width:760px){.wrap{padding-top:24px}.graph-card{padding:22px 24px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* Debt submenu */
+.drawer-group { margin-bottom: 4px; }
+.drawer .drawer-sub-arrow { margin-left: auto; font-size: 18px; opacity: .8; }
+.drawer-submenu { margin: -1px 0 9px 42px; padding: 5px 0 5px 10px; border-left: 2px solid rgba(249,115,22,.65); display: grid; gap: 4px; }
+.drawer .drawer-subitem { width: 100%; display: flex; align-items: center; gap: 9px; padding: 10px 11px; border: 0; border-radius: 10px; background: transparent; color: #cbd5e1; text-align: left; font-size: 13px; font-weight: 700; box-shadow: none; }
+.drawer .drawer-subitem:hover { background: rgba(255,255,255,.08); transform: none; }
+.drawer .drawer-subitem.active { color: #fff; background: rgba(249,115,22,.18); box-shadow: inset 3px 0 #f97316; }
+.drawer .drawer-subitem span { color: #fb923c; font-size: 16px; }
