@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   cancelMaintenance, completeMaintenance, createMaintenance, listMaintenance,
-  startMaintenance, updateMaintenance, type MaintenanceSchedule, type Vehicle,
+  startMaintenance, updateMaintenance, type MaintenanceSchedule,
 } from "./api";
+import type { Vehicle } from "./types";
 import "./maintenance.css";
 
 const CATEGORIES = [
@@ -16,7 +17,7 @@ const parse = (s: string) => { const [y,m,d] = s.split("-").map(Number); return 
 const pretty = (s: string) => parse(s).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const today = () => ymd(new Date());
 const blankForm = (date: string, vehicle: number) => ({
-  vehicle, title:"", category:"oil", scheduled_date:date, repeat_type:"none" as const,
+  vehicle, title:"", category:"oil", scheduled_date:date, repeat_type:"none" as MaintenanceSchedule["repeat_type"],
   repeat_interval:1, estimated_cost:0, mechanic:"", notes:"",
 });
 type FormData = ReturnType<typeof blankForm>;
