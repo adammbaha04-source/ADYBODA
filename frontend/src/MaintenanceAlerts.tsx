@@ -6,7 +6,7 @@ export default function MaintenanceAlerts({onOpen}:{onOpen:()=>void}) {
   const [rows,setRows]=useState<MaintenanceSchedule[]>([]);
   useEffect(()=>{let live=true;listMaintenance().then(x=>{if(live)setRows(x)}).catch(()=>{});return()=>{live=false}},[]);
   const today=ymd(new Date()), limit=ymd(new Date(Date.now()+7*86400000));
-  const overdue=rows.filter(x=>x.status==="scheduled"&&x.scheduled_date<today);
+  const overdue=rows.filter(x=>["scheduled","in_progress"].includes(x.status)&&x.scheduled_date<today);
   const soon=rows.filter(x=>["scheduled","in_progress"].includes(x.status)&&x.scheduled_date>=today&&x.scheduled_date<=limit);
   if(!overdue.length&&!soon.length)return null;
   return <section className="mc-dashboard-alerts" aria-label="Maintenance reminders">
