@@ -193,7 +193,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           />
         )}
 
-        {view === "vehicles" && !detail && <MaintenanceAlerts onOpen={() => go("maintenance")} />}\n\n        {view === "vehicles" && detail && (
+        {view === "vehicles" && !detail && role !== "driver" && <MaintenanceAlerts onOpen={() => go("maintenance")} />}\n\n        {view === "vehicles" && detail && (
           <VehicleDetail
             vehicle={detail}
             allVehicles={vehicles}
