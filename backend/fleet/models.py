@@ -241,3 +241,55 @@ class Challenge(models.Model):
 
 # Madeni Yangu (deni la mmiliki kwa mafundi na vifaa). Imeongezwa hapa ili Django iitambue modeli.
 from fleet.personal_debts import PersonalDebt, DebtPayment  # noqa: E402, F401
+
+
+class MaintenanceSchedule(models.Model):
+    """Planned mechanical maintenance; separate from completed ServiceRecord expenses."""
+    STATUS = [
+        ("scheduled", "Scheduled"),
+        ("in_progress", "In progress"),
+        ("completed", "Completed"),
+        ("cancelled", "Cancelled"),
+    ]
+    CATEGORIES = [
+        ("engine", "Engine maintenance"),
+        ("oil", "Engine oil change"),
+        ("brakes", "Brake system"),
+        ("tyres", "Tyres and wheels"),
+        ("electrical", "Electrical system"),
+        ("suspension", "Suspension"),
+        ("transmission", "Clutch and transmission"),
+        ("inspection", "General inspection"),
+        ("other", "Other repairs"),
+    ]
+    REPEAT_CHOICES = [
+        ("none", "One time"),
+        ("weekly", "Weekly"),
+        ("monthly", "Monthly"),
+        ("custom", "Custom interval"),
+    ]
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="maintenance_schedules")
+    title = models.CharField(max_length=120)
+    category = models.CharField(max_length=20, choices=CATEGORIES, default="other")
+    scheduled_date = models.DateField(db_index=True)
+    repeat_type = models.CharField(max_length=10, choices=REPEAT_CHOICES, default="none")
+    repeat_interval = models.PositiveSmallIntegerField(default=1)
+    estimated_cost = models.PositiveBigIntegerField(default=0)
+    actual_cost = models.PositiveBigIntegerField(null=True, blank=True)
+    mechanic = models.CharField(max_length=100, blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=12, choices=STATUS, default="scheduled", db_index=True)
+    completed_date = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="maintenance_schedules_created")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["scheduled_date", "id"]
+        indexes = [
+            models.Index(fields=["vehicle", "scheduled_date"]),
+            models.Index(fields=["status", "scheduled_date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.vehicle.name}: {self.title} ({self.scheduled_date})"
