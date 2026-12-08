@@ -31,6 +31,7 @@ export default function MaintenancePage({ vehicles, canManage = true }: { vehicl
   const [editing,setEditing] = useState<number|null>(null);
   const [detail,setDetail] = useState<MaintenanceSchedule|null>(null);
   const [completeCost,setCompleteCost] = useState("");
+  const [createServiceRecord,setCreateServiceRecord] = useState(false);
   const [saving,setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -83,9 +84,9 @@ export default function MaintenancePage({ vehicles, canManage = true }: { vehicl
       if(action==="complete") {
         const amount=Number(completeCost);
         if(!Number.isFinite(amount)||amount<0) {setError("Enter a valid actual cost.");return;}
-        await completeMaintenance(item.id,amount,today());
+        await completeMaintenance(item.id,amount,today(),createServiceRecord);
       }
-      setDetail(null); setCompleteCost(""); await load();
+      setDetail(null); setCompleteCost(""); setCreateServiceRecord(false); await load();
     } catch(e) { setError((e as Error).message); }
   }
   const statusLabel: Record<string,string> = {scheduled:"Scheduled",in_progress:"In progress",completed:"Completed",cancelled:"Cancelled"};
@@ -134,7 +135,7 @@ export default function MaintenancePage({ vehicles, canManage = true }: { vehicl
     </section></div>}
     {detail&&<div className="mc-overlay" onClick={()=>setDetail(null)}><section className="mc-modal" onClick={e=>e.stopPropagation()}><header><div><span className={"mc-status "+statusFor(detail)}>{statusText(detail)}</span><h2>{detail.title}</h2><p>{detail.vehicle_name} · {pretty(detail.scheduled_date)}</p></div><button onClick={()=>setDetail(null)}>×</button></header>
       <div className="mc-detail-grid"><div><small>Category</small><b>{CATEGORIES.find(c=>c[0]===detail.category)?.[1]||detail.category}</b></div><div><small>Estimated cost</small><b>{money(detail.estimated_cost)}</b></div><div><small>Mechanic / garage</small><b>{detail.mechanic||"Not assigned"}</b></div><div><small>Repeat</small><b>{detail.repeat_type==="none"?"One time":detail.repeat_type}</b></div>{detail.actual_cost!==null&&<div><small>Actual cost</small><b>{money(detail.actual_cost)}</b></div>}{detail.notes&&<div className="mc-full"><small>Notes</small><b>{detail.notes}</b></div>}</div>
-      {canManage&&detail.status!=="completed"&&detail.status!=="cancelled"&&<div className="mc-complete-box"><label>Actual amount paid (TSh)<input type="number" min="0" value={completeCost} onChange={e=>setCompleteCost(e.target.value)} placeholder="Enter after work is finished"/></label></div>}
+      {canManage&&detail.status!=="completed"&&detail.status!=="cancelled"&&<div className="mc-complete-box"><label>Actual amount paid (TSh)<input type="number" min="0" value={completeCost} onChange={e=>setCompleteCost(e.target.value)} placeholder="Enter after work is finished"/></label><label className="mc-record-toggle"><input type="checkbox" checked={createServiceRecord} onChange={e=>setCreateServiceRecord(e.target.checked)}/> Also add this completed work to Service Records and business expenses</label></div>}
       <footer>{canManage&&<><button className="mc-secondary" onClick={()=>openEdit(detail)}>Edit</button>{detail.status==="scheduled"&&<button className="mc-secondary" onClick={()=>void run("start",detail)}>Start work</button>}{detail.status!=="completed"&&detail.status!=="cancelled"&&<button className="mc-secondary" onClick={()=>void run("cancel",detail)}>Cancel</button>}{detail.status!=="completed"&&detail.status!=="cancelled"&&<button className="mc-primary" onClick={()=>void run("complete",detail)}>Mark completed</button>}</>}</footer>
     </section></div>}
     {loading&&<div className="mc-loading">Loading maintenance records…</div>}
