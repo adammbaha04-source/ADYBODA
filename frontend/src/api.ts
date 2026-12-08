@@ -272,7 +272,7 @@ export interface MaintenanceSchedule {
   scheduled_date: string; repeat_type: "none" | "weekly" | "monthly" | "custom";
   repeat_interval: number; estimated_cost: number; actual_cost: number | null;
   mechanic: string; notes: string; status: "scheduled" | "in_progress" | "completed" | "cancelled";
-  completed_date: string | null; created_at: string; updated_at: string;
+  completed_date: string | null; service_record: number | null; created_at: string; updated_at: string;
 }
 export type MaintenanceInput = Pick<MaintenanceSchedule,
   "vehicle" | "title" | "category" | "scheduled_date" | "repeat_type" |
