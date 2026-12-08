@@ -1,3 +1,5 @@
+import calendar
+from datetime import date, timedelta
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets
@@ -71,6 +73,25 @@ class MaintenanceScheduleViewSet(viewsets.ModelViewSet):
         item.completed_date = completed_date
         item.status = "completed"
         item.save(update_fields=["actual_cost", "completed_date", "status", "updated_at"])
+
+        # Generate the next occurrence only after completion; keep the completed item as history.
+        if item.repeat_type != "none":
+            completed = date.fromisoformat(str(completed_date))
+            if item.repeat_type == "weekly":
+                next_date = completed + timedelta(days=7)
+            elif item.repeat_type == "monthly":
+                month_index = completed.month
+                year = completed.year + month_index // 12
+                month = month_index % 12 + 1
+                next_date = date(year, month, min(completed.day, calendar.monthrange(year, month)[1]))
+            else:
+                next_date = completed + timedelta(days=7 * max(1, item.repeat_interval))
+            MaintenanceSchedule.objects.create(
+                vehicle=item.vehicle, title=item.title, category=item.category,
+                scheduled_date=next_date, repeat_type=item.repeat_type,
+                repeat_interval=item.repeat_interval, estimated_cost=item.estimated_cost,
+                mechanic=item.mechanic, notes=item.notes, created_by=request.user,
+            )
         # No ServiceRecord/expense is created here: avoids silently double-counting expenses.
         return Response(self.get_serializer(item).data)
 
