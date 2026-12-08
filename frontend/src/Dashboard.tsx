@@ -26,7 +26,7 @@ import "./appbar.css"; // <-- muonekano mpya wa upau wa juu (menyu + picha)
 import type { Vehicle } from "./types";
 
 // Pages that do not use the month/period bar.
-const NO_PERIOD: View[] = ["profile", "settings", "changamoto", "users", "chatbot", "tools"];
+const NO_PERIOD: View[] = ["profile", "settings", "changamoto", "users", "chatbot", "tools", "maintenance"];
 // Pages that also use the week choice (Mwezi / Wiki).
 const WEEK_VIEWS: View[] = ["vehicles", "debt"];
 
