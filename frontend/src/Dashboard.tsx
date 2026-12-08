@@ -8,6 +8,7 @@ import VehiclesPage, { type PeriodSel } from "./VehiclesPage";
 import ExpensesPage from "./ExpensesPage";
 import BudgetPage from "./BudgetPage";
 import ServicePage from "./ServicePage";
+import MaintenancePage from "./MaintenancePage";
 import DebtPage from "./DebtPage";
 import ChallengesPage from "./ChallengesPage";
 import ReportsPage from "./ReportsPage";
@@ -225,6 +226,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         {view === "income" && <ExpensesPage month={month} />}
         {view === "budget" && <BudgetPage month={month} vehicles={vehicles} />}
         {view === "service" && <ServicePage vehicles={vehicles} month={month} />}
+        {view === "maintenance" && <MaintenancePage vehicles={vehicles} canManage={role !== "driver"} />}
         {view === "debt" && <DebtPage vehicles={vehicles} month={month} period={period} section={debtSection} />}
         {view === "changamoto" && <ChallengesPage vehicles={vehicles} role={role} />}
 
