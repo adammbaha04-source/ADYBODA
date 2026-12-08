@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from fleet.access import ScopedPermission, vehicles_for, role_of
-from fleet.models import MaintenanceSchedule
+from fleet.models import MaintenanceSchedule, ServiceRecord
 from fleet.serializers_maintenance import MaintenanceScheduleSerializer
 
 
@@ -73,6 +73,16 @@ class MaintenanceScheduleViewSet(viewsets.ModelViewSet):
         item.completed_date = completed_date
         item.status = "completed"
         item.save(update_fields=["actual_cost", "completed_date", "status", "updated_at"])
+
+        # Optional integration: create exactly one real service expense, only when requested.
+        if request.data.get("create_service_record") is True:
+            record = ServiceRecord.objects.create(
+                vehicle=item.vehicle, day=completed_date, tool=item.title[:80],
+                count=1, unit_price=actual_cost, seller=item.mechanic[:80],
+                note=item.notes[:200],
+            )
+            item.service_record = record
+            item.save(update_fields=["service_record", "updated_at"])
 
         # Generate the next occurrence only after completion; keep the completed item as history.
         if item.repeat_type != "none":
