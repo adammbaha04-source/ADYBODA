@@ -285,7 +285,7 @@ export const updateMaintenance = (id: number, body: Partial<MaintenanceInput>) =
   request<MaintenanceSchedule>(`/maintenance/${id}/`, { method: "PATCH", body: JSON.stringify(body) });
 export const startMaintenance = (id: number) =>
   request<MaintenanceSchedule>(`/maintenance/${id}/start/`, { method: "POST", body: JSON.stringify({}) });
-export const completeMaintenance = (id: number, actual_cost: number, completed_date: string) =>
-  request<MaintenanceSchedule>(`/maintenance/${id}/complete/`, { method: "POST", body: JSON.stringify({ actual_cost, completed_date }) });
+export const completeMaintenance = (id: number, actual_cost: number, completed_date: string, create_service_record = false) =>
+  request<MaintenanceSchedule>(`/maintenance/${id}/complete/`, { method: "POST", body: JSON.stringify({ actual_cost, completed_date, create_service_record }) });
 export const cancelMaintenance = (id: number) =>
   request<MaintenanceSchedule>(`/maintenance/${id}/cancel/`, { method: "POST", body: JSON.stringify({}) });
