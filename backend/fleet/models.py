@@ -287,8 +287,8 @@ class MaintenanceSchedule(models.Model):
     class Meta:
         ordering = ["scheduled_date", "id"]
         indexes = [
-            models.Index(fields=["vehicle", "scheduled_date"]),
-            models.Index(fields=["status", "scheduled_date"]),
+            models.Index(fields=["vehicle", "scheduled_date"], name="fleet_maint_vehicle_date"),
+            models.Index(fields=["status", "scheduled_date"], name="fleet_maint_status_date"),
         ]
 
     def __str__(self):
