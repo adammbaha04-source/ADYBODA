@@ -9,6 +9,7 @@ import ExpensesPage from "./ExpensesPage";
 import BudgetPage from "./BudgetPage";
 import ServicePage from "./ServicePage";
 import MaintenancePage from "./MaintenancePage";
+import MaintenanceAlerts from "./MaintenanceAlerts";
 import DebtPage from "./DebtPage";
 import ChallengesPage from "./ChallengesPage";
 import ReportsPage from "./ReportsPage";
@@ -192,7 +193,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           />
         )}
 
-        {view === "vehicles" && detail && (
+        {view === "vehicles" && !detail && <MaintenanceAlerts onOpen={() => go("maintenance")} />}\n\n        {view === "vehicles" && detail && (
           <VehicleDetail
             vehicle={detail}
             allVehicles={vehicles}
