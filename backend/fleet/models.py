@@ -281,6 +281,7 @@ class MaintenanceSchedule(models.Model):
     status = models.CharField(max_length=12, choices=STATUS, default="scheduled", db_index=True)
     completed_date = models.DateField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="maintenance_schedules_created")
+    service_record = models.OneToOneField("ServiceRecord", null=True, blank=True, on_delete=models.SET_NULL, related_name="maintenance_schedule")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
