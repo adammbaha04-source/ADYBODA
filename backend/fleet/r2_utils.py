@@ -1,6 +1,8 @@
 """Shared Cloudflare R2 backup helpers."""
 import hashlib
 
+from django.core import serializers
+
 
 def list_backup_keys(client, bucket):
     """Return every backup key in stable chronological (lexical) order."""
@@ -35,3 +37,25 @@ def verify_backup_object(client, bucket, key, expected_size, expected_sha256):
     if digest.hexdigest() != expected_sha256:
         raise ValueError("Uploaded backup SHA-256 checksum does not match")
     return True
+
+
+def verify_backup_bytes(data, expected_sha256):
+    """Verify downloaded bytes when a backup contains SHA-256 metadata.
+
+    Returns False for legacy backups created before checksum metadata existed.
+    """
+    if not expected_sha256:
+        return False
+    actual_sha256 = hashlib.sha256(data).hexdigest()
+    if actual_sha256 != expected_sha256:
+        raise ValueError("Backup SHA-256 checksum does not match")
+    return True
+
+
+def validate_django_fixture(text):
+    """Fully deserialize a Django JSON fixture before any destructive restore step."""
+    try:
+        objects = list(serializers.deserialize("json", text))
+    except Exception as exc:
+        raise ValueError(f"Invalid Django fixture: {exc}") from exc
+    return len(objects)
