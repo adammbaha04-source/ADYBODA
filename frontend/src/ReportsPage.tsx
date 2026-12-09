@@ -313,6 +313,16 @@ export default function ReportsPage({
   };
   const paidAmount = (scope: "business" | "personal", category: string) =>
     Number(data?.budget_actuals?.[scope]?.[category] ?? 0);
+  const personalCategoryLabels: Record<string, string> = {
+    binafsi: "Matumizi binafsi", chakula: "Chakula", ofisi: "Ofisi",
+    mgonjwa: "Mgonjwa", hospitali: "Hospitali", michango: "Michango",
+    vocha: "Vocha", umeme: "Umeme", maji: "Maji", mavazi: "Mavazi",
+    makato: "Makato", mengineyo: "Mengineyo",
+  };
+  const personalCategoryCodes = Array.from(new Set([
+    ...(data?.personal_categories ?? []).map((item) => item.code),
+    ...budgetPlans.filter((item) => item.scope === "personal").map((item) => item.category),
+  ]));
   const expCats = t ? [
     { label: "Service", type: "Vehicle", amount: paidAmount("business", "service"), budget: budgetAmount("business", "service") },
     { label: "Tyres", type: "Vehicle", amount: paidAmount("business", "tairi"), budget: budgetAmount("business", "tairi") },
@@ -323,9 +333,10 @@ export default function ReportsPage({
     { label: "Police Fine", type: "Vehicle", amount: paidAmount("business", "gov_police"), budget: budgetAmount("business", "gov_police") },
     { label: "Debt repayments", type: "Vehicle", amount: paidAmount("business", "deni"), budget: budgetAmount("business", "deni") },
     { label: "Other business", type: "Vehicle", amount: paidAmount("business", "mengineyo"), budget: budgetAmount("business", "mengineyo") },
-    ...(data?.personal_categories ?? []).map((item) => ({
-      label: `Personal expense: ${item.label}`, type: "Personal", amount: paidAmount("personal", item.code),
-      budget: budgetAmount("personal", item.code),
+    ...personalCategoryCodes.map((code) => ({
+      label: `Personal expense: ${personalCategoryLabels[code] ?? code}`,
+      type: "Personal", amount: paidAmount("personal", code),
+      budget: budgetAmount("personal", code),
     })),
   ].filter((item) => item.amount > 0 || item.budget > 0) : [];
   const expTotal = expCats.reduce((a, c) => a + c.amount, 0);
