@@ -150,10 +150,11 @@ def _owner_debt_expenses(v, m):
             payment_type = payment_type_for_gov.get(debt.gov_type)
             if payment_type and PaymentRecord.objects.filter(
                 vehicle=v, day=debt.date_incurred, payment_type=payment_type, amount=debt.amount
-            ).exists():
+            ).filter(Q(is_paid=False) | Q(is_paid=True, debt_payments__isnull=True)).exists():
                 continue
             if debt.gov_type == "bima" and InsuranceRecord.objects.filter(
-                vehicle=v, day=debt.date_incurred, amount=debt.amount
+                vehicle=v, day=debt.date_incurred, amount=debt.amount,
+                debt_payments__isnull=True,
             ).exists():
                 continue
         if amount > 0:
