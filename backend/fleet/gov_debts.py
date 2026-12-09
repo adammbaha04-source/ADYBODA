@@ -153,6 +153,8 @@ def _payment_closes_debt(sender, instance, created, update_fields=None, **kwargs
     # Kuthibitisha rekodi (confirmed_at) hakubadilishi madeni.
     if update_fields and not ({"amount", "day", "payment_type", "vehicle", "is_paid"} & set(update_fields)):
         return
+    linked_debt_ids = list(instance.debt_payments.values_list("debt_id", flat=True))
+    list(PersonalDebt.objects.select_for_update().filter(pk__in=linked_debt_ids))
     instance.debt_payments.all().delete()  # hariri: hesabu upya
     gov_type = PAYMENT_TO_GOV.get(instance.payment_type)
     if gov_type and instance.is_paid:
@@ -169,6 +171,8 @@ def _insurance_logic(sender, instance, created, update_fields=None, **kwargs):
         vehicle = instance.vehicle
         generated = list(PersonalDebt.objects.select_for_update().filter(source_insurance=instance))
         if not created:
+            linked_debt_ids = list(DebtPayment.objects.filter(insurance_record=instance).values_list("debt_id", flat=True))
+            list(PersonalDebt.objects.select_for_update().filter(pk__in=linked_debt_ids))
             DebtPayment.objects.filter(insurance_record=instance).delete()
         if instance.amount > 0:
             apply_payment(
