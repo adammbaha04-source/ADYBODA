@@ -38,19 +38,21 @@ def add_months(d: date, n: int) -> date:
     return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
 
 
-def open_debts(vehicle, gov_type):
+def open_debts(vehicle, gov_type, exclude_ids=None):
     """Madeni ya serikali yenye salio kwa gari hili, la zamani zaidi kwanza."""
     qs = PersonalDebt.objects.select_for_update().filter(owner=vehicle.owner, vehicle=vehicle, gov_type=gov_type)
+    if exclude_ids:
+        qs = qs.exclude(pk__in=exclude_ids)
     debts = [d for d in qs if d.balance > 0]
     debts.sort(key=lambda d: (d.active_from or d.date_incurred, d.id))
     return debts
 
 
-def apply_payment(vehicle, gov_type, amount, paid_on, note, **link) -> int:
+def apply_payment(vehicle, gov_type, amount, paid_on, note, exclude_debt_ids=None, **link) -> int:
     """Inagawa malipo kwenye madeni yaliyo wazi bila kuruhusu malipo ya pamoja kuzidisha salio."""
     with transaction.atomic():
         left = amount
-        for debt in open_debts(vehicle, gov_type):
+        for debt in open_debts(vehicle, gov_type, exclude_ids=exclude_debt_ids):
             if left <= 0:
                 break
             balance = debt.balance
@@ -164,13 +166,15 @@ def _insurance_logic(sender, instance, created, update_fields=None, **kwargs):
         return
     with transaction.atomic():
         vehicle = instance.vehicle
+        generated = list(PersonalDebt.objects.select_for_update().filter(source_insurance=instance))
         if not created:
             DebtPayment.objects.filter(insurance_record=instance).delete()
         if instance.amount > 0:
-            apply_payment(vehicle, "bima", instance.amount, instance.day, "Bima imelipwa",
-                          insurance_record=instance)
-
-        generated = list(PersonalDebt.objects.select_for_update().filter(source_insurance=instance))
+            apply_payment(
+                vehicle, "bima", instance.amount, instance.day, "Bima imelipwa",
+                exclude_debt_ids=[debt.pk for debt in generated],
+                insurance_record=instance,
+            )
         if not instance.amount or instance.months <= 0:
             for debt in generated:
                 if debt.payments.exists():
