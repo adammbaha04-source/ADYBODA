@@ -127,6 +127,7 @@ class ServiceRecord(models.Model):
     unit_price = models.PositiveIntegerField(default=0)
     seller = models.CharField(max_length=80, blank=True)
     note = models.CharField(max_length=200, blank=True)
+    is_paid = models.BooleanField(default=True)
 
     @property
     def total(self) -> int:
