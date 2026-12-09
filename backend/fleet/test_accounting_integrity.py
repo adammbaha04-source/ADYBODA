@@ -3,7 +3,7 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from fleet.models import InsuranceRecord, PaymentRecord, PersonalExpense, ServiceRecord, TyreRecord, Vehicle
+from fleet.models import BudgetPlan, InsuranceRecord, PaymentRecord, PersonalExpense, ServiceRecord, TyreRecord, Vehicle
 from fleet.personal_debts import DebtPayment, PersonalDebt
 from fleet.gov_debts import create_tra_plan
 from fleet.reports import build_budget_actuals, vehicle_month
