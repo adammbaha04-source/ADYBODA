@@ -8,6 +8,7 @@ from fleet.models import (Challenge, ServiceRecord, Return, PaymentRecord,
                           DriverPeriod, PersonalExpense, BudgetPlan)
 from fleet.ai_permissions import visible_vehicles, can_read_owner_finances
 from fleet.reports import build_report
+from fleet.personal_debts import PersonalDebt
 
 MAX_ROWS = 100
 MAX_RANGE_DAYS = 366
@@ -161,6 +162,10 @@ def get_financial_summary(user, args):
             raise PermissionDenied("Huruhusiwi kuona chombo hicho.")
     report = build_report(user, start_month, end_month, vehicle_id)
     totals = report["totals"]
+    owner_debts = PersonalDebt.objects.filter(owner=user)
+    if vehicle_id is not None:
+        owner_debts = owner_debts.filter(vehicle_id=vehicle_id)
+    owner_liabilities = sum(debt.balance for debt in owner_debts)
     budgets = {"business": {}, "personal": {}}
     budget_rows = BudgetPlan.objects.filter(owner=user, month__gte=start_month, month__lte=end_month) if vehicle_id is None else []
     for row in budget_rows:
@@ -172,7 +177,9 @@ def get_financial_summary(user, args):
         "target_tzs": totals["target"], "collected_tzs": totals["collected"],
         "vehicle_expenses_incurred_tzs": totals["expenses"],
         "personal_expenses_tzs": totals["personal"], "lost_target_tzs": totals["lost_amount"],
-        "profit_tzs": totals["profit"], "outstanding_debt_tzs": totals["outstanding"],
+        "profit_tzs": totals["profit"],
+        "driver_receivables_outstanding_tzs": totals["outstanding"],
+        "owner_liabilities_outstanding_tzs": owner_liabilities,
         "achieved_pct": round(totals["collected"] * 100 / totals["target"], 1) if totals["target"] else 0,
         "profit_margin_pct": round(totals["profit"] * 100 / totals["collected"], 1) if totals["collected"] else 0,
         "budget": budgets, "budget_actuals": report["budget_actuals"],
