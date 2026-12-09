@@ -17,7 +17,7 @@ from datetime import date
 from django.db.models import Q, Sum
 from fleet.engine import months_between, month_weeks, month_stats
 from fleet.models import (Return, LostDays, ServiceRecord, TyreRecord, InsuranceRecord, PaymentRecord,
-                          PersonalExpense, UserProfile)
+                          PersonalExpense, UserProfile, BudgetPlan)
 from fleet.services import vehicle_debt, debt_summary, build_config
 from fleet.personal_debts import DebtPayment
 
@@ -310,6 +310,8 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
         "expense_items": _sorted_items(all_items),
         "personal_categories": cats,
         "budget_actuals": build_budget_actuals(owner, start, end, vehicle_id),
+        "budget_comparison_available": vehicle_id is None,
+        "budget_plans": list(BudgetPlan.objects.filter(owner=owner, month__gte=start, month__lte=end).values("month", "scope", "category", "amount")),
         "business_name": (prof.business_name if prof else "") or owner.username,
         "generated": date.today().isoformat(),
     }
