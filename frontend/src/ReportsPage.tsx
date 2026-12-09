@@ -305,17 +305,26 @@ export default function ReportsPage({
   const periodText = from === to ? monthLabel(from) : `${monthLabel(from)} – ${monthLabel(to)}`;
   const prevText = prev ? (prev.from === prev.to ? monthLabel(prev.from) : `${monthLabel(prev.from)} – ${monthLabel(prev.to)}`) : "";
 
-  const budgetAmount = (scope: BudgetPlan["scope"], category: string) =>
-    budgetPlans.filter((p) => p.scope === scope && p.category === category).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  const otherBusinessBudget = ["gov_tra", "gov_maegesho", "gov_wrong_parking", "gov_police", "deni", "mengineyo"]
-    .reduce((sum, category) => sum + budgetAmount("business", category), 0);
+  const budgetAmount = (scope: BudgetPlan["scope"], category: string) => {
+    // Business and personal budgets are owner-wide. Never compare them with one vehicle only.
+    if (vehicle !== "ALL") return 0;
+    return budgetPlans.filter((p) => p.scope === scope && p.category === category)
+      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  };
+  const paidAmount = (scope: "business" | "personal", category: string) =>
+    Number(data?.budget_actuals?.[scope]?.[category] ?? 0);
   const expCats = t ? [
-    { label: "Service", type: "Vehicle", amount: t.service, budget: budgetAmount("business", "service") },
-    { label: "Tyres", type: "Vehicle", amount: t.tyres, budget: budgetAmount("business", "tairi") },
-    { label: "Insurance", type: "Vehicle", amount: t.insurance, budget: budgetAmount("business", "bima") },
-    { label: "Other vehicle expenses", type: "Vehicle", amount: t.other_payments, budget: otherBusinessBudget },
+    { label: "Service", type: "Vehicle", amount: paidAmount("business", "service"), budget: budgetAmount("business", "service") },
+    { label: "Tyres", type: "Vehicle", amount: paidAmount("business", "tairi"), budget: budgetAmount("business", "tairi") },
+    { label: "Insurance", type: "Vehicle", amount: paidAmount("business", "bima"), budget: budgetAmount("business", "bima") },
+    { label: "TRA", type: "Vehicle", amount: paidAmount("business", "gov_tra"), budget: budgetAmount("business", "gov_tra") },
+    { label: "Maegesho", type: "Vehicle", amount: paidAmount("business", "gov_maegesho"), budget: budgetAmount("business", "gov_maegesho") },
+    { label: "Wrong Parking Fine", type: "Vehicle", amount: paidAmount("business", "gov_wrong_parking"), budget: budgetAmount("business", "gov_wrong_parking") },
+    { label: "Police Fine", type: "Vehicle", amount: paidAmount("business", "gov_police"), budget: budgetAmount("business", "gov_police") },
+    { label: "Debt repayments", type: "Vehicle", amount: paidAmount("business", "deni"), budget: budgetAmount("business", "deni") },
+    { label: "Other business", type: "Vehicle", amount: paidAmount("business", "mengineyo"), budget: budgetAmount("business", "mengineyo") },
     ...(data?.personal_categories ?? []).map((item) => ({
-      label: `Personal expense: ${item.label}`, type: "Personal", amount: item.amount,
+      label: `Personal expense: ${item.label}`, type: "Personal", amount: paidAmount("personal", item.code),
       budget: budgetAmount("personal", item.code),
     })),
   ].filter((item) => item.amount > 0 || item.budget > 0) : [];
@@ -694,6 +703,7 @@ export default function ReportsPage({
 
           {/* Expenses table */}
           <Section icon="🧾" title="Expenses table">
+            {vehicle !== "ALL" && <p className="v2-note">Bajeti imepangwa kwa biashara nzima, kwa hiyo haionyeshwi kwenye ripoti ya chombo kimoja. Kiasi kilicholipwa na asilimia ya makusanyo vinatumia chombo na kipindi ulichochagua.</p>}
             <div className="v2-scroll">
               <table className="v2-table v2-etable rp-expense-budget-table">
                 <thead><tr>
