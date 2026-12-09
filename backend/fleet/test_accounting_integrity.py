@@ -6,7 +6,7 @@ from rest_framework.test import APITestCase
 from fleet.models import BudgetPlan, InsuranceRecord, PaymentRecord, PersonalExpense, ServiceRecord, TyreRecord, Vehicle
 from fleet.personal_debts import DebtPayment, PersonalDebt
 from fleet.gov_debts import create_tra_plan
-from fleet.reports import build_budget_actuals, vehicle_month
+from fleet.reports import build_budget_actuals, vehicle_month, _owner_debt_expenses
 from fleet.ai_tools import get_financial_summary, get_payments_summary
 
 User = get_user_model()
@@ -259,6 +259,8 @@ class AccountingIntegrityTests(APITestCase):
         DebtPayment.objects.create(
             debt=debt, amount=2000, paid_on=date(2026, 12, 5), source="collection",
         )
+        self.assertEqual(PersonalDebt.objects.filter(owner=self.owner, vehicle=self.vehicle).count(), 1)
+        self.assertEqual(len(_owner_debt_expenses(self.vehicle, "2026-12")), 1)
         report = self.client.get("/api/reports/", {"from": "2026-12", "to": "2026-12"})
         self.assertEqual(report.status_code, 200)
         self.assertEqual(report.data["totals"]["other_debt_expenses"], 7000)
