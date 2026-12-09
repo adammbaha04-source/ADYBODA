@@ -477,7 +477,7 @@ class ExpenseSummaryView(APIView):
         service = sum(s.count * s.unit_price for s in ServiceRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m))
         tairi = TyreRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
         bima = InsuranceRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
-        malipo = PaymentRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
+        malipo = PaymentRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).exclude(payment_type="debt_payment").aggregate(t=Sum("amount"))["t"] or 0
         deni = ManualLedgerEntry.objects.filter(vehicle__in=vehicles, kind="MANUAL_DEBT", day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
         total = sum(cats.values())
         return Response({"month": month, "categories": cats, "vehicle": {
