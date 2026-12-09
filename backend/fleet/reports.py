@@ -19,7 +19,7 @@ from fleet.engine import months_between, month_weeks, month_stats
 from fleet.models import (Return, LostDays, ServiceRecord, TyreRecord, InsuranceRecord, PaymentRecord,
                           PersonalExpense, UserProfile, BudgetPlan)
 from fleet.services import vehicle_debt, debt_summary, build_config
-from fleet.personal_debts import DebtPayment
+from fleet.personal_debts import DebtPayment, PersonalDebt
 
 WEEK_TYPES = ("WEEKLY_DEFICIT", "WEEKLY_EXCESS", "EXCESS_PAYMENT", "NO_CHANGE")
 MONTHS_SW = ["Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti",
@@ -111,9 +111,53 @@ def _in_month(qs, field, m):
     return qs.filter(**{f"{field}__year": y, f"{field}__month": mo})
 
 
+def _owner_debt_expenses(v, m):
+    """Debts incurred in this month; settlements are not counted here again."""
+    y, mo = int(m[:4]), int(m[5:7])
+    qs = PersonalDebt.objects.filter(
+        owner=v.owner, vehicle=v, date_incurred__year=y, date_incurred__month=mo,
+        source_service__isnull=True,
+    ).exclude(daily_rate__gt=0)
+    payment_type_for_gov = {
+        "tra": "TRA", "maegesho": "maegesho",
+        "wrong_parking": "wrong_parking", "police": "police",
+    }
+    results = []
+    for debt in qs:
+        if debt.category not in ("service", "fundi", "mengineyo", "serikali"):
+            continue
+        amount = debt.accrued
+        if debt.category == "service":
+            matched_service = any(
+                row.day == debt.date_incurred
+                and row.tool == debt.description
+                and row.count * row.unit_price == debt.amount
+                for row in ServiceRecord.objects.filter(vehicle=v, day=debt.date_incurred)
+            )
+            if matched_service:
+                continue
+        if debt.category == "serikali":
+            payment_type = payment_type_for_gov.get(debt.gov_type)
+            if payment_type and PaymentRecord.objects.filter(
+                vehicle=v, day=debt.date_incurred, payment_type=payment_type, amount=debt.amount
+            ).exists():
+                continue
+            if debt.gov_type == "bima" and InsuranceRecord.objects.filter(
+                vehicle=v, day=debt.date_incurred, amount=debt.amount
+            ).exists():
+                continue
+        if amount > 0:
+            results.append((debt, amount))
+    return results
+
+
 def _expense_items(v, m):
     """Every expense of one vehicle in one month, one row per record, with its description."""
     items = []
+    for debt, amount in _owner_debt_expenses(v, m):
+        label = debt.get_category_display()
+        description = " · ".join(x for x in [debt.creditor, debt.description] if x)
+        items.append({"category": f"Deni ({label})", "description": description or label, "amount": amount})
     for r in _in_month(ServiceRecord.objects.filter(vehicle=v), "day", m):
         bits = [r.tool or "Service"]
         if r.count and r.count > 1:
@@ -169,12 +213,14 @@ def vehicle_month(v, m, entries):
         Q(is_paid=False) | Q(is_paid=True, debt_payments__isnull=True)
     )
     other_pay = _in_month(other_qs, "day", m).aggregate(t=Sum("amount"))["t"] or 0
-    expenses = service + tyres + insurance + other_pay
+    other_debt_expenses = sum(amount for _debt, amount in _owner_debt_expenses(v, m))
+    expenses = service + tyres + insurance + other_pay + other_debt_expenses
     return {
         "target": target, "collected": collected, "excess": excess,
         "new_debt": s["debt_added"], "debt_payments": s["payments"], "outstanding": s["ending_debt"],
         "lost_days": lost_days, "lost_amount": lost_amount,
         "service": service, "tyres": tyres, "insurance": insurance, "other_payments": other_pay,
+        "other_debt_expenses": other_debt_expenses,
         "expenses": expenses, "weeks_in_month": weeks,
         "theoretical_target": st["theoretical_target"], "theoretical_days": st["theoretical_days"],
         "working_days": st["working_days"],
@@ -246,7 +292,7 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
             all_items.extend({**it, "vehicle": v.name} for it in r["expense_items"])
             mr = month_rows[m]
             for k in ("target", "collected", "excess", "new_debt", "debt_payments", "lost_days", "lost_amount",
-                      "expenses", "service", "tyres", "insurance", "other_payments",
+                      "expenses", "service", "tyres", "insurance", "other_payments", "other_debt_expenses",
                       "theoretical_target", "theoretical_days", "working_days"):
                 mr[k] += r[k]
                 tot[k] += r[k]
@@ -265,7 +311,7 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
             "outstanding": last_outstanding, "new_debt": tot["new_debt"], "debt_payments": tot["debt_payments"],
             "lost_days": tot["lost_days"], "lost_amount": tot["lost_amount"],
             "service": tot["service"], "tyres": tot["tyres"], "insurance": tot["insurance"],
-            "other_payments": tot["other_payments"], "expenses": tot["expenses"],
+            "other_payments": tot["other_payments"], "other_debt_expenses": tot["other_debt_expenses"], "expenses": tot["expenses"],
             "weeks": [{"number": n, "amount": a} for n, a in sorted(week_totals.items())] if single else [],
             "week_count": week_count if single else 0,
             "profit": tot["collected"] - tot["expenses"] - tot["lost_amount"],
@@ -288,7 +334,7 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
 
     totals = {k: sum(r[k] for r in series) for k in
               ("target", "collected", "excess", "new_debt", "debt_payments", "expenses", "lost_days", "lost_amount",
-               "service", "tyres", "insurance", "other_payments", "theoretical_target", "theoretical_days",
+               "service", "tyres", "insurance", "other_payments", "other_debt_expenses", "theoretical_target", "theoretical_days",
                "working_days")}
     totals["personal"] = sum(personal.values())
     totals["outstanding"] = series[-1]["outstanding"] if series else 0
