@@ -26,8 +26,8 @@ class OwnerOnly(BasePermission):
 class DebtPaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = DebtPayment
-        fields = ["id", "amount", "paid_on", "note", "source", "created_at"]
-        read_only_fields = ["id", "created_at"]
+        fields = ["id", "amount", "paid_on", "note", "source", "payment_record", "insurance_record", "created_at"]
+        read_only_fields = ["id", "payment_record", "insurance_record", "created_at"]
 
     def validate_amount(self, value):
         if value <= 0:
