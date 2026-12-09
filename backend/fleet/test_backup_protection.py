@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 from django.test import SimpleTestCase
 
-from fleet.management.commands.restore_from_r2 import restore_fixture
+from fleet.management.commands.restore_from_r2 import decode_backup, restore_fixture
 from fleet.r2_utils import (
     list_backup_keys,
     validate_django_fixture,
@@ -101,6 +101,15 @@ class BackupProtectionTests(SimpleTestCase):
 
         with self.assertRaises(ValueError):
             restore_fixture(invalid_fixture, True, command_runner)
+
+        command_runner.assert_not_called()
+
+    def test_corrupt_gzip_is_rejected_before_restore(self):
+        command_runner = Mock()
+
+        with self.assertRaises(ValueError):
+            text = decode_backup(b"not-a-gzip-file")
+            restore_fixture(text, True, command_runner)
 
         command_runner.assert_not_called()
 
