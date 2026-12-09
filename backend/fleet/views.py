@@ -2,6 +2,7 @@ import datetime as _dt
 import re
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -23,6 +24,7 @@ from fleet.models import (
     PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord, PersonalExpense,
     Membership, UserProfile, Challenge, BudgetPlan,
 )
+from fleet.personal_debts import PersonalDebt, DebtPayment
 from fleet.reports import build_report
 from fleet.serializers import (
     VehicleSerializer, DriverPeriodSerializer, ReturnSerializer, LostDaysSerializer,
@@ -323,6 +325,43 @@ class PaymentRecordViewSet(_VehicleChildViewSet):
 class ServiceRecordViewSet(_VehicleChildViewSet):
     model = ServiceRecord
     serializer_class = ServiceRecordSerializer
+
+    def perform_create(self, serializer):
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        with transaction.atomic():
+            service = serializer.save(vehicle=vehicle)
+            if not service.is_paid:
+                PersonalDebt.objects.create(
+                    owner=vehicle.owner,
+                    vehicle=vehicle,
+                    vehicle_plate=vehicle.name,
+                    category="service",
+                    creditor=service.seller.strip() or "Muuzaji wa service",
+                    description=service.tool or "Service",
+                    amount=service.total,
+                    date_incurred=service.day,
+                    source_service=service,
+                )
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            service = serializer.save()
+            debt = PersonalDebt.objects.filter(source_service=service).first()
+            if debt:
+                paid = debt.paid_total
+                if service.total < paid:
+                    raise ValidationError({"unit_price": "Jumla mpya haiwezi kuwa chini ya kiasi kilichokwisha lipwa."})
+                debt.amount = service.total
+                debt.date_incurred = service.day
+                debt.creditor = service.seller.strip() or "Muuzaji wa service"
+                debt.description = service.tool or "Service"
+                debt.save(update_fields=["amount", "date_incurred", "creditor", "description"])
+
+    def perform_destroy(self, instance):
+        debt = PersonalDebt.objects.filter(source_service=instance).first()
+        if debt and debt.payments.exists():
+            raise ValidationError("Service hii ina historia ya malipo ya deni. Haiwezi kufutwa ili kulinda historia ya fedha.")
+        instance.delete()
 
 
 class TyreRecordViewSet(_VehicleChildViewSet):
