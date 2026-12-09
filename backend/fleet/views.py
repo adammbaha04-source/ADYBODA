@@ -346,7 +346,7 @@ class ServiceRecordViewSet(_VehicleChildViewSet):
     def perform_update(self, serializer):
         with transaction.atomic():
             service = serializer.save()
-            debt = PersonalDebt.objects.filter(source_service=service).first()
+            debt = PersonalDebt.objects.select_for_update().filter(source_service=service).first()
             if debt:
                 paid = debt.paid_total
                 if service.total < paid:
@@ -358,10 +358,11 @@ class ServiceRecordViewSet(_VehicleChildViewSet):
                 debt.save(update_fields=["amount", "date_incurred", "creditor", "description"])
 
     def perform_destroy(self, instance):
-        debt = PersonalDebt.objects.filter(source_service=instance).first()
-        if debt and debt.payments.exists():
-            raise ValidationError("Service hii ina historia ya malipo ya deni. Haiwezi kufutwa ili kulinda historia ya fedha.")
-        instance.delete()
+        with transaction.atomic():
+            debts = list(PersonalDebt.objects.select_for_update().filter(source_service=instance))
+            if any(debt.payments.exists() for debt in debts):
+                raise ValidationError("Service hii ina historia ya malipo ya deni. Haiwezi kufutwa ili kulinda historia ya fedha.")
+            instance.delete()
 
 
 class TyreRecordViewSet(_VehicleChildViewSet):
@@ -374,11 +375,17 @@ class InsuranceRecordViewSet(_VehicleChildViewSet):
     serializer_class = InsuranceRecordSerializer
 
     def perform_destroy(self, instance):
-        if DebtPayment.objects.filter(insurance_record=instance).exists():
-            raise ValidationError("Bima hii imetumika kulipa deni. Haiwezi kufutwa ili kulinda historia ya malipo.")
-        if PersonalDebt.objects.filter(source_insurance=instance, payments__isnull=False).exists():
-            raise ValidationError("Bima hii ina deni lenye historia ya malipo. Haiwezi kufutwa.")
-        instance.delete()
+        with transaction.atomic():
+            payment_debt_ids = list(
+                DebtPayment.objects.filter(insurance_record=instance).values_list("debt_id", flat=True)
+            )
+            generated = list(PersonalDebt.objects.select_for_update().filter(source_insurance=instance))
+            if payment_debt_ids:
+                list(PersonalDebt.objects.select_for_update().filter(pk__in=payment_debt_ids))
+                raise ValidationError("Bima hii imetumika kulipa deni. Haiwezi kufutwa ili kulinda historia ya malipo.")
+            if any(debt.payments.exists() for debt in generated):
+                raise ValidationError("Bima hii ina deni lenye historia ya malipo. Haiwezi kufutwa.")
+            instance.delete()
 
 
 # ---------------------------------------------------------------- owner-only money views
