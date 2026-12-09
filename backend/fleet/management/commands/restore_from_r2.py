@@ -12,6 +12,7 @@ import gzip
 import json
 import os
 import tempfile
+import zlib
 
 import boto3
 from django.core.management import call_command
@@ -22,6 +23,13 @@ from fleet.r2_utils import (
     validate_django_fixture,
     verify_backup_bytes,
 )
+
+def decode_backup(body):
+    """Decompress a backup and reject truncated or invalid gzip/UTF-8 data."""
+    try:
+        return gzip.decompress(body).decode("utf-8")
+    except (OSError, EOFError, zlib.error, UnicodeDecodeError) as exc:
+        raise ValueError("Backup is not a complete gzip-compressed UTF-8 file") from exc
 
 
 def restore_fixture(text, flush, command_runner):
@@ -108,9 +116,9 @@ class Command(BaseCommand):
             )
 
         try:
-            text = gzip.decompress(body).decode("utf-8")
+            text = decode_backup(body)
             restore_fixture(text, options["flush"], call_command)
-        except (OSError, UnicodeDecodeError, ValueError) as exc:
+        except ValueError as exc:
             raise CommandError(f"Nakala imeharibika au fixture si sahihi: {key}: {exc}") from exc
 
         self.stdout.write(self.style.SUCCESS("Data imerudishwa vizuri."))
