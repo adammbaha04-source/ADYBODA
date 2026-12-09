@@ -393,6 +393,20 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
     totals["loss_pct"] = round(totals["lost_amount"] / totals["theoretical_target"] * 100, 1) if totals["theoretical_target"] else 0
     totals["achieved_pct"] = round(totals["collected"] / totals["target"] * 100, 1) if totals["target"] else 0
 
+    owner_debt_qs = PersonalDebt.objects.filter(owner=owner)
+    if vehicle_id:
+        owner_debt_qs = owner_debt_qs.filter(vehicle_id=vehicle_id)
+    owner_debt_rows = list(owner_debt_qs)
+    owner_liabilities = {
+        "as_of": date.today().isoformat(),
+        "total": sum(debt.balance for debt in owner_debt_rows),
+        "by_category": {},
+    }
+    for debt in owner_debt_rows:
+        owner_liabilities["by_category"][debt.category] = (
+            owner_liabilities["by_category"].get(debt.category, 0) + debt.balance
+        )
+
     prof = UserProfile.objects.filter(user=owner).first()
     cats = [{"code": code, "label": label, "amount": personal_by_cat.get(code, 0)}
             for code, label in PersonalExpense.CATEGORIES]
@@ -404,6 +418,7 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
         "expense_items": _sorted_items(all_items),
         "personal_categories": cats,
         "budget_actuals": build_budget_actuals(owner, start, end, vehicle_id),
+        "owner_liabilities": owner_liabilities,
         "budget_comparison_available": vehicle_id is None,
         "budget_plans": list(BudgetPlan.objects.filter(owner=owner, month__gte=start, month__lte=end).values("month", "scope", "category", "amount")),
         "business_name": (prof.business_name if prof else "") or owner.username,
