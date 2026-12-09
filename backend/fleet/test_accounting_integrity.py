@@ -138,6 +138,27 @@ class AccountingIntegrityTests(APITestCase):
         )
         self.assertEqual(response.status_code, 201)
 
+    def test_paid_debt_cannot_be_deleted_or_reduced_below_paid_amount(self):
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, creditor="Fundi", category="fundi",
+            amount=20000, date_incurred=date(2026, 12, 1),
+        )
+        self.client.post(
+            f"/api/personal-debts/{debt.id}/pay/",
+            {"amount": 5000, "paid_on": "2026-12-03", "source": "collection"},
+            format="json",
+        )
+        response = self.client.patch(
+            f"/api/personal-debts/{debt.id}/",
+            {"amount": 4000},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        response = self.client.delete(f"/api/personal-debts/{debt.id}/")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(PersonalDebt.objects.filter(pk=debt.id).exists())
+        self.assertEqual(debt.payments.count(), 1)
+
     def test_unpaid_government_payment_does_not_reduce_tra_debt(self):
         create_tra_plan(self.vehicle, 2026, 40000)
         debt = PersonalDebt.objects.filter(vehicle=self.vehicle, gov_type="tra").order_by("active_from").first()
