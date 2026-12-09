@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import decorators, serializers, viewsets
 from rest_framework.permissions import BasePermission
@@ -120,13 +121,22 @@ class PersonalDebtViewSet(viewsets.ModelViewSet):
         payment.is_valid(raise_exception=True)
         amount = payment.validated_data["amount"]
 
-        if amount > debt.balance:
-            return Response(
-                {"detail": f"Kiasi kikubwa kuliko deni lililobaki (TSh {debt.balance:,})."},
-                status=400,
+        # Lock the debt row while checking its current balance and recording payment.
+        # This prevents two simultaneous partial payments from both spending the same balance.
+        with transaction.atomic():
+            locked_debt = (
+                PersonalDebt.objects.select_for_update()
+                .get(pk=debt.pk, owner=request.user)
             )
+            current_balance = locked_debt.balance
+            if amount > current_balance:
+                return Response(
+                    {"detail": f"Kiasi kikubwa kuliko deni lililobaki (TSh {current_balance:,})."},
+                    status=400,
+                )
 
-        payment.save(debt=debt)
+            payment.save(debt=locked_debt)
+
         # Pakia upya ili orodha ya malipo iwe ya sasa.
         fresh = self.get_queryset().get(pk=debt.pk)
         return Response(self.get_serializer(fresh).data, status=201)
