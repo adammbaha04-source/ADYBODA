@@ -77,6 +77,11 @@ class PersonalDebtSerializer(serializers.ModelSerializer):
     def validate_amount(self, value):
         if value <= 0:
             raise serializers.ValidationError("Kiasi lazima kiwe zaidi ya 0.")
+        if self.instance is not None:
+            if self.instance.source_service_id or self.instance.source_insurance_id or self.instance.daily_rate:
+                raise serializers.ValidationError("Deni hili linahusishwa na rekodi nyingine. Hariri rekodi yake ya chanzo.")
+            if value < self.instance.paid_total:
+                raise serializers.ValidationError("Kiasi cha deni hakiwezi kuwa chini ya malipo yaliyokwisha fanyika.")
         return value
 
     def validate_vehicle(self, value):
@@ -113,6 +118,23 @@ class PersonalDebtViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            locked = PersonalDebt.objects.select_for_update().get(
+                pk=serializer.instance.pk, owner=self.request.user
+            )
+            if "amount" in serializer.validated_data and serializer.validated_data["amount"] < locked.paid_total:
+                raise serializers.ValidationError({"amount": "Kiasi hakiwezi kuwa chini ya malipo yaliyokwisha fanyika."})
+            serializer.instance = locked
+            serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.payments.exists():
+            raise serializers.ValidationError("Deni hili lina historia ya malipo. Haliwezi kufutwa.")
+        if instance.source_service_id or instance.source_insurance_id:
+            raise serializers.ValidationError("Deni hili limetokana na rekodi nyingine. Futa au rekebisha rekodi yake ya chanzo.")
+        instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
     def pay(self, request, pk=None):
