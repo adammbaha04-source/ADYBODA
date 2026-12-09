@@ -36,6 +36,10 @@ GOV_BUDGET_CATEGORIES = {
     "wrong_parking": "gov_wrong_parking",
     "police": "gov_police",
 }
+GOV_TYPE_TO_BUDGET = {
+    "tra": "gov_tra", "maegesho": "gov_maegesho",
+    "wrong_parking": "gov_wrong_parking", "police": "gov_police",
+}
 
 
 def build_budget_actuals(owner, start: str, end: str, vehicle_id=None):
@@ -81,12 +85,8 @@ def build_budget_actuals(owner, start: str, end: str, vehicle_id=None):
         debt = payment.debt
         if debt.category == "service":
             category = "service"
-        elif debt.category == "serikali" and debt.gov_type in GOV_BUDGET_CATEGORIES.values():
-            category = debt.gov_type
-            category = {
-                "tra": "gov_tra", "maegesho": "gov_maegesho",
-                "wrong_parking": "gov_wrong_parking", "police": "gov_police",
-            }[debt.gov_type]
+        elif debt.category == "serikali" and debt.gov_type in GOV_TYPE_TO_BUDGET:
+            category = GOV_TYPE_TO_BUDGET[debt.gov_type]
         elif debt.category == "serikali" and debt.gov_type == "bima":
             category = "bima"
         else:
