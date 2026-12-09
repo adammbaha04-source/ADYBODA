@@ -1,5 +1,5 @@
 """Shared Cloudflare R2 backup helpers."""
-from botocore.exceptions import BotoCoreError, ClientError
+import hashlib
 
 
 def list_backup_keys(client, bucket):
@@ -16,16 +16,22 @@ def list_backup_keys(client, bucket):
 
 
 def verify_backup_object(client, bucket, key, expected_size, expected_sha256):
-    """Confirm the uploaded object size and SHA-256 metadata."""
+    """Verify uploaded backup size and the SHA-256 of its stored bytes."""
     response = client.head_object(Bucket=bucket, Key=key)
     actual_size = response.get("ContentLength")
-    metadata = response.get("Metadata") or {}
-    actual_sha256 = metadata.get("sha256")
-
     if actual_size != expected_size:
         raise ValueError(
             f"Uploaded backup size mismatch: expected {expected_size}, got {actual_size}"
         )
-    if actual_sha256 != expected_sha256:
-        raise ValueError("Uploaded backup SHA-256 metadata does not match")
+
+    stored = client.get_object(Bucket=bucket, Key=key)["Body"]
+    digest = hashlib.sha256()
+    if hasattr(stored, "iter_chunks"):
+        for chunk in stored.iter_chunks(chunk_size=1024 * 1024):
+            digest.update(chunk)
+    else:
+        digest.update(stored.read())
+
+    if digest.hexdigest() != expected_sha256:
+        raise ValueError("Uploaded backup SHA-256 checksum does not match")
     return True
