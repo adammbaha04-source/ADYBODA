@@ -53,7 +53,7 @@ class PersonalDebt(models.Model):
     active_from = models.DateField(null=True, blank=True)
     daily_rate = models.PositiveIntegerField(null=True, blank=True)
     accrue_from = models.DateField(null=True, blank=True)
-    allow_partial = models.BooleanField(default=True)
+    allow_partial = models.BooleanField(default=False)
     source_insurance = models.ForeignKey(
         "fleet.InsuranceRecord",
         on_delete=models.CASCADE,
