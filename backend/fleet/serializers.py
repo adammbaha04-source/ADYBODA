@@ -136,6 +136,16 @@ class ServiceRecordSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Hali ya malipo ya service haiwezi kubadilishwa baada ya kuhifadhiwa.")
         return value
 
+    def validate(self, attrs):
+        count = attrs.get("count", getattr(self.instance, "count", 1))
+        unit_price = attrs.get("unit_price", getattr(self.instance, "unit_price", 0))
+        is_paid = attrs.get("is_paid", getattr(self.instance, "is_paid", True))
+        if count <= 0:
+            raise serializers.ValidationError({"count": "Idadi lazima iwe zaidi ya sifuri."})
+        if not is_paid and count * unit_price <= 0:
+            raise serializers.ValidationError({"unit_price": "Service isiyolipwa lazima iwe na thamani zaidi ya sifuri."})
+        return attrs
+
 
 class TyreRecordSerializer(serializers.ModelSerializer):
     class Meta:
