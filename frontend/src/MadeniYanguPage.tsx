@@ -84,7 +84,7 @@ const GOV_HINTS: Record<string, string> = {
   maegesho:
     "Ushuru wa kawaida ni TSh 500 kwa siku. Si kila siku unatozwa, kwa hiyo andika deni halisi ulilolikuta ili mfumo uanze sawa. Unaweza kulisahihisha wakati wowote.",
   bima: "Deni la bima hutengenezwa lenyewe ukiweka Insurance kwenye gari. Tumia hapa kama bima imeshaisha tayari.",
-  wrong_parking: "Malipo yoyote yanakubaliwa, hata kwa awamu.",
+  wrong_parking: "Kwa kawaida faini hii hulipwa lote kwa mara moja.",
   police: "Faini ya police kawaida hulipwa papo hapo. Weka deni hapa ikitokea tu.",
 };
 
