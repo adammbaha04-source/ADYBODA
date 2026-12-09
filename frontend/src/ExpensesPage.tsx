@@ -180,7 +180,7 @@ export default function ExpensesPage({ month }: { month: string }) {
     { key: "service", label: "Service", icon: "🔧", color: "#2563eb", value: summary?.vehicle.service ?? 0 },
     { key: "tairi", label: "Tairi", icon: "🛞", color: "#f97316", value: summary?.vehicle.tairi ?? 0 },
     { key: "bima", label: "Bima", icon: "🛡️", color: "#16a34a", value: summary?.vehicle.bima ?? 0 },
-    { key: "deni", label: "Deni", icon: "📋", color: "#7c3aed", value: summary?.vehicle.deni ?? 0 },
+    { key: "deni", label: "Madeni ya madereva", icon: "📋", color: "#7c3aed", value: summary?.vehicle.deni ?? 0 },
   ];
 
   return (
@@ -213,9 +213,9 @@ export default function ExpensesPage({ month }: { month: string }) {
         <div className="xp-hero-r">
           <Ring id="xp-g1" pct={share} />
           <div className="xp-hero-rt">
-            <small>ya Malipo Yako</small>
+            <small>ya fedha zilizolipwa na biashara</small>
             <b>{tsh(malipo)}</b>
-            <i>(Jumla ya Malipo)</i>
+            <i>(Malipo halisi ya biashara)</i>
           </div>
         </div>
       </section>
