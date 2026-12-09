@@ -7,6 +7,7 @@ from fleet.models import InsuranceRecord, PaymentRecord, PersonalExpense, Servic
 from fleet.personal_debts import DebtPayment, PersonalDebt
 from fleet.gov_debts import create_tra_plan
 from fleet.reports import build_budget_actuals, vehicle_month
+from fleet.ai_tools import get_financial_summary, get_payments_summary
 
 User = get_user_model()
 
@@ -227,6 +228,46 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(report.status_code, 200)
         self.assertEqual(report.data["totals"]["other_payments"], 0)
         self.assertEqual(report.data["budget_actuals"]["business"]["gov_tra"], 10000)
+
+    def test_adyai_payment_summary_separates_expenses_settlements_and_driver_repayments(self):
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, creditor="TRA",
+            category="serikali", gov_type="tra", amount=10000,
+            date_incurred=date(2026, 12, 1), allow_partial=True,
+        )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 4), payment_type="TRA",
+            amount=10000, is_paid=True,
+        )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 5), payment_type="TRA",
+            amount=5000, is_paid=False,
+        )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 6), payment_type="debt_payment",
+            amount=9000, is_paid=True,
+        )
+        summary = get_payments_summary(
+            self.owner, {"date_from": "2026-12-01", "date_to": "2026-12-31"}
+        )
+        self.assertEqual(summary["total_paid_tzs"], 10000)
+        self.assertEqual(summary["total_debt_settlements_tzs"], 10000)
+        self.assertEqual(summary["total_new_expenses_paid_tzs"], 0)
+        self.assertEqual(summary["total_driver_debt_repayments_tzs"], 9000)
+        self.assertEqual(summary["total_unpaid_liabilities_tzs"], 5000)
+
+    def test_adyai_financial_summary_uses_report_and_budget_actuals(self):
+        summary = get_financial_summary(
+            self.owner, {"from_month": "2026-12", "to_month": "2026-12"}
+        )
+        self.assertTrue(summary["budget_comparison_available"])
+        self.assertIn("budget_actuals", summary)
+        vehicle_summary = get_financial_summary(
+            self.owner,
+            {"from_month": "2026-12", "to_month": "2026-12", "vehicle_id": self.vehicle.id},
+        )
+        self.assertFalse(vehicle_summary["budget_comparison_available"])
+        self.assertEqual(vehicle_summary["budget"], {"business": {}, "personal": {}})
 
     def test_unpaid_government_payment_does_not_reduce_tra_debt(self):
         create_tra_plan(self.vehicle, 2026, 40000)
