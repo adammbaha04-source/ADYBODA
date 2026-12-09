@@ -98,7 +98,7 @@ def create_tra_plan(vehicle, year: int, annual_amount: int):
             date_incurred=end,
             due_date=end,
             active_from=end + timedelta(days=1),
-            allow_partial=True,
+            allow_partial=False,
         ))
     # Malipo ya TRA ya mwaka huu yaliyokwisha andikwa yanafunga robo za mwanzo.
     old = PaymentRecord.objects.filter(vehicle=vehicle, payment_type="TRA", is_paid=True, day__year=year,
@@ -203,6 +203,6 @@ def _insurance_logic(sender, instance, created, update_fields=None, **kwargs):
                 date_incurred=expiry,
                 due_date=expiry,
                 active_from=expiry,
-                allow_partial=True,
+                allow_partial=False,
                 source_insurance=instance,
             )
