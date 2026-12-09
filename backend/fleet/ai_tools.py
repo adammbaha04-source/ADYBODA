@@ -1,5 +1,6 @@
 """Read-only database tools for AdyBoda AI. All queries are tenant-scoped."""
 import re
+from decimal import Decimal
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 from django.utils import timezone
@@ -12,6 +13,18 @@ from fleet.reports import build_report
 from fleet.personal_debts import DebtPayment, PersonalDebt
 
 MAX_ROWS = 100
+
+
+def _json_safe(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
 MAX_RANGE_DAYS = 366
 TANZANIA_TZ = ZoneInfo("Africa/Dar_es_Salaam")
 
@@ -102,7 +115,7 @@ def get_services(user, args):
     total_unpaid += sum(
         amount(x) for x in all_rows if not x.is_paid and x.id not in linked_service_ids
     )
-    return {
+    return _json_safe({
         "date_from": start.isoformat(), "date_to": end.isoformat(),
         "total_records": len(all_rows), "total_service_tzs": total_incurred,
         "total_paid_tzs": total_paid, "service_debt_installments_paid_tzs": debt_payments_paid,
@@ -188,7 +201,7 @@ def get_financial_summary(user, args):
     budget_rows = report["budget_plans"] if vehicle_id is None else []
     for row in budget_rows:
         budgets[row["scope"]][row["category"]] = budgets[row["scope"]].get(row["category"], 0) + row["amount"]
-    return {
+    return _json_safe({
         "date_from": start_month, "date_to": end_month,
         "vehicle_scope": report["vehicles"][0]["name"] if vehicle_id and report["vehicles"] else "All vehicles",
         "budget_comparison_available": report["budget_comparison_available"],
@@ -209,7 +222,7 @@ def get_financial_summary(user, args):
             for row in report["series"]
         ],
         "vehicles": report["vehicles"],
-    }
+    })
 
 
 def get_open_challenges(user, args):
