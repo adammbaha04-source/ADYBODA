@@ -125,10 +125,10 @@ def _expense_items(v, m):
         items.append({"category": "Service", "description": " · ".join(bits), "amount": r.count * r.unit_price})
     for r in _in_month(TyreRecord.objects.filter(vehicle=v), "day", m):
         items.append({"category": "Tairi", "description": r.note or "Tairi", "amount": r.amount})
-    for r in _in_month(InsuranceRecord.objects.filter(vehicle=v), "day", m):
+    for r in _in_month(InsuranceRecord.objects.filter(vehicle=v, debt_payments__isnull=True), "day", m):
         items.append({"category": "Bima", "description": r.note or "Bima", "amount": r.amount})
     labels = dict(PaymentRecord.TYPES)
-    for r in _in_month(PaymentRecord.objects.filter(vehicle=v).exclude(payment_type="debt_payment"), "day", m):
+    for r in _in_month(PaymentRecord.objects.filter(vehicle=v).exclude(payment_type="debt_payment").filter(Q(is_paid=False) | Q(is_paid=True, debt_payments__isnull=True)), "day", m):
         label = labels.get(r.payment_type, r.payment_type)
         items.append({"category": label, "description": r.note or label, "amount": r.amount})
     return items
@@ -164,8 +164,11 @@ def vehicle_month(v, m, entries):
     lost_days = st["theoretical_days"] - st["working_days"]
     service = sum(x.count * x.unit_price for x in _in_month(ServiceRecord.objects.filter(vehicle=v), "day", m))
     tyres = _in_month(TyreRecord.objects.filter(vehicle=v), "day", m).aggregate(t=Sum("amount"))["t"] or 0
-    insurance = _in_month(InsuranceRecord.objects.filter(vehicle=v), "day", m).aggregate(t=Sum("amount"))["t"] or 0
-    other_pay = _in_month(PaymentRecord.objects.filter(vehicle=v).exclude(payment_type="debt_payment"), "day", m).aggregate(t=Sum("amount"))["t"] or 0
+    insurance = _in_month(InsuranceRecord.objects.filter(vehicle=v, debt_payments__isnull=True), "day", m).aggregate(t=Sum("amount"))["t"] or 0
+    other_qs = PaymentRecord.objects.filter(vehicle=v).exclude(payment_type="debt_payment").filter(
+        Q(is_paid=False) | Q(is_paid=True, debt_payments__isnull=True)
+    )
+    other_pay = _in_month(other_qs, "day", m).aggregate(t=Sum("amount"))["t"] or 0
     expenses = service + tyres + insurance + other_pay
     return {
         "target": target, "collected": collected, "excess": excess,
@@ -306,6 +309,7 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
         "totals": totals, "series": series, "vehicles": per_vehicle,
         "expense_items": _sorted_items(all_items),
         "personal_categories": cats,
+        "budget_actuals": build_budget_actuals(owner, start, end, vehicle_id),
         "business_name": (prof.business_name if prof else "") or owner.username,
         "generated": date.today().isoformat(),
     }
