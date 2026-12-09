@@ -73,23 +73,38 @@ def get_today_services(user, args):
 
 def get_services(user, args):
     start, end = _parse_range(args)
-    qs = ServiceRecord.objects.filter(vehicle__in=visible_vehicles(user), day__range=(start, end)).select_related("vehicle").order_by("-day", "-id")
+    vehicles = visible_vehicles(user)
+    qs = ServiceRecord.objects.filter(vehicle__in=vehicles, day__range=(start, end)).select_related("vehicle").order_by("-day", "-id")
     all_rows = list(qs)
-    rows = [{"id": x.id, "vehicle": x.vehicle.name, "day": x.day.isoformat(), "item": x.tool,
-             "quantity": x.count, "unit_price_tzs": x.unit_price,
-             "total_tzs": x.count * x.unit_price, "seller": x.seller, "note": x.note}
-            for x in all_rows[:MAX_ROWS]]
+    service_debts = PersonalDebt.objects.filter(source_service__in=all_rows)
+    debt_payments_paid = DebtPayment.objects.filter(
+        debt__in=service_debts, paid_on__range=(start, end),
+        payment_record__isnull=True, insurance_record__isnull=True,
+    ).aggregate(t=Sum("amount"))["t"] or 0
+    debt_balance_by_service = {
+        debt.source_service_id: debt.balance for debt in service_debts
+    }
+    rows = [{
+        "vehicle": x.vehicle.name, "day": x.day.isoformat(), "item": x.tool,
+        "count": x.count, "unit_price": x.unit_price,
+        "total_tzs": x.count * x.unit_price, "is_paid": x.is_paid,
+        "debt_balance_tzs": debt_balance_by_service.get(x.id, 0),
+        "seller": x.seller, "note": x.note,
+    } for x in all_rows[:MAX_ROWS]]
     amount = lambda x: x.count * x.unit_price
-    return {"date_from": start.isoformat(), "date_to": end.isoformat(),
-            "records_returned": len(rows), "total_records": len(all_rows),
-            "total_service_tzs": sum(amount(x) for x in all_rows),
-            "total_paid_tzs": sum(amount(x) for x in all_rows if x.is_paid),
-            "total_unpaid_tzs": sum(amount(x) for x in all_rows if not x.is_paid),
-            "totals_by_item": _group(all_rows, lambda x: x.tool, amount, "item"),
-            "totals_by_vehicle": _group(all_rows, lambda x: x.vehicle.name, amount, "vehicle"),
-            "totals_by_month": sorted(_group(all_rows, lambda x: x.day.strftime("%Y-%m"), amount, "month"), key=lambda r: r["month"]),
-            "items": rows}
-
+    total_incurred = sum(amount(x) for x in all_rows)
+    direct_paid = sum(amount(x) for x in all_rows if x.is_paid)
+    total_paid = direct_paid + debt_payments_paid
+    total_unpaid = sum(debt.balance for debt in service_debts)
+    return {
+        "date_from": start.isoformat(), "date_to": end.isoformat(),
+        "total_records": len(all_rows), "total_service_tzs": total_incurred,
+        "total_paid_tzs": total_paid, "service_debt_installments_paid_tzs": debt_payments_paid,
+        "total_unpaid_tzs": total_unpaid,
+        "totals_by_item": _group(all_rows, lambda x: x.tool or "Service", amount, "item"),
+        "totals_by_vehicle": _group(all_rows, lambda x: x.vehicle.name, amount, "vehicle"),
+        "items": rows,
+    }
 
 def get_income_summary(user, args):
     start, end = _parse_range(args)
