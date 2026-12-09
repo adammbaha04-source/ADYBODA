@@ -25,7 +25,7 @@ from fleet.models import (
     Membership, UserProfile, Challenge, BudgetPlan,
 )
 from fleet.personal_debts import PersonalDebt, DebtPayment
-from fleet.reports import build_report
+from fleet.reports import build_report, build_budget_actuals
 from fleet.serializers import (
     VehicleSerializer, DriverPeriodSerializer, ReturnSerializer, LostDaysSerializer,
     ManualLedgerEntrySerializer, PaymentRecordSerializer, ServiceRecordSerializer,
@@ -484,7 +484,8 @@ class ExpenseSummaryView(APIView):
         service = sum(s.count * s.unit_price for s in ServiceRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m))
         tairi = TyreRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
         bima = InsuranceRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
-        malipo = PaymentRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).exclude(payment_type="debt_payment").aggregate(t=Sum("amount"))["t"] or 0
+        paid_actuals = build_budget_actuals(owner, month, month)
+        malipo = sum(paid_actuals["business"].values())
         deni = ManualLedgerEntry.objects.filter(vehicle__in=vehicles, kind="MANUAL_DEBT", day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
         total = sum(cats.values())
         return Response({"month": month, "categories": cats, "vehicle": {
