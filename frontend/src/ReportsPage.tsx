@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import GraphsView from "./GraphsView";
 import { monthLabel, tsh } from "./format";
+import { getBudgets, type BudgetPlan } from "./api";
 import { downloadReportPdf, getInsights, getReportV3, type ReportV3 } from "./reportApi";
 import type { Vehicle } from "./types";
 import bajajImg from "./assets/bajaj-side.png";
@@ -254,9 +255,23 @@ export default function ReportsPage({
   const [insight, setInsight] = useState("");
   const [insightBusy, setInsightBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [budgetPlans, setBudgetPlans] = useState<BudgetPlan[]>([]);
 
   const year = Number(month.slice(0, 4)) || thisYear();
   const [from, to] = rangeFor(kind, month, year, cFrom, cTo);
+
+  // Load monthly budget plans for every month in the selected report range.
+  // Summing monthly plans keeps quarterly/yearly/custom reports comparable with their expenses.
+  useEffect(() => {
+    if (!isYm(from) || !isYm(to) || from > to) { setBudgetPlans([]); return; }
+    let ignore = false;
+    const months: string[] = [];
+    for (let index = monthIndex(from); index <= monthIndex(to); index++) months.push(fromIndex(index));
+    Promise.all(months.map((m) => getBudgets(m)))
+      .then((rows) => { if (!ignore) setBudgetPlans(rows.flat()); })
+      .catch(() => { if (!ignore) setBudgetPlans([]); });
+    return () => { ignore = true; };
+  }, [from, to]);
 
   // Current period. The ignore flag stops a slow old response from replacing a newer one.
   useEffect(() => {
@@ -290,13 +305,20 @@ export default function ReportsPage({
   const periodText = from === to ? monthLabel(from) : `${monthLabel(from)} – ${monthLabel(to)}`;
   const prevText = prev ? (prev.from === prev.to ? monthLabel(prev.from) : `${monthLabel(prev.from)} – ${monthLabel(prev.to)}`) : "";
 
+  const budgetAmount = (scope: BudgetPlan["scope"], category: string) =>
+    budgetPlans.filter((p) => p.scope === scope && p.category === category).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const otherBusinessBudget = ["gov_tra", "gov_maegesho", "gov_wrong_parking", "gov_police", "deni", "mengineyo"]
+    .reduce((sum, category) => sum + budgetAmount("business", category), 0);
   const expCats = t ? [
-    { label: "Service", amount: t.service },
-    { label: "Tyres", amount: t.tyres },
-    { label: "Insurance", amount: t.insurance },
-    { label: "Other vehicle expenses", amount: t.other_payments },
-    ...(data?.personal_categories ?? []).map((c) => ({ label: `Personal expense: ${c.label}`, amount: c.amount })),
-  ].filter((c) => c.amount > 0) : [];
+    { label: "Service", type: "Vehicle", amount: t.service, budget: budgetAmount("business", "service") },
+    { label: "Tyres", type: "Vehicle", amount: t.tyres, budget: budgetAmount("business", "tairi") },
+    { label: "Insurance", type: "Vehicle", amount: t.insurance, budget: budgetAmount("business", "bima") },
+    { label: "Other vehicle expenses", type: "Vehicle", amount: t.other_payments, budget: otherBusinessBudget },
+    ...(data?.personal_categories ?? []).map((item) => ({
+      label: `Personal expense: ${item.label}`, type: "Personal", amount: item.amount,
+      budget: budgetAmount("personal", item.code),
+    })),
+  ].filter((item) => item.amount > 0 || item.budget > 0) : [];
   const expTotal = expCats.reduce((a, c) => a + c.amount, 0);
   const totalExpenses = t ? t.expenses + t.personal : 0;
   const prevExpenses = pt ? pt.expenses + pt.personal : null;
@@ -670,28 +692,46 @@ export default function ReportsPage({
             </div>
           </Section>
 
+          <style>{`
+            .rp-expense-budget-table{min-width:760px}
+            .rp-expense-budget-table th,.rp-expense-budget-table td{white-space:nowrap}
+            .rp-expense-budget-table th:first-child,.rp-expense-budget-table td:first-child{white-space:normal;min-width:150px}
+          `}</style>
           {/* Expenses table */}
           <Section icon="🧾" title="Expenses table">
             <div className="v2-scroll">
-              <table className="v2-table v2-etable">
-                <thead><tr><th>Expense category</th><th>Type</th><th className="num">Amount</th><th className="num">Share</th></tr></thead>
+              <table className="v2-table v2-etable rp-expense-budget-table">
+                <thead><tr>
+                  <th>Expense category</th><th>Type</th>
+                  <th className="num">Budget</th><th className="num">Amount paid</th>
+                  <th className="num">% to budget</th><th className="num">% to collection</th>
+                </tr></thead>
                 <tbody>
-                  {expCats.length === 0 && <tr><td colSpan={4}>No expenses recorded for this period</td></tr>}
+                  {expCats.length === 0 && <tr><td colSpan={6}>No expenses or budgets recorded for this period</td></tr>}
                   {expCats.map((c) => {
-                    const personal = c.label.startsWith("Personal expense");
+                    const paidVsBudget = share(c.amount, c.budget);
+                    const paidVsCollection = share(c.amount, t.collected);
+                    const personal = c.type === "Personal";
                     return (
                       <tr key={c.label}>
                         <td>
                           {c.label.replace("Personal expense: ", "")}
                           <div className="v2-mini-bar"><i style={{ width: `${clamp(share(c.amount, expTotal))}%` }} /></div>
                         </td>
-                        <td><span className={`rp-tag ${personal ? "personal" : "vehicle"}`}>{personal ? "Personal" : "Vehicle"}</span></td>
-                        <td className="num">{tsh(c.amount)}</td>
-                        <td className="num">{pct(share(c.amount, expTotal))}</td>
+                        <td><span className={`rp-tag ${personal ? "personal" : "vehicle"}`}>{c.type}</span></td>
+                        <td className="num">{c.budget > 0 ? tsh(c.budget) : "—"}</td>
+                        <td className="num"><b>{tsh(c.amount)}</b></td>
+                        <td className={`num ${c.budget > 0 ? "tone-" + TONE(paidVsBudget) : ""}`}>{c.budget > 0 ? pct(paidVsBudget) : "—"}</td>
+                        <td className="num">{pct(paidVsCollection)}</td>
                       </tr>
                     );
                   })}
-                  <tr className="total"><td>TOTAL</td><td></td><td className="num">{tsh(expTotal)}</td><td className="num">100.0%</td></tr>
+                  <tr className="total">
+                    <td>TOTAL</td><td></td><td className="num">{tsh(expCats.reduce((sum, row) => sum + row.budget, 0))}</td>
+                    <td className="num">{tsh(expTotal)}</td>
+                    <td className="num">{expCats.some((row) => row.budget > 0) ? pct(share(expTotal, expCats.reduce((sum, row) => sum + row.budget, 0))) : "—"}</td>
+                    <td className="num">{pct(share(expTotal, t.collected))}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
