@@ -256,7 +256,16 @@
     content: "EXPENSE CATEGORY"; color: #64748b; font-size: 10px; letter-spacing: .04em;
   }
   .rp-expense-budget-table .v2-mini-bar { width: 100%; max-width: 100%; }
-  .rp-expense-budget-table tr.total { background: #e8f0ff !important; border: 2px solid #c7d7f5; }
+  .rp-expense-budget-table tbody tr.total {
+    display: grid !important;
+    background: #e8f0ff !important;
+    border: 2px solid #c7d7f5;
+  }
+  .rp-expense-budget-table tbody tr:has(td[colspan="6"]) td {
+    grid-column: 1 / -1;
+    display: block !important;
+  }
+  .rp-expense-budget-table tbody tr:has(td[colspan="6"]) td::before { content: none; }
   .rp-expense-budget-table tr.total td:first-child { grid-column: 1 / -1; display: block !important; font-size: 15px; }
   .rp-expense-budget-table tr.total td.rp-total-empty { display: none !important; }
   .rp-expense-budget-table tr.total td:not(:first-child) { font-weight: 900; }
