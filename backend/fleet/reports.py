@@ -278,11 +278,11 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
     month_rows = {m: {"target": 0, "collected": 0, "excess": 0, "new_debt": 0, "debt_payments": 0,
                       "outstanding": 0, "expenses": 0, "lost_amount": 0, "lost_days": 0,
                       "theoretical_target": 0, "theoretical_days": 0, "working_days": 0,
-                      "service": 0, "tyres": 0, "insurance": 0, "other_payments": 0} for m in months}
+                      "service": 0, "tyres": 0, "insurance": 0, "other_payments": 0, "other_debt_expenses": 0} for m in months}
     for v in vehicles:
         entries = vehicle_debt(v, end)
         tot = {k: 0 for k in ("target", "collected", "excess", "lost_days", "lost_amount", "expenses",
-                              "new_debt", "debt_payments", "service", "tyres", "insurance", "other_payments",
+                              "new_debt", "debt_payments", "service", "tyres", "insurance", "other_payments", "other_debt_expenses",
                               "theoretical_target", "theoretical_days", "working_days")}
         last_outstanding = 0
         week_totals = {}
