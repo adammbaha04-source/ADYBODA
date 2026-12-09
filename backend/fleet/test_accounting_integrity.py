@@ -191,6 +191,10 @@ class AccountingIntegrityTests(APITestCase):
             vehicle=self.vehicle, day=date(2026, 12, 3), payment_type="debt_payment",
             amount=9000, is_paid=True,
         )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 4), payment_type="TRA",
+            amount=5000, is_paid=False,
+        )
         fundi_debt = PersonalDebt.objects.create(
             owner=self.owner, vehicle=self.vehicle, category="fundi",
             creditor="Fundi mwingine", amount=10000, date_incurred=date(2026, 12, 1),
