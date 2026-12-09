@@ -130,11 +130,15 @@ class PersonalDebtViewSet(viewsets.ModelViewSet):
             serializer.save()
 
     def perform_destroy(self, instance):
-        if instance.payments.exists():
-            raise serializers.ValidationError("Deni hili lina historia ya malipo. Haliwezi kufutwa.")
-        if instance.source_service_id or instance.source_insurance_id:
-            raise serializers.ValidationError("Deni hili limetokana na rekodi nyingine. Futa au rekebisha rekodi yake ya chanzo.")
-        instance.delete()
+        with transaction.atomic():
+            locked = PersonalDebt.objects.select_for_update().get(
+                pk=instance.pk, owner=self.request.user
+            )
+            if locked.payments.exists():
+                raise serializers.ValidationError("Deni hili lina historia ya malipo. Haliwezi kufutwa.")
+            if locked.source_service_id or locked.source_insurance_id:
+                raise serializers.ValidationError("Deni hili limetokana na rekodi nyingine. Futa au rekebisha rekodi yake ya chanzo.")
+            locked.delete()
 
     @decorators.action(detail=True, methods=["post"])
     def pay(self, request, pk=None):
