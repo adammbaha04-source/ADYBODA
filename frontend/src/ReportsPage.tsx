@@ -692,11 +692,6 @@ export default function ReportsPage({
             </div>
           </Section>
 
-          <style>{`
-            .rp-expense-budget-table{min-width:760px}
-            .rp-expense-budget-table th,.rp-expense-budget-table td{white-space:nowrap}
-            .rp-expense-budget-table th:first-child,.rp-expense-budget-table td:first-child{white-space:normal;min-width:150px}
-          `}</style>
           {/* Expenses table */}
           <Section icon="🧾" title="Expenses table">
             <div className="v2-scroll">
