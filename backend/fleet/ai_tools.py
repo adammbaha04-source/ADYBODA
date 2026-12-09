@@ -141,7 +141,7 @@ def get_financial_summary(user, args):
         raise PermissionDenied("Muhtasari wa fedha unaonekana kwa Owner pekee.")
     start_month = args.get("from_month")
     end_month = args.get("to_month")
-    if not isinstance(start_month, str) or not re.fullmatch(r"\\d{4}-(0[1-9]|1[0-2])", start_month):
+    if not isinstance(start_month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", start_month):
         raise ValidationError({"from_month": "Tumia muundo YYYY-MM."})
     if not isinstance(end_month, str) or not re.fullmatch(r"\\d{4}-(0[1-9]|1[0-2])", end_month):
         raise ValidationError({"to_month": "Tumia muundo YYYY-MM."})
