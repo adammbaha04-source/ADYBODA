@@ -123,7 +123,8 @@ def get_services(user, args):
         "totals_by_item": _group(all_rows, lambda x: x.tool or "Service", amount, "item"),
         "totals_by_vehicle": _group(all_rows, lambda x: x.vehicle.name, amount, "vehicle"),
         "items": rows,
-    }
+    })
+
 
 def get_income_summary(user, args):
     start, end = _parse_range(args)
