@@ -3,9 +3,10 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from fleet.models import InsuranceRecord, PaymentRecord, ServiceRecord, Vehicle
+from fleet.models import InsuranceRecord, PaymentRecord, PersonalExpense, ServiceRecord, TyreRecord, Vehicle
 from fleet.personal_debts import DebtPayment, PersonalDebt
 from fleet.gov_debts import create_tra_plan
+from fleet.reports import build_budget_actuals, vehicle_month
 
 User = get_user_model()
 
@@ -158,6 +159,74 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTrue(PersonalDebt.objects.filter(pk=debt.id).exists())
         self.assertEqual(debt.payments.count(), 1)
+
+    def test_shared_budget_actuals_use_paid_records_and_exclude_driver_debt_repayments(self):
+        ServiceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 1), tool="Oil",
+            count=1, unit_price=5000, is_paid=True,
+        )
+        unpaid_service = ServiceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 2), tool="Brake",
+            count=1, unit_price=8000, is_paid=False,
+        )
+        service_debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, category="service",
+            creditor="Fundi", amount=8000, date_incurred=unpaid_service.day,
+            source_service=unpaid_service,
+        )
+        DebtPayment.objects.create(
+            debt=service_debt, amount=2500, paid_on=date(2026, 12, 4), source="collection"
+        )
+        TyreRecord.objects.create(vehicle=self.vehicle, day=date(2026, 12, 3), amount=1500)
+        InsuranceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 3),
+            insurance_type="Third party", amount=3000, months=12,
+        )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 3), payment_type="TRA",
+            amount=4000, is_paid=True,
+        )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 3), payment_type="debt_payment",
+            amount=9000, is_paid=True,
+        )
+        fundi_debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, category="fundi",
+            creditor="Fundi mwingine", amount=10000, date_incurred=date(2026, 12, 1),
+        )
+        DebtPayment.objects.create(
+            debt=fundi_debt, amount=2000, paid_on=date(2026, 12, 5), source="owner_pocket"
+        )
+        PersonalExpense.objects.create(
+            owner=self.owner, day=date(2026, 12, 5), category="binafsi", amount=3000,
+        )
+
+        actuals = build_budget_actuals(self.owner, "2026-12", "2026-12")
+        self.assertEqual(actuals["business"]["service"], 7500)
+        self.assertEqual(actuals["business"]["tairi"], 1500)
+        self.assertEqual(actuals["business"]["bima"], 3000)
+        self.assertEqual(actuals["business"]["gov_tra"], 4000)
+        self.assertEqual(actuals["business"]["deni"], 2000)
+        self.assertEqual(actuals["personal"]["binafsi"], 3000)
+        self.assertEqual(actuals["sources"]["service"]["collection"], 2500)
+        self.assertEqual(actuals["sources"]["deni"]["owner_pocket"], 2000)
+
+    def test_report_profit_does_not_count_payment_of_existing_government_debt_twice(self):
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, creditor="TRA",
+            category="serikali", gov_type="tra", amount=10000,
+            date_incurred=date(2026, 12, 1), allow_partial=True,
+        )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 4), payment_type="TRA",
+            amount=10000, is_paid=True,
+        )
+        debt.refresh_from_db()
+        self.assertEqual(debt.balance, 0)
+        report = self.client.get("/api/reports/", {"from": "2026-12", "to": "2026-12"})
+        self.assertEqual(report.status_code, 200)
+        self.assertEqual(report.data["totals"]["other_payments"], 0)
+        self.assertEqual(report.data["budget_actuals"]["business"]["gov_tra"], 10000)
 
     def test_unpaid_government_payment_does_not_reduce_tra_debt(self):
         create_tra_plan(self.vehicle, 2026, 40000)
