@@ -1,15 +1,15 @@
 """Financial and vehicle reports. Every figure comes from the same records the app already uses.
 
-Definitions (kept identical to the existing screens):
+Definitions:
 - target: weekly target x number of weeks in the month (from the debt engine's weekly rows).
-- collected: sum of driver payments recorded as income (Return records), including excess.
-- income per week: collected income of each week, excluding excess (same as the vehicle screen).
-- outstanding: ending debt of the month from the debt engine (never estimated).
-- expenses (vehicle): service + tyres + insurance + non-debt payments (TRA, parking, fines).
-  "Malipo ya Deni" is NOT an expense: it reduces debt.
+- collected: driver payments recorded as income (Return records), including excess.
+- outstanding: driver receivables at the end of the period from the debt engine.
+- expenses (incurred): service + tyres + insurance premiums that are not settlements + government charges incurred.
+- A paid government/insurance record linked to an existing debt payment is a settlement, not a new expense.
+- budget_actuals: cash paid in the selected period, including owner debt installments; driver debt repayments are not expenses.
 - personal expenses: owner's Matumizi records (owner level, not per vehicle).
 - lost target: lost days x daily target.
-- profit: collected - vehicle expenses - personal expenses - lost target (same formula as the old monthly report).
+- profit: collected - incurred vehicle expenses - personal expenses - lost target.
 """
 import calendar
 import logging
