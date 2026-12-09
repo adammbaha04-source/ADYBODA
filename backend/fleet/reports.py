@@ -190,14 +190,14 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
             "other_payments": tot["other_payments"], "expenses": tot["expenses"],
             "weeks": [{"number": n, "amount": a} for n, a in sorted(week_totals.items())] if single else [],
             "week_count": week_count if single else 0,
-            "profit": tot["collected"] - tot["expenses"],
+            "profit": tot["collected"] - tot["expenses"] - tot["lost_amount"],
         })
 
     personal = {}
     personal_by_cat = {code: 0 for code, _ in PersonalExpense.CATEGORIES}
     for m in months:
         y, mo = int(m[:4]), int(m[5:7])
-        qs = PersonalExpense.objects.filter(owner=owner, day__year=y, day__month=mo)
+        qs = PersonalExpense.objects.filter(owner=owner, day__year=y, day__month=mo) if not vehicle_id else PersonalExpense.objects.none()
         personal[m] = qs.aggregate(t=Sum("amount"))["t"] or 0
         for row in qs.values("category").annotate(t=Sum("amount")):
             personal_by_cat[row["category"]] = personal_by_cat.get(row["category"], 0) + (row["t"] or 0)
