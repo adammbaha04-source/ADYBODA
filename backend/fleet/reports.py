@@ -104,6 +104,12 @@ def build_budget_actuals(owner, start: str, end: str, vehicle_id=None):
         for row in PersonalExpense.objects.filter(owner=owner, day__range=(start_date, end_date)).values("category").annotate(t=Sum("amount")):
             personal[row["category"]] = row["t"] or 0
 
+    business = {key: float(value or 0) for key, value in business.items()}
+    personal = {key: float(value or 0) for key, value in personal.items()}
+    sources = {
+        category: {source: float(amount or 0) for source, amount in rows.items()}
+        for category, rows in sources.items()
+    }
     return {"business": business, "personal": personal, "sources": sources}
 
 
@@ -399,12 +405,12 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
     owner_debt_rows = list(owner_debt_qs)
     owner_liabilities = {
         "as_of": date.today().isoformat(),
-        "total": sum(debt.balance for debt in owner_debt_rows),
+        "total": float(sum(debt.balance for debt in owner_debt_rows)),
         "by_category": {},
     }
     for debt in owner_debt_rows:
         owner_liabilities["by_category"][debt.category] = (
-            owner_liabilities["by_category"].get(debt.category, 0) + debt.balance
+            owner_liabilities["by_category"].get(debt.category, 0) + float(debt.balance)
         )
 
     prof = UserProfile.objects.filter(user=owner).first()
@@ -420,7 +426,7 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
         "budget_actuals": build_budget_actuals(owner, start, end, vehicle_id),
         "owner_liabilities": owner_liabilities,
         "budget_comparison_available": vehicle_id is None,
-        "budget_plans": list(BudgetPlan.objects.filter(owner=owner, month__gte=start, month__lte=end).values("month", "scope", "category", "amount")),
+        "budget_plans": [{**row, "amount": float(row["amount"])} for row in BudgetPlan.objects.filter(owner=owner, month__gte=start, month__lte=end).values("month", "scope", "category", "amount")],
         "business_name": (prof.business_name if prof else "") or owner.username,
         "generated": date.today().isoformat(),
     }
