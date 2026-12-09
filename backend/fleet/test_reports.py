@@ -1,7 +1,7 @@
 from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
-from fleet.models import Vehicle, DriverPeriod, Return, LostDays, ServiceRecord, PaymentRecord, PersonalExpense
+from fleet.models import Vehicle, DriverPeriod, Return, LostDays, ServiceRecord, PaymentRecord, PersonalExpense, BudgetPlan
 
 User = get_user_model()
 
@@ -32,14 +32,20 @@ class ReportTests(APITestCase):
         self.assertEqual(t["debt_payments"], 0)
         self.assertEqual(t["personal"], 4000)
         self.assertEqual(t["profit"], 96000 - 7000 - 4000 - 16000)
+        self.assertEqual(t["achieved_pct"], round(t["collected"] * 100 / t["target"], 1))
+        self.assertTrue(r.data["budget_comparison_available"])
         self.assertEqual(r.data["vehicles"][0]["profit"], 96000 - 7000 - 16000)
         self.assertEqual(r.data["vehicles"][0]["driver"], "Juma")
 
     def test_vehicle_filtered_report_does_not_charge_owner_personal_expenses_to_vehicle(self):
+        BudgetPlan.objects.create(owner=self.owner, month="2026-01", scope="business", category="service", amount=20000)
         r = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01", "vehicle": self.v.id})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["totals"]["personal"], 0)
         self.assertEqual(r.data["totals"]["profit"], 96000 - 7000 - 16000)
+        self.assertFalse(r.data["budget_comparison_available"])
+        self.assertEqual(r.data["budget_plans"][0]["amount"], 20000)
+        self.assertEqual(r.data["budget_actuals"]["personal"]["chakula"], 0)
 
     def test_target_is_not_counted_as_collected(self):
         r = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01"})
