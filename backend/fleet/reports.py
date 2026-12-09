@@ -4,8 +4,8 @@ Definitions:
 - target: weekly target x number of weeks in the month (from the debt engine's weekly rows).
 - collected: driver payments recorded as income (Return records), including excess.
 - outstanding: driver receivables at the end of the period from the debt engine.
-- expenses (incurred): service + tyres + insurance premiums that are not settlements + government charges incurred.
-- A paid government/insurance record linked to an existing debt payment is a settlement, not a new expense.
+- expenses (incurred): service + tyres + insurance premiums that are not settlements + government charges and owner debts recognized when incurred.
+- A paid government/insurance record linked to an existing debt payment is a settlement, not a new expense. Owner debt installments are cash paid; the underlying debt is recognized once when incurred.
 - budget_actuals: cash paid in the selected period, including owner debt installments; driver debt repayments are not expenses.
 - personal expenses: owner's Matumizi records (owner level, not per vehicle).
 - lost target: lost days x daily target.
