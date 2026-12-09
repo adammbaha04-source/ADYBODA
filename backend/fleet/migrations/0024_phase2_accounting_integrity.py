@@ -15,8 +15,16 @@ def reconcile_legacy_service_debts(apps, schema_editor):
             description=service.tool,
             source_service__isnull=True,
         )
-        # Only link an exact, unique match. Ambiguous legacy records are left untouched.
-        if matches.count() == 1:
+        service_matches = ServiceRecord.objects.filter(
+            vehicle_id=service.vehicle_id,
+            day=service.day,
+            count=service.count,
+            unit_price=service.unit_price,
+            tool=service.tool,
+            is_paid=True,
+        )
+        # Link only a unique one-to-one match. Ambiguous legacy records are left untouched.
+        if matches.count() == 1 and service_matches.count() == 1:
             debt = matches.first()
             debt.source_service_id = service.pk
             debt.save(update_fields=["source_service"])
