@@ -133,7 +133,7 @@ def _owner_debt_expenses(v, m):
             accrual_start = max(month_start, debt.accrue_from)
             days = max(0, (accrual_end - accrual_start).days + 1)
             amount = days * debt.daily_rate
-            if month_start <= debt.date_incurred <= month_end:
+            if month_start <= debt.date_incurred <= min(month_end, date.today()):
                 amount += debt.amount + debt.adjustment
         else:
             amount = debt.total_amount
