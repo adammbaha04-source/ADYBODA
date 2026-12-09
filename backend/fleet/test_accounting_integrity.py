@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
@@ -240,7 +240,7 @@ class AccountingIntegrityTests(APITestCase):
         debt = PersonalDebt.objects.create(
             owner=self.owner, vehicle=self.vehicle, creditor="Maegesho",
             category="serikali", gov_type="maegesho", amount=0,
-            date_incurred=today - __import__("datetime").timedelta(days=2),
+            date_incurred=today - timedelta(days=2),
             accrue_from=today - __import__("datetime").timedelta(days=2),
             daily_rate=1000,
         )
