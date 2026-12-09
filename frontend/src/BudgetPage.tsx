@@ -145,7 +145,7 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
       {notice && <p className="notice" role="status">{notice}</p>}
       <section className="budget-summary">
         <div><small>Bajeti iliyopangwa</small><strong>{money(totalTarget)}</strong></div>
-        <div><small>Zilizotumika</small><strong>{money(totalActual)}</strong></div>
+        <div><small>Zilizolipwa</small><strong>{money(totalActual)}</strong></div>
         <div><small>{remaining >= 0 ? "Salio la bajeti" : "Umezidisha kwa"}</small><strong style={{ color: remaining >= 0 ? "#16a34a" : "#dc2626" }}>{money(Math.abs(remaining))}</strong></div>
       </section>
       {loading ? <p className="hint">Inapakia bajeti na matumizi halisi...</p> : (
