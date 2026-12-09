@@ -74,11 +74,13 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
       setDrafts(nextDrafts);
       const nextActuals: Record<string, number> = {};
       const nextSources: Record<string, Record<string, number>> = {};
-      const add = (key: string, amount: number, source = "unspecified") => {
+      const add = (key: string, amount: number, source?: string) => {
         if (!Number.isFinite(amount) || amount <= 0) return;
         nextActuals[key] = (nextActuals[key] || 0) + amount;
-        const sourceRows = nextSources[key] || (nextSources[key] = {});
-        sourceRows[source] = (sourceRows[source] || 0) + amount;
+        if (source) {
+          const sourceRows = nextSources[key] || (nextSources[key] = {});
+          sourceRows[source] = (sourceRows[source] || 0) + amount;
+        }
       };
       personalRows.forEach((row) => {
         if (row.day.startsWith(month)) add(keyOf("personal", row.category), Number(row.amount) || 0);
