@@ -7,7 +7,7 @@ from fleet.models import BudgetPlan, InsuranceRecord, PaymentRecord, PersonalExp
 from fleet.personal_debts import DebtPayment, PersonalDebt
 from fleet.gov_debts import create_tra_plan
 from fleet.reports import build_budget_actuals, vehicle_month, _owner_debt_expenses
-from fleet.ai_tools import get_financial_summary, get_payments_summary
+from fleet.ai_tools import get_financial_summary, get_payments_summary, get_services
 
 User = get_user_model()
 
@@ -215,6 +215,12 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(actuals["personal"]["binafsi"], 3000)
         self.assertEqual(actuals["sources"]["service"]["collection"], 2500)
         self.assertEqual(actuals["sources"]["deni"]["owner_pocket"], 2000)
+        service_summary = get_services(
+            self.owner, {"date_from": "2026-12-01", "date_to": "2026-12-31"}
+        )
+        self.assertEqual(service_summary["total_service_tzs"], 13000)
+        self.assertEqual(service_summary["total_paid_tzs"], 7500)
+        self.assertEqual(service_summary["total_unpaid_tzs"], 5500)
 
     def test_report_profit_does_not_count_payment_of_existing_government_debt_twice(self):
         debt = PersonalDebt.objects.create(
