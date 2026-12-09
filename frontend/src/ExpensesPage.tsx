@@ -43,16 +43,16 @@ const CAT_LABEL: Record<string, string> = Object.fromEntries(
 const CAT_STYLE: Record<string, { icon: string; color: string }> = {
   binafsi: { icon: "👥", color: "#2563eb" },
   chakula: { icon: "🍴", color: "#f97316" },
-  ofisi: { icon: "🏠", color: "#16a34a" },
-  mgonjwa: { icon: "🔧", color: "#7c3aed" },
-  hospitali: { icon: "🛏️", color: "#dc2626" },
-  michango: { icon: "🔁", color: "#22c55e" },
-  vocha: { icon: "🚗", color: "#f59e0b" },
-  umeme: { icon: "☂️", color: "#3b82f6" },
-  maji: { icon: "⛽", color: "#7c3aed" },
-  mavazi: { icon: "📱", color: "#22c55e" },
-  mengineyo: { icon: "🛒", color: "#06b6d4" },
-  makato: { icon: "🎁", color: "#f97316" },
+  ofisi: { icon: "🏢", color: "#16a34a" },
+  mgonjwa: { icon: "🤒", color: "#7c3aed" },
+  hospitali: { icon: "🏥", color: "#dc2626" },
+  michango: { icon: "🤝", color: "#22c55e" },
+  vocha: { icon: "📱", color: "#f59e0b" },
+  umeme: { icon: "⚡", color: "#3b82f6" },
+  maji: { icon: "🚰", color: "#7c3aed" },
+  mavazi: { icon: "👕", color: "#22c55e" },
+  mengineyo: { icon: "🧾", color: "#06b6d4" },
+  makato: { icon: "💳", color: "#f97316" },
 };
 
 const MONTHS_SW = ["Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba"];
