@@ -4,7 +4,7 @@ TRA: makadirio ya mwaka yanagawanywa robo 4. Robo ikiisha bila kulipwa, deni lak
 Bima: ukiweka bima, deni la bima ijayo linatengenezwa na linaonekana mwaka ukiisha.
 Maegesho: ushuru wa kawaida TSh 500 kwa siku unakua yenyewe hadi ulipe. Awamu zinaruhusiwa.
   Si kila siku unatozwa, kwa hiyo deni halisi unaweza kulisahihisha kwa mkono (adjust).
-Wrong Parking: malipo yoyote yanakubaliwa, hata kwa awamu.
+Wrong Parking na faini nyingine za serikali hulipwa lote kwa kawaida; Maegesho huruhusu awamu.
 Police Fine: inalipwa papo hapo. Deni linawekwa kwa mkono tu ikitokea.
 
 Malipo kwenye fomu ya Payment au Insurance yanafunga deni husika kiotomatiki (kuanzia deni la zamani zaidi).
