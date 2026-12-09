@@ -9,12 +9,15 @@ Matumizi:
 Env vars: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
 """
 import gzip
+import json
 import os
 import tempfile
 
 import boto3
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+
+from fleet.r2_utils import list_backup_keys
 
 
 class Command(BaseCommand):
@@ -39,13 +42,11 @@ class Command(BaseCommand):
             region_name="auto",
         )
         bucket = os.environ["R2_BUCKET"]
-
-        resp = client.list_objects_v2(Bucket=bucket, Prefix="backups/")
-        keys = sorted(o["Key"] for o in resp.get("Contents", []))
+        keys = list_backup_keys(client, bucket)
 
         if options["list"]:
-            for k in keys:
-                self.stdout.write(k)
+            for backup_key in keys:
+                self.stdout.write(backup_key)
             self.stdout.write(f"Jumla: {len(keys)}")
             return
 
@@ -58,7 +59,17 @@ class Command(BaseCommand):
 
         self.stdout.write(f"Narudisha kutoka: {key}")
         body = client.get_object(Bucket=bucket, Key=key)["Body"].read()
-        text = gzip.decompress(body)
+
+        try:
+            text = gzip.decompress(body)
+            fixture = json.loads(text.decode("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise CommandError(f"Nakala imeharibika au si JSON halali: {key}") from exc
+
+        # dumpdata hutoa fixture list. Kagua kabla ya --flush ili fixture mbovu
+        # isiweze kufuta data ya sasa kabla ya kugundulika.
+        if not isinstance(fixture, list) or any(not isinstance(row, dict) for row in fixture):
+            raise CommandError(f"Nakala haina muundo sahihi wa Django fixture: {key}")
 
         with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
             tmp.write(text)
