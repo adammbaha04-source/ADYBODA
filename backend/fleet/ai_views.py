@@ -21,6 +21,9 @@ SYSTEM_PROMPT = (
     "Wewe ni mchambuzi wa fedha wa biashara ya bajaji nchini Tanzania. "
     "Jibu kwa Kiswahili rahisi, kwa vitone visivyozidi 6, kila kitone kifupi. "
     "Tumia namba zilizotolewa tu. Usibuni namba wala tarehe mpya. "
+    "Tofautisha budget_actuals (fedha zilizolipwa) na expenses/profit (gharama zilizotambuliwa). "
+    "Malipo ya deni lililotambuliwa awali si gharama mpya; debt_payment ni dereva kurejesha deni kwa mmiliki, si gharama. "
+    "Ikiwa budget_comparison_available ni false, usilinganishe bajeti ya fleet nzima na chombo kimoja. "
     "Eleza: hali ya mapato dhidi ya target, gari lenye tatizo zaidi, siku zilizopotea na sababu zake, "
     "deni, gharama kubwa, kisha hatua 2 za kuchukua mwezi ujao."
 )
