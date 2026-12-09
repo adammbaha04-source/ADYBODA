@@ -166,6 +166,33 @@ def _owner_debt_expenses(v, m):
     return results
 
 
+def _unassigned_owner_debt_expenses(owner, m):
+    """Owner business debts without a vehicle are included only in fleet-wide totals."""
+    y, mo = int(m[:4]), int(m[5:7])
+    month_start = date(y, mo, 1)
+    month_end = date(y, mo, calendar.monthrange(y, mo)[1])
+    qs = PersonalDebt.objects.filter(
+        owner=owner, vehicle__isnull=True, date_incurred__year=y,
+        date_incurred__month=mo, source_service__isnull=True,
+    )
+    results = []
+    for debt in qs:
+        if debt.category not in ("service", "fundi", "mengineyo", "serikali"):
+            continue
+        if debt.daily_rate and debt.accrue_from:
+            accrual_end = min(date.today(), month_end)
+            accrual_start = max(month_start, debt.accrue_from)
+            days = max(0, (accrual_end - accrual_start).days + 1)
+            amount = days * debt.daily_rate
+            if month_start <= debt.date_incurred <= min(month_end, date.today()):
+                amount += debt.amount + debt.adjustment
+        else:
+            amount = debt.total_amount
+        if amount > 0:
+            results.append((debt, amount))
+    return results
+
+
 def _expense_items(v, m):
     """Every expense of one vehicle in one month, one row per record, with its description."""
     items = []
@@ -347,6 +374,18 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
         profit = mr["collected"] - mr["expenses"] - personal[m] - mr["lost_amount"]
         series.append({"month": m, **mr, "personal": personal[m], "profit": profit})
 
+    if vehicle_id is None:
+        for m in months:
+            for debt, amount in _unassigned_owner_debt_expenses(owner, m):
+                month_rows[m]["other_debt_expenses"] += amount
+                month_rows[m]["expenses"] += amount
+                description = " · ".join(x for x in [debt.creditor, debt.description] if x)
+                all_items.append({
+                    "category": f"Deni ({debt.get_category_display()})",
+                    "description": description or debt.get_category_display(),
+                    "amount": amount, "vehicle": "Owner level",
+                })
+    series = [{**month_rows[m], "month": m, "profit": month_rows[m]["collected"] - month_rows[m]["expenses"] - personal[m] - month_rows[m]["lost_amount"]} for m in months]
     totals = {k: sum(r[k] for r in series) for k in
               ("target", "collected", "excess", "new_debt", "debt_payments", "expenses", "lost_days", "lost_amount",
                "service", "tyres", "insurance", "other_payments", "other_debt_expenses", "theoretical_target", "theoretical_days",
