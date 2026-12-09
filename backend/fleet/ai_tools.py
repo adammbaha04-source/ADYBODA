@@ -106,7 +106,7 @@ def get_income_summary(user, args):
 
 def get_payments_summary(user, args):
     start, end = _parse_range(args)
-    qs = PaymentRecord.objects.filter(vehicle__in=visible_vehicles(user), day__range=(start, end)).select_related("vehicle").order_by("-day", "-id")
+    qs = PaymentRecord.objects.filter(vehicle__in=visible_vehicles(user), day__range=(start, end)).select_related("vehicle").prefetch_related("debt_payments").order_by("-day", "-id")
     all_rows = list(qs)
     cash_paid = [x for x in all_rows if x.is_paid and x.payment_type != "debt_payment"]
     debt_settlements = [x for x in cash_paid if x.debt_payments.exists()]
@@ -173,6 +173,8 @@ def get_financial_summary(user, args):
         "vehicle_expenses_incurred_tzs": totals["expenses"],
         "personal_expenses_tzs": totals["personal"], "lost_target_tzs": totals["lost_amount"],
         "profit_tzs": totals["profit"], "outstanding_debt_tzs": totals["outstanding"],
+        "achieved_pct": round(totals["collected"] * 100 / totals["target"], 1) if totals["target"] else 0,
+        "profit_margin_pct": round(totals["profit"] * 100 / totals["collected"], 1) if totals["collected"] else 0,
         "budget": budgets, "budget_actuals": report["budget_actuals"],
         "monthly": [
             {"month": row["month"], "target_tzs": row["target"], "collected_tzs": row["collected"],
