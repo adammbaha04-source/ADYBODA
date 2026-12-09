@@ -21,6 +21,8 @@ export interface PersonalCategory { code: string; label: string; amount: number;
 export interface ReportV3 {
   from: string; to: string; vehicle_id: number | null; single_month: boolean;
   budget_actuals: { business: Record<string, number>; personal: Record<string, number>; sources: Record<string, Record<string, number>> };
+  budget_comparison_available: boolean;
+  budget_plans: { month: string; scope: "business" | "personal"; category: string; amount: number }[];
   title: string; subtitle: string; totals: ReportTotalsV3; series: ReportMonthV3[];
   vehicles: ReportVehicleV3[]; personal_categories: PersonalCategory[];
   business_name: string; generated: string;
