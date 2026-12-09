@@ -220,8 +220,47 @@
   padding: 13px 10px;
 }
 @media (max-width: 600px) {
-  .v2-card-body:has(.rp-expense-budget-table) { padding-left: 12px; padding-right: 12px; }
-  .v2-scroll:has(.rp-expense-budget-table) { margin: 0; border-radius: 10px; }
+  /* Phone layout: each expense is a readable detail card, not a squeezed table. */
+  .v2-card-body:has(.rp-expense-budget-table) { padding: 12px !important; }
+  .v2-scroll:has(.rp-expense-budget-table) { margin: 0; overflow: visible !important; border-radius: 10px; }
+  .rp-expense-budget-table {
+    display: block !important; width: 100% !important; min-width: 0 !important;
+    max-width: 100% !important; table-layout: auto !important;
+    border-collapse: separate; border-spacing: 0 10px;
+  }
+  .rp-expense-budget-table thead { display: none !important; }
+  .rp-expense-budget-table tbody { display: grid; gap: 10px; }
+  .rp-expense-budget-table tbody tr {
+    display: grid !important; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap: 0 12px; padding: 8px 12px; border: 1px solid #dce6f3;
+    border-radius: 13px; background: #f8fbff; box-shadow: 0 3px 10px rgba(15,42,85,.05);
+  }
+  .rp-expense-budget-table tbody tr:nth-child(even) { background: #fff8f1; }
+  .rp-expense-budget-table tbody td {
+    display: flex !important; align-items: center; justify-content: space-between;
+    gap: 8px; width: auto !important; min-width: 0; padding: 10px 0 !important;
+    border: 0 !important; border-bottom: 1px solid #e7edf6 !important;
+    white-space: normal !important; overflow-wrap: anywhere !important;
+    word-break: normal !important; text-align: right; font-size: 13px; line-height: 1.35;
+  }
+  .rp-expense-budget-table tbody td::before {
+    content: attr(data-label); flex: 0 1 auto; max-width: 48%;
+    color: #64748b; font-size: 11px; font-weight: 800; text-align: left;
+  }
+  .rp-expense-budget-table tbody td:first-child {
+    grid-column: 1 / -1; display: block !important; color: #102b52;
+    font-size: 15px; font-weight: 900; border-bottom: 1px solid #dce6f3 !important;
+  }
+  .rp-expense-budget-table tbody td:first-child::before {
+    display: block; max-width: none; margin-bottom: 4px;
+    content: "EXPENSE CATEGORY"; color: #64748b; font-size: 10px; letter-spacing: .04em;
+  }
+  .rp-expense-budget-table .v2-mini-bar { width: 100%; max-width: 100%; }
+  .rp-expense-budget-table tr.total { background: #e8f0ff !important; border: 2px solid #c7d7f5; }
+  .rp-expense-budget-table tr.total td:first-child { grid-column: 1 / -1; display: block !important; font-size: 15px; }
+  .rp-expense-budget-table tr.total td.rp-total-empty { display: none !important; }
+  .rp-expense-budget-table tr.total td:not(:first-child) { font-weight: 900; }
+  .rp-expense-budget-table tbody tr td:last-child { border-bottom: 0 !important; }
 }
 /* =========================================================
    TOTAL rows: the app's global .total class (styles.css) turns
