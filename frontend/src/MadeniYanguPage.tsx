@@ -10,6 +10,7 @@ interface Payment {
   amount: number;
   paid_on: string;
   note: string;
+  source: "collection" | "owner_pocket" | "other" | "unspecified";
 }
 
 interface Debt {
@@ -371,11 +372,12 @@ function PayModal({
 }: {
   debt: Debt;
   onClose: () => void;
-  onSubmit: (body: { amount: number; paid_on: string; note: string }) => Promise<void>;
+  onSubmit: (body: { amount: number; paid_on: string; note: string; source: "collection" | "owner_pocket" | "other" }) => Promise<void>;
 }) {
   const [amount, setAmount] = useState(String(debt.balance));
   const [paidOn, setPaidOn] = useState(today());
   const [note, setNote] = useState("");
+  const [source, setSource] = useState<"collection" | "owner_pocket" | "other">("collection");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -383,7 +385,7 @@ function PayModal({
     setErr("");
     setBusy(true);
     try {
-      await onSubmit({ amount: Number(amount), paid_on: paidOn, note });
+      await onSubmit({ amount: Number(amount), paid_on: paidOn, note, source });
     } catch (e) {
       setErr(errorText(e));
     } finally {
@@ -401,6 +403,14 @@ function PayModal({
       <label>
         Tarehe ya malipo
         <input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+      </label>
+      <label>
+        Chanzo cha fedha
+        <select value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
+          <option value="collection">Makusanyo ya biashara</option>
+          <option value="owner_pocket">Mfukoni mwa mmiliki</option>
+          <option value="other">Chanzo kingine</option>
+        </select>
       </label>
       <label>
         Maelezo
