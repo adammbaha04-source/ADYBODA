@@ -3,12 +3,12 @@ import { getToken, request } from "./api";
 export interface ReportTotalsV3 {
   target: number; collected: number; excess: number; new_debt: number; debt_payments: number;
   expenses: number; lost_days: number; theoretical_target: number; theoretical_days: number; working_days: number; lost_amount: number; personal: number; outstanding: number; profit: number;
-  service: number; tyres: number; insurance: number; other_payments: number; other_debt_expenses: number; other_debt_expenses: number;
+  service: number; tyres: number; insurance: number; other_payments: number; other_debt_expenses: number;
 }
 export interface ReportMonthV3 {
   month: string; target: number; collected: number; excess: number; new_debt: number; debt_payments: number;
   outstanding: number; expenses: number; lost_amount: number; lost_days: number; theoretical_target: number; theoretical_days: number; working_days: number; personal: number; profit: number;
-  service: number; tyres: number; insurance: number; other_payments: number;
+  service: number; tyres: number; insurance: number; other_payments: number; other_debt_expenses: number;
 }
 export interface ReportVehicleV3 {
   id: number; name: string; type: string; driver: string; working_days: number; daily_target: number;
