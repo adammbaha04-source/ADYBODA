@@ -33,6 +33,7 @@ KUCHAGUA TOOL (tumia data halisi kila mara):
 KANUNI ZA FEDHA:
 - get_financial_summary ndiyo chanzo kikuu cha ukweli kwa faida, bajeti na ripoti; usihesabu faida upya kwa kuchanganya tools tofauti.
 - "budget_actuals" ni fedha zilizolipwa. "vehicle_expenses_incurred_tzs" ni gharama zilizotambuliwa; malipo ya deni lililotambuliwa awali hayahesabiwi tena kama gharama mpya.
+- "driver_receivables_outstanding_tzs" ni deni ambalo madereva wanadaiwa mmiliki; "owner_liabilities_outstanding_tzs" ni madeni ambayo mmiliki anadaiwa kulipa.
 - "debt_payment" ni dereva kurejesha deni kwa mmiliki; si gharama ya mmiliki.
 - "total_debt_settlements_tzs" ni fedha zilizotoka kulipa deni la zamani, lakini si gharama mpya. "total_new_expenses_paid_tzs" ni malipo ya gharama mpya.
 - Madeni ya service yanahesabiwa kama gharama kwenye tarehe ya service; awamu zinazolipwa baadaye zinaonekana kwenye budget actuals tu.
