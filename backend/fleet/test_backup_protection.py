@@ -3,7 +3,13 @@ from unittest.mock import Mock
 
 from django.test import SimpleTestCase
 
-from fleet.r2_utils import list_backup_keys, verify_backup_object
+from fleet.management.commands.restore_from_r2 import restore_fixture
+from fleet.r2_utils import (
+    list_backup_keys,
+    validate_django_fixture,
+    verify_backup_bytes,
+    verify_backup_object,
+)
 
 
 class FakeStreamingBody:
@@ -72,3 +78,45 @@ class BackupProtectionTests(SimpleTestCase):
 
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             verify_backup_object(client, "test-bucket", "backups/test.json.gz", len(data), "abc")
+
+    def test_restore_verifies_downloaded_backup_checksum(self):
+        data = b"backup contents"
+        self.assertTrue(verify_backup_bytes(data, sha256(data).hexdigest()))
+
+    def test_restore_rejects_downloaded_backup_checksum_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            verify_backup_bytes(b"tampered backup", "not-the-real-checksum")
+
+    def test_restore_allows_legacy_backup_without_checksum_metadata(self):
+        self.assertFalse(verify_backup_bytes(b"legacy backup", None))
+
+    def test_fixture_deserializer_rejects_unknown_model(self):
+        invalid_fixture = '[{"model":"fleet.model_that_does_not_exist","pk":1,"fields":{}}]'
+        with self.assertRaises(ValueError):
+            validate_django_fixture(invalid_fixture)
+
+    def test_invalid_fixture_never_runs_flush_or_loaddata(self):
+        command_runner = Mock()
+        invalid_fixture = '[{"model":"fleet.model_that_does_not_exist","pk":1,"fields":{}}]'
+
+        with self.assertRaises(ValueError):
+            restore_fixture(invalid_fixture, True, command_runner)
+
+        command_runner.assert_not_called()
+
+    def test_malformed_json_never_runs_flush_or_loaddata(self):
+        command_runner = Mock()
+
+        with self.assertRaises(ValueError):
+            restore_fixture("{not-json", True, command_runner)
+
+        command_runner.assert_not_called()
+
+    def test_valid_empty_fixture_flushes_only_after_validation(self):
+        command_runner = Mock()
+
+        restore_fixture("[]", True, command_runner)
+
+        self.assertEqual(command_runner.call_count, 2)
+        self.assertEqual(command_runner.call_args_list[0].args, ("flush", "--no-input"))
+        self.assertEqual(command_runner.call_args_list[1].args[0], "loaddata")
