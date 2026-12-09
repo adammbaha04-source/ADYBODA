@@ -12,6 +12,7 @@ Malipo kwenye fomu ya Payment au Insurance yanafunga deni husika kiotomatiki (ku
 import calendar
 from datetime import date, timedelta
 
+from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from rest_framework.exceptions import ValidationError
@@ -39,28 +40,30 @@ def add_months(d: date, n: int) -> date:
 
 def open_debts(vehicle, gov_type):
     """Madeni ya serikali yenye salio kwa gari hili, la zamani zaidi kwanza."""
-    qs = PersonalDebt.objects.filter(owner=vehicle.owner, vehicle=vehicle, gov_type=gov_type)
+    qs = PersonalDebt.objects.select_for_update().filter(owner=vehicle.owner, vehicle=vehicle, gov_type=gov_type)
     debts = [d for d in qs if d.balance > 0]
     debts.sort(key=lambda d: (d.active_from or d.date_incurred, d.id))
     return debts
 
 
 def apply_payment(vehicle, gov_type, amount, paid_on, note, **link) -> int:
-    """Inagawa malipo kwenye madeni yaliyo wazi. Inarudisha kiasi kilichotumika."""
-    left = amount
-    for debt in open_debts(vehicle, gov_type):
-        if left <= 0:
-            break
-        balance = debt.balance
-        if debt.allow_partial:
-            pay = min(left, balance)
-        elif left >= balance:
-            pay = balance  # hulipwa lote kwa pamoja
-        else:
-            continue
-        DebtPayment.objects.create(debt=debt, amount=pay, paid_on=paid_on, note=note, **link)
-        left -= pay
-    return amount - left
+    """Inagawa malipo kwenye madeni yaliyo wazi bila kuruhusu malipo ya pamoja kuzidisha salio."""
+    with transaction.atomic():
+        left = amount
+        for debt in open_debts(vehicle, gov_type):
+            if left <= 0:
+                break
+            balance = debt.balance
+            if debt.allow_partial:
+                pay = min(left, balance)
+            elif left >= balance:
+                pay = balance
+            else:
+                continue
+            if pay > 0:
+                DebtPayment.objects.create(debt=debt, amount=pay, paid_on=paid_on, note=note, **link)
+                left -= pay
+        return amount - left
 
 
 def _new_debt(vehicle, **fields):
@@ -73,6 +76,7 @@ def _new_debt(vehicle, **fields):
     )
 
 
+@transaction.atomic
 def create_tra_plan(vehicle, year: int, annual_amount: int):
     """Makadirio ya mwaka -> robo 4. Madeni ya robo yanaonekana siku inayofuata baada ya robo kuisha."""
     if PersonalDebt.objects.filter(owner=vehicle.owner, vehicle=vehicle, gov_type="tra",
@@ -102,6 +106,7 @@ def create_tra_plan(vehicle, year: int, annual_amount: int):
     return created
 
 
+@transaction.atomic
 def create_maegesho_debt(vehicle, start: date, rate: int = MAEGESHO_RATE, current_debt=None):
     """Ushuru wa kila siku unaanza kuhesabiwa tarehe `start`.
     Kama `current_debt` imetolewa, deni la sasa linawekwa sawa na kiasi hicho."""
@@ -128,9 +133,11 @@ def create_maegesho_debt(vehicle, start: date, rate: int = MAEGESHO_RATE, curren
     return [debt]
 
 
+@transaction.atomic
 def set_current_debt(debt, current_debt: int):
     """Inasahihisha deni linalokua kila siku ili salio la sasa liwe `current_debt`.
     Kuanzia hapo linaendelea kukua kawaida kila siku."""
+    debt = PersonalDebt.objects.select_for_update().get(pk=debt.pk)
     raw = debt.accrued + debt.adjustment - debt.paid_total
     debt.adjustment += current_debt - raw
     debt.save(update_fields=["adjustment"])
@@ -141,35 +148,57 @@ def set_current_debt(debt, current_debt: int):
 @receiver(post_save, sender=PaymentRecord)
 def _payment_closes_debt(sender, instance, created, update_fields=None, **kwargs):
     # Kuthibitisha rekodi (confirmed_at) hakubadilishi madeni.
-    if update_fields and not ({"amount", "day", "payment_type", "vehicle"} & set(update_fields)):
+    if update_fields and not ({"amount", "day", "payment_type", "vehicle", "is_paid"} & set(update_fields)):
         return
     instance.debt_payments.all().delete()  # hariri: hesabu upya
     gov_type = PAYMENT_TO_GOV.get(instance.payment_type)
-    if gov_type:
+    if gov_type and instance.is_paid:
         apply_payment(instance.vehicle, gov_type, instance.amount, instance.day,
                       instance.note or instance.get_payment_type_display(), payment_record=instance)
 
 
 @receiver(post_save, sender=InsuranceRecord)
-def _insurance_logic(sender, instance, created, **kwargs):
-    """Bima ikilipwa: inafunga deni la bima lililo wazi, kisha inatengeneza deni la mwaka ujao."""
-    if not created:
+def _insurance_logic(sender, instance, created, update_fields=None, **kwargs):
+    """Bima ikibadilishwa, malipo yaliyohusishwa na deni na deni la upya huunganishwa tena."""
+    if update_fields and not ({"amount", "day", "months", "vehicle"} & set(update_fields)):
         return
-    vehicle = instance.vehicle
-    if instance.amount > 0:
-        apply_payment(vehicle, "bima", instance.amount, instance.day, "Bima imelipwa",
-                      insurance_record=instance)
-    if instance.amount > 0 and instance.months > 0:
+    with transaction.atomic():
+        vehicle = instance.vehicle
+        if not created:
+            DebtPayment.objects.filter(insurance_record=instance).delete()
+        if instance.amount > 0:
+            apply_payment(vehicle, "bima", instance.amount, instance.day, "Bima imelipwa",
+                          insurance_record=instance)
+
+        generated = list(PersonalDebt.objects.select_for_update().filter(source_insurance=instance))
+        if not instance.amount or instance.months <= 0:
+            for debt in generated:
+                if debt.payments.exists():
+                    debt.amount = max(debt.paid_total, 0)
+                    debt.save(update_fields=["amount"])
+                else:
+                    debt.delete()
+            return
+
         expiry = add_months(instance.day, instance.months)
-        _new_debt(
-            vehicle,
-            creditor="Bima",
-            gov_type="bima",
-            description=f"Bima mpya, bima ya sasa inaisha {expiry.strftime('%d-%m-%Y')}",
-            amount=instance.amount,
-            date_incurred=expiry,
-            due_date=expiry,
-            active_from=expiry,
-            allow_partial=True,
-            source_insurance=instance,
-        )
+        if generated:
+            debt = generated[0]
+            debt.amount = max(instance.amount, debt.paid_total)
+            debt.date_incurred = expiry
+            debt.due_date = expiry
+            debt.active_from = expiry
+            debt.description = f"Bima mpya, bima ya sasa inaisha {expiry.strftime('%d-%m-%Y')}"
+            debt.save(update_fields=["amount", "date_incurred", "due_date", "active_from", "description"])
+        else:
+            _new_debt(
+                vehicle,
+                creditor="Bima",
+                gov_type="bima",
+                description=f"Bima mpya, bima ya sasa inaisha {expiry.strftime('%d-%m-%Y')}",
+                amount=instance.amount,
+                date_incurred=expiry,
+                due_date=expiry,
+                active_from=expiry,
+                allow_partial=True,
+                source_insurance=instance,
+            )
