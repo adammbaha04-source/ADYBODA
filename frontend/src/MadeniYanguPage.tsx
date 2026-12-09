@@ -46,7 +46,7 @@ interface VehicleOpt {
   name: string;
 }
 
-type Body = Record<string, string | number | null>;
+type Body = Record<string, string | number | boolean | null>;
 
 interface Props {
   /** Shown above the title on the category list only (e.g. the Debt tab navigation). */
