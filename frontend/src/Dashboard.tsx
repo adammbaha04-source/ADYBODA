@@ -8,6 +8,8 @@ import VehiclesPage, { type PeriodSel } from "./VehiclesPage";
 import ExpensesPage from "./ExpensesPage";
 import BudgetPage from "./BudgetPage";
 import ServicePage from "./ServicePage";
+import MaintenancePage from "./MaintenancePage";
+import MaintenanceAlerts from "./MaintenanceAlerts";
 import DebtPage from "./DebtPage";
 import ChallengesPage from "./ChallengesPage";
 import ReportsPage from "./ReportsPage";
@@ -24,7 +26,7 @@ import "./appbar.css"; // <-- muonekano mpya wa upau wa juu (menyu + picha)
 import type { Vehicle } from "./types";
 
 // Pages that do not use the month/period bar.
-const NO_PERIOD: View[] = ["profile", "settings", "changamoto", "users", "chatbot", "tools"];
+const NO_PERIOD: View[] = ["profile", "settings", "changamoto", "users", "chatbot", "tools", "maintenance"];
 // Pages that also use the week choice (Mwezi / Wiki).
 const WEEK_VIEWS: View[] = ["vehicles", "debt"];
 
@@ -191,6 +193,8 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           />
         )}
 
+        {view === "vehicles" && !detail && role !== "driver" && <MaintenanceAlerts onOpen={() => go("maintenance")} />}
+
         {view === "vehicles" && detail && (
           <VehicleDetail
             vehicle={detail}
@@ -225,6 +229,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         {view === "income" && <ExpensesPage month={month} />}
         {view === "budget" && <BudgetPage month={month} vehicles={vehicles} />}
         {view === "service" && <ServicePage vehicles={vehicles} month={month} />}
+        {view === "maintenance" && <MaintenancePage vehicles={vehicles} canManage={role !== "driver"} />}
         {view === "debt" && <DebtPage vehicles={vehicles} month={month} period={period} section={debtSection} />}
         {view === "changamoto" && <ChallengesPage vehicles={vehicles} role={role} />}
 

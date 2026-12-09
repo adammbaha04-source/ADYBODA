@@ -265,3 +265,27 @@ export async function registerOwner(body: { full_name: string; business_name: st
 export interface WeekPlan { week_number: number; start: string; end: string; active_days: number[]; manual_target: number | null; auto_target: number; target: number; lost_days: number; in_income_period: boolean; note?: string; }
 export const getWeekPlan = (vehicleId: number, month: string) => request<{ month: string; weeks: WeekPlan[] }>(`/vehicles/${vehicleId}/week-plan/?month=${month}`);
 export const saveWeekPlan = (vehicleId: number, body: { month: string; week_number: number; active_days?: number[] | null; target?: number | null; start_date?: string | null; end_date?: string | null; note?: string | null; }) => request<{ month: string; weeks: WeekPlan[] }>(`/vehicles/${vehicleId}/week-plan/`, { method: "POST", body: JSON.stringify(body) });
+
+
+export interface MaintenanceSchedule {
+  id: number; vehicle: number; vehicle_name: string; title: string; category: string;
+  scheduled_date: string; repeat_type: "none" | "weekly" | "monthly" | "custom";
+  repeat_interval: number; estimated_cost: number; actual_cost: number | null;
+  mechanic: string; notes: string; status: "scheduled" | "in_progress" | "completed" | "cancelled";
+  completed_date: string | null; service_record: number | null; created_at: string; updated_at: string;
+}
+export type MaintenanceInput = Pick<MaintenanceSchedule,
+  "vehicle" | "title" | "category" | "scheduled_date" | "repeat_type" |
+  "repeat_interval" | "estimated_cost" | "mechanic" | "notes">;
+export const listMaintenance = (month?: string) =>
+  request<MaintenanceSchedule[]>(`/maintenance/${month ? `?month=${encodeURIComponent(month)}` : ""}`);
+export const createMaintenance = (body: MaintenanceInput) =>
+  request<MaintenanceSchedule>("/maintenance/", { method: "POST", body: JSON.stringify(body) });
+export const updateMaintenance = (id: number, body: Partial<MaintenanceInput>) =>
+  request<MaintenanceSchedule>(`/maintenance/${id}/`, { method: "PATCH", body: JSON.stringify(body) });
+export const startMaintenance = (id: number) =>
+  request<MaintenanceSchedule>(`/maintenance/${id}/start/`, { method: "POST", body: JSON.stringify({}) });
+export const completeMaintenance = (id: number, actual_cost: number, completed_date: string, create_service_record = false) =>
+  request<MaintenanceSchedule>(`/maintenance/${id}/complete/`, { method: "POST", body: JSON.stringify({ actual_cost, completed_date, create_service_record }) });
+export const cancelMaintenance = (id: number) =>
+  request<MaintenanceSchedule>(`/maintenance/${id}/cancel/`, { method: "POST", body: JSON.stringify({}) });

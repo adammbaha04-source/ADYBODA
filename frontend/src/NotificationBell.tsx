@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { listPayments, listInsurances, listChallenges } from "./api";
+import { listPayments, listInsurances, listChallenges, listMaintenance } from "./api";
 import { addDays, shortDate, todayYMD, tsh } from "./format";
 import type { PaymentRecord, InsuranceRecord, Vehicle } from "./types";
-import type { Challenge } from "./api";
+import type { Challenge, MaintenanceSchedule } from "./api";
 
 type AlertRow = { id:string; date:string; title:string; detail:string; vehicle:string; kind:string };
 const addMonths = (date:string, months:number) => {
@@ -18,6 +18,7 @@ export default function NotificationBell({ vehicles }: { vehicles: Vehicle[] }) 
   const [payments,setPayments] = useState<(PaymentRecord & {vehicleId:number; vehicleName:string})[]>([]);
   const [insurances,setInsurances] = useState<(InsuranceRecord & {vehicleId:number; vehicleName:string})[]>([]);
   const [challenges,setChallenges] = useState<Challenge[]>([]);
+  const [maintenance,setMaintenance] = useState<MaintenanceSchedule[]>([]);
   const [loaded,setLoaded] = useState(false);
   const [error,setError] = useState("");
 
@@ -28,11 +29,12 @@ export default function NotificationBell({ vehicles }: { vehicles: Vehicle[] }) 
       const [p,i] = await Promise.all([listPayments(v.id),listInsurances(v.id)]);
       return { payments:p.map(x=>({...x,vehicleId:v.id,vehicleName:v.name})), insurances:i.map(x=>({...x,vehicleId:v.id,vehicleName:v.name})) };
     })).then(async data => {
-      const c = await listChallenges("ALL","ALL");
+      const [c,m] = await Promise.all([listChallenges("ALL","ALL"),listMaintenance()]);
       if (!live) return;
       setPayments(data.flatMap(x=>x.payments));
       setInsurances(data.flatMap(x=>x.insurances));
       setChallenges(c);
+      setMaintenance(m);
       setError("");
     }).catch((e:Error)=>{if(live)setError(e.message);})
       .finally(()=>{if(live)setLoaded(true);});
@@ -52,8 +54,9 @@ export default function NotificationBell({ vehicles }: { vehicles: Vehicle[] }) 
         rows.push({id:`ins-${i.id}`,date:expiry,title:"Bima inaisha",detail:i.insurance_type||"Bima",vehicle:vehicles.find(v=>v.id===i.vehicleId)?.name||"Gari",kind:"insurance"});
     });
     challenges.filter(c=>c.status==="open").forEach(c=>rows.push({id:`challenge-${c.id}`,date:c.created_at.slice(0,10),title:"Changamoto haijatatuliwa",detail:c.title,vehicle:c.vehicle_name,kind:"challenge"}));
+    maintenance.filter(m=>["scheduled","in_progress"].includes(m.status) && m.scheduled_date<=upper).forEach(m=>rows.push({id:`maint-${m.id}`,date:m.scheduled_date,title:m.scheduled_date<today?"Maintenance imechelewa":"Maintenance inakaribia",detail:m.title,vehicle:m.vehicle_name,kind:m.scheduled_date<today?"maintenance-overdue":"maintenance"}));
     return rows.sort((a,b)=>a.date.localeCompare(b.date));
-  },[payments,insurances,challenges,vehicles]);
+  },[payments,insurances,challenges,maintenance,vehicles]);
 
   return <div className="ab-notify">
     <button type="button" className="ab-bell" aria-label="Arifa" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
