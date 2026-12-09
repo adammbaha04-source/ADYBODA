@@ -128,8 +128,13 @@ class ServiceRecordSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ServiceRecord
-        fields = ["id", "vehicle", "day", "tool", "count", "unit_price", "seller", "note", "total"]
+        fields = ["id", "vehicle", "day", "tool", "count", "unit_price", "seller", "note", "is_paid", "total"]
         read_only_fields = ["vehicle"]
+
+    def validate_is_paid(self, value):
+        if self.instance is not None and value != self.instance.is_paid:
+            raise serializers.ValidationError("Hali ya malipo ya service haiwezi kubadilishwa baada ya kuhifadhiwa.")
+        return value
 
 
 class TyreRecordSerializer(serializers.ModelSerializer):
