@@ -104,6 +104,40 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(payment.source, "owner_pocket")
         self.assertEqual(response.data["payments"][0]["source"], "owner_pocket")
 
+    def test_owner_service_debts_remain_partially_payable(self):
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, creditor="Fundi", category="service",
+            amount=20000, date_incurred=date(2026, 12, 1), allow_partial=False,
+        )
+        response = self.client.post(
+            f"/api/personal-debts/{debt.id}/pay/",
+            {"amount": 5000, "paid_on": "2026-12-03", "source": "collection"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        debt.refresh_from_db()
+        self.assertEqual(debt.balance, 15000)
+
+    def test_government_debt_rejects_partial_payment_when_not_allowed(self):
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, creditor="TRA", category="serikali",
+            gov_type="tra", amount=20000, date_incurred=date(2026, 12, 1),
+            allow_partial=False,
+        )
+        response = self.client.post(
+            f"/api/personal-debts/{debt.id}/pay/",
+            {"amount": 5000, "paid_on": "2026-12-03"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(debt.payments.count(), 0)
+        response = self.client.post(
+            f"/api/personal-debts/{debt.id}/pay/",
+            {"amount": 20000, "paid_on": "2026-12-03"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+
     def test_unpaid_government_payment_does_not_reduce_tra_debt(self):
         create_tra_plan(self.vehicle, 2026, 40000)
         debt = PersonalDebt.objects.filter(vehicle=self.vehicle, gov_type="tra").order_by("active_from").first()
