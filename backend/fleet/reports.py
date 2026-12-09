@@ -368,12 +368,6 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
         for row in qs.values("category").annotate(t=Sum("amount")):
             personal_by_cat[row["category"]] = personal_by_cat.get(row["category"], 0) + (row["t"] or 0)
 
-    series = []
-    for m in months:
-        mr = month_rows[m]
-        profit = mr["collected"] - mr["expenses"] - personal[m] - mr["lost_amount"]
-        series.append({"month": m, **mr, "personal": personal[m], "profit": profit})
-
     if vehicle_id is None:
         for m in months:
             for debt, amount in _unassigned_owner_debt_expenses(owner, m):
