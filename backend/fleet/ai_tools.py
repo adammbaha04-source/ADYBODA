@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from django.db.models import Sum
 from fleet.models import (Challenge, ServiceRecord, Return, PaymentRecord,
                           DriverPeriod, PersonalExpense)
 from fleet.ai_permissions import visible_vehicles, can_read_owner_finances
