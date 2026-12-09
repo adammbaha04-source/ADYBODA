@@ -120,6 +120,9 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
   return (
     <div className="budget-page" style={{ display: "grid", gap: 14, paddingBottom: 28 }}>
       <style>{`
+        .budget-page>header{padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#eff6ff,#ffffff);border-left:5px solid #0f766e;box-shadow:0 3px 12px rgba(15,42,92,.08)}
+        .budget-page>header h2{color:#0b2a5b!important;font-size:22px;font-weight:900;letter-spacing:.1px}
+        .budget-page>header .hint{color:#475569!important}
         .budget-switch{display:flex;gap:8px;padding:5px;border-radius:14px;background:var(--surface-2,#f1f5f9)}
         .budget-switch button{flex:1;border:0;border-radius:10px;padding:11px 8px;background:transparent;color:var(--ink-2,#475569);font-weight:800}
         .budget-switch button.active{background:var(--surface,#fff);color:var(--ink-1,#172033);box-shadow:0 2px 8px #00000012}
