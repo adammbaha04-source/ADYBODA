@@ -205,16 +205,26 @@ class AccountingIntegrityTests(APITestCase):
         PersonalExpense.objects.create(
             owner=self.owner, day=date(2026, 12, 5), category="binafsi", amount=3000,
         )
+        unassigned_debt = PersonalDebt.objects.create(
+            owner=self.owner, creditor="Mtoa huduma", category="fundi",
+            amount=4000, date_incurred=date(2026, 12, 1),
+        )
+        DebtPayment.objects.create(
+            debt=unassigned_debt, amount=1000, paid_on=date(2026, 12, 6), source="owner_pocket",
+        )
 
         actuals = build_budget_actuals(self.owner, "2026-12", "2026-12")
         self.assertEqual(actuals["business"]["service"], 7500)
         self.assertEqual(actuals["business"]["tairi"], 1500)
         self.assertEqual(actuals["business"]["bima"], 3000)
         self.assertEqual(actuals["business"]["gov_tra"], 4000)
-        self.assertEqual(actuals["business"]["deni"], 2000)
+        self.assertEqual(actuals["business"]["deni"], 3000)
         self.assertEqual(actuals["personal"]["binafsi"], 3000)
         self.assertEqual(actuals["sources"]["service"]["collection"], 2500)
-        self.assertEqual(actuals["sources"]["deni"]["owner_pocket"], 2000)
+        self.assertEqual(actuals["sources"]["deni"]["owner_pocket"], 3000)
+        vehicle_actuals = build_budget_actuals(self.owner, "2026-12", "2026-12", self.vehicle.id)
+        self.assertEqual(vehicle_actuals["business"]["deni"], 2000)
+        self.assertEqual(vehicle_actuals["personal"]["binafsi"], 0)
         service_summary = get_services(
             self.owner, {"date_from": "2026-12-01", "date_to": "2026-12-31"}
         )
