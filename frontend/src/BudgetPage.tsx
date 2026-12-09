@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  getBudgets, listExpenses, listInsurances, listPayments, listServices, listTyres,
-  saveBudget, request, type BudgetPlan,
-} from "./api";
+import { getBudgets, saveBudget, type BudgetPlan } from "./api";
+import { getReportV3 } from "./reportApi";
 import { tsh } from "./format";
 import type { Vehicle } from "./types";
 
@@ -54,76 +52,32 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
     let active = true;
     setLoading(true);
     setError("");
-    type DebtPaymentRow = { amount: number; source?: "collection" | "owner_pocket" | "other" | "unspecified"; payment_record?: number | null; insurance_record?: number | null };
-    type DebtRow = { category: string; gov_type?: string; payments: DebtPaymentRow[] };
     Promise.all([
       getBudgets(month),
-      listExpenses(month),
-      Promise.all(vehicles.map(async (vehicle) => {
-        const [services, tyres, insurances, payments] = await Promise.all([
-          listServices(vehicle.id), listTyres(vehicle.id), listInsurances(vehicle.id), listPayments(vehicle.id),
-        ]);
-        return { services, tyres, insurances, payments };
-      })),
-      request<DebtRow[] | { results: DebtRow[] }>("/personal-debts/"),
-    ]).then(([budgetRows, personalRows, vehicleRows, debtResponse]) => {
+      getReportV3(month, month, "ALL"),
+    ]).then(([budgetRows, report]) => {
       if (!active) return;
       setPlans(budgetRows);
       const nextDrafts: Record<string, string> = {};
       budgetRows.forEach((row) => { nextDrafts[keyOf(row.scope, row.category)] = String(row.amount); });
       setDrafts(nextDrafts);
       const nextActuals: Record<string, number> = {};
+      Object.entries(report.budget_actuals.business).forEach(([category, amount]) => {
+        nextActuals[keyOf("business", category)] = amount;
+      });
+      Object.entries(report.budget_actuals.personal).forEach(([category, amount]) => {
+        nextActuals[keyOf("personal", category)] = amount;
+      });
       const nextSources: Record<string, Record<string, number>> = {};
-      const add = (key: string, amount: number, source?: string) => {
-        if (!Number.isFinite(amount) || amount <= 0) return;
-        nextActuals[key] = (nextActuals[key] || 0) + amount;
-        if (source) {
-          const sourceRows = nextSources[key] || (nextSources[key] = {});
-          sourceRows[source] = (sourceRows[source] || 0) + amount;
-        }
-      };
-      personalRows.forEach((row) => {
-        if (row.day.startsWith(month)) add(keyOf("personal", row.category), Number(row.amount) || 0);
+      Object.entries(report.budget_actuals.sources).forEach(([category, sourceRows]) => {
+        nextSources[keyOf("business", category)] = sourceRows;
       });
-      vehicleRows.forEach((rows) => {
-        rows.services.forEach((row) => {
-          if (row.day.startsWith(month) && row.is_paid !== false)
-            add(keyOf("business", "service"), row.total || row.count * row.unit_price);
-        });
-        rows.tyres.forEach((row) => { if (row.day.startsWith(month)) add(keyOf("business", "tairi"), row.amount); });
-        rows.insurances.forEach((row) => { if (row.day.startsWith(month)) add(keyOf("business", "bima"), row.amount); });
-        rows.payments.forEach((row) => {
-          if (!row.day.startsWith(month) || row.is_paid === false) return;
-          const paymentCategory: Record<string, string> = {
-            TRA: "gov_tra", maegesho: "gov_maegesho",
-            wrong_parking: "gov_wrong_parking", police: "gov_police",
-          };
-          const category = paymentCategory[row.payment_type];
-          // "debt_payment" is money received from a driver, not an owner expense.
-          if (category) add(keyOf("business", category), row.amount);
-        });
-      });
-      const debts = Array.isArray(debtResponse) ? debtResponse : debtResponse.results;
-      const govCategory: Record<string, string> = {
-        tra: "gov_tra", maegesho: "gov_maegesho",
-        wrong_parking: "gov_wrong_parking", police: "gov_police",
-      };
-      debts.forEach((debt) => debt.payments.forEach((payment) => {
-        // PaymentRecord and InsuranceRecord amounts are already included above.
-        if (payment.payment_record || payment.insurance_record) return;
-        const category = debt.category === "service"
-          ? "service"
-          : debt.category === "serikali" && debt.gov_type && govCategory[debt.gov_type]
-            ? govCategory[debt.gov_type]
-            : "deni";
-        add(keyOf("business", category), payment.amount, payment.source || "unspecified");
-      }));
       setActuals(nextActuals);
       setActualSources(nextSources);
     }).catch((e: Error) => { if (active) setError(e.message || "Imeshindikana kupakia bajeti."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [month, vehicles]);
+  }, [month, vehicles.length]);
 
   const rows = useMemo(() => CATEGORIES[scope].map((category) => {
     const key = keyOf(scope, category.key);
