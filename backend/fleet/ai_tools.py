@@ -147,6 +147,10 @@ def get_financial_summary(user, args):
         raise ValidationError({"to_month": "Tumia muundo YYYY-MM."})
     if start_month > end_month:
         raise ValidationError("Mwezi wa kuanzia lazima uwe kabla ya mwezi wa mwisho.")
+    sy, sm = (int(x) for x in start_month.split("-"))
+    ey, em = (int(x) for x in end_month.split("-"))
+    if (ey - sy) * 12 + em - sm + 1 > 12:
+        raise ValidationError("Chagua kipindi kisichozidi miezi 12.")
     vehicle_id = args.get("vehicle_id")
     if vehicle_id is not None:
         try:
@@ -158,7 +162,7 @@ def get_financial_summary(user, args):
     report = build_report(user, start_month, end_month, vehicle_id)
     totals = report["totals"]
     budgets = {"business": {}, "personal": {}}
-    for row in BudgetPlan.objects.filter(owner=user, month__gte=start_month, month__lte=end_month):
+    for row in BudgetPlan.objects.filter(owner=user, month__gte=start_month, month__lte=end_month) if vehicle_id is None else []:
         budgets[row.scope][row.category] = budgets[row.scope].get(row.category, 0) + row.amount
     return {
         "date_from": start_month, "date_to": end_month,
