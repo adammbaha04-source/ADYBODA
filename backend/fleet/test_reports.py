@@ -32,7 +32,14 @@ class ReportTests(APITestCase):
         self.assertEqual(t["debt_payments"], 0)
         self.assertEqual(t["personal"], 4000)
         self.assertEqual(t["profit"], 96000 - 7000 - 4000 - 16000)
+        self.assertEqual(r.data["vehicles"][0]["profit"], 96000 - 7000 - 16000)
         self.assertEqual(r.data["vehicles"][0]["driver"], "Juma")
+
+    def test_vehicle_filtered_report_does_not_charge_owner_personal_expenses_to_vehicle(self):
+        r = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01", "vehicle": self.v.id})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["totals"]["personal"], 0)
+        self.assertEqual(r.data["totals"]["profit"], 96000 - 7000 - 16000)
 
     def test_target_is_not_counted_as_collected(self):
         r = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01"})
