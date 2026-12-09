@@ -373,6 +373,13 @@ class InsuranceRecordViewSet(_VehicleChildViewSet):
     model = InsuranceRecord
     serializer_class = InsuranceRecordSerializer
 
+    def perform_destroy(self, instance):
+        if DebtPayment.objects.filter(insurance_record=instance).exists():
+            raise ValidationError("Bima hii imetumika kulipa deni. Haiwezi kufutwa ili kulinda historia ya malipo.")
+        if PersonalDebt.objects.filter(source_insurance=instance, payments__isnull=False).exists():
+            raise ValidationError("Bima hii ina deni lenye historia ya malipo. Haiwezi kufutwa.")
+        instance.delete()
+
 
 # ---------------------------------------------------------------- owner-only money views
 
