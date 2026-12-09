@@ -6,6 +6,7 @@ Environment variables zinazohitajika (kwenye Render):
   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
 """
 import gzip
+import hashlib
 import io
 import os
 from datetime import datetime, timezone
@@ -13,6 +14,8 @@ from datetime import datetime, timezone
 import boto3
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+
+from fleet.r2_utils import list_backup_keys, verify_backup_object
 
 KEEP_LAST = 30  # hifadhi backup 30 za mwisho tu
 
@@ -38,6 +41,7 @@ class Command(BaseCommand):
             stdout=buf,
         )
         data = gzip.compress(buf.getvalue().encode("utf-8"))
+        digest = hashlib.sha256(data).hexdigest()
 
         client = boto3.client(
             "s3",
@@ -49,11 +53,30 @@ class Command(BaseCommand):
         bucket = os.environ["R2_BUCKET"]
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
         key = f"backups/adybajaj_{stamp}.json.gz"
-        client.put_object(Bucket=bucket, Key=key, Body=data)
-        self.stdout.write(self.style.SUCCESS(f"Backup imehifadhiwa: {key} ({len(data)} bytes)"))
 
-        # futa backup za zamani, bakiza KEEP_LAST za mwisho
-        resp = client.list_objects_v2(Bucket=bucket, Prefix="backups/")
-        keys = sorted(o["Key"] for o in resp.get("Contents", []))
+        client.put_object(
+            Bucket=bucket,
+            Key=key,
+            Body=data,
+            Metadata={"sha256": digest},
+        )
+
+        # Hakikisha object imefika R2 nzima kabla ya kusafisha backups za zamani.
+        try:
+            verify_backup_object(client, bucket, key, len(data), digest)
+        except Exception as exc:
+            raise CommandError(
+                f"Backup upload verification failed for {key}; old backups were preserved. "
+                f"Reason: {exc}"
+            ) from exc
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Backup imehifadhiwa na kuthibitishwa: {key} ({len(data)} bytes)"
+            )
+        )
+
+        # Pagination inahakikisha retention inahesabu backups zote, si ukurasa wa kwanza tu.
+        keys = list_backup_keys(client, bucket)
         for old in keys[:-KEEP_LAST]:
             client.delete_object(Bucket=bucket, Key=old)
