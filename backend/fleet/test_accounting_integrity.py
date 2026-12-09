@@ -275,6 +275,18 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(vehicle_summary["budget"], {"business": {}, "personal": {}})
         self.assertEqual(vehicle_summary["owner_liabilities_outstanding_tzs"], 12000)
 
+    def test_annual_financial_summary_sums_all_monthly_budgets(self):
+        for month in range(1, 13):
+            BudgetPlan.objects.create(
+                owner=self.owner, month=f"2026-{month:02d}",
+                scope="business", category="service", amount=10000,
+            )
+        summary = get_financial_summary(
+            self.owner, {"from_month": "2026-01", "to_month": "2026-12"}
+        )
+        self.assertEqual(summary["budget"]["business"]["service"], 120000)
+        self.assertEqual(len(summary["monthly"]), 12)
+
     def test_unpaid_government_payment_does_not_reduce_tra_debt(self):
         create_tra_plan(self.vehicle, 2026, 40000)
         debt = PersonalDebt.objects.filter(vehicle=self.vehicle, gov_type="tra").order_by("active_from").first()
