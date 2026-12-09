@@ -566,6 +566,8 @@ export default function ReportsPage({
               <div className="v2-debt-tile red"><span className="v2-debt-ico">⚠️</span><span>Ending Debt</span><b>{tsh(t.outstanding)}</b>
                 <Trend cur={t.outstanding} prev={pt?.outstanding} upIsGood={false} />
                 <small>{pct(share(t.outstanding, t.target))} of target</small></div>
+              <div className="v2-debt-tile amber"><span className="v2-debt-ico">📌</span><span>Owner liabilities</span><b>{tsh(data.owner_liabilities.total)}</b>
+                <small>Current snapshot · {data.owner_liabilities.as_of}</small></div>
             </div>
           </Section>
 
