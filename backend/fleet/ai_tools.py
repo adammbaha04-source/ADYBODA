@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from fleet.models import (Challenge, ServiceRecord, Return, PaymentRecord,
-                          DriverPeriod, PersonalExpense, BudgetPlan)
+                          DriverPeriod, PersonalExpense)
 from fleet.ai_permissions import visible_vehicles, can_read_owner_finances
 from fleet.reports import build_report
 from fleet.personal_debts import PersonalDebt
@@ -167,13 +167,12 @@ def get_financial_summary(user, args):
         owner_debts = owner_debts.filter(vehicle_id=vehicle_id)
     owner_liabilities = sum(debt.balance for debt in owner_debts)
     budgets = {"business": {}, "personal": {}}
-    budget_rows = BudgetPlan.objects.filter(owner=user, month__gte=start_month, month__lte=end_month) if vehicle_id is None else []
-    for row in budget_rows:
-        budgets[row.scope][row.category] = budgets[row.scope].get(row.category, 0) + row.amount
+    for row in report["budget_plans"] if vehicle_id is None else []:
+        budgets[row["scope"]][row["category"]] = budgets[row["scope"]].get(row["category"], 0) + row["amount"]
     return {
         "date_from": start_month, "date_to": end_month,
         "vehicle_scope": report["vehicles"][0]["name"] if vehicle_id and report["vehicles"] else "All vehicles",
-        "budget_comparison_available": vehicle_id is None,
+        "budget_comparison_available": report["budget_comparison_available"],
         "target_tzs": totals["target"], "collected_tzs": totals["collected"],
         "vehicle_expenses_incurred_tzs": totals["expenses"],
         "personal_expenses_tzs": totals["personal"], "lost_target_tzs": totals["lost_amount"],
