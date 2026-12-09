@@ -134,6 +134,13 @@ class PersonalDebtViewSet(viewsets.ModelViewSet):
                     {"detail": f"Kiasi kikubwa kuliko deni lililobaki (TSh {current_balance:,})."},
                     status=400,
                 )
+            # allow_partial is a government-liability rule only. Owner service/fundi/other
+            # debts remain payable in installments even if this flag is false.
+            if locked_debt.category == "serikali" and not locked_debt.allow_partial and amount != current_balance:
+                return Response(
+                    {"detail": f"Deni hili la serikali linahitaji malipo kamili ya TSh {current_balance:,}."},
+                    status=400,
+                )
 
             payment.save(debt=locked_debt)
 
