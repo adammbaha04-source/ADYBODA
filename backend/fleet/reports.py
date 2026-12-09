@@ -117,7 +117,7 @@ def _owner_debt_expenses(v, m):
     qs = PersonalDebt.objects.filter(
         owner=v.owner, vehicle=v, date_incurred__year=y, date_incurred__month=mo,
         source_service__isnull=True,
-    ).exclude(daily_rate__gt=0)
+    )
     payment_type_for_gov = {
         "tra": "TRA", "maegesho": "maegesho",
         "wrong_parking": "wrong_parking", "police": "police",
@@ -126,7 +126,17 @@ def _owner_debt_expenses(v, m):
     for debt in qs:
         if debt.category not in ("service", "fundi", "mengineyo", "serikali"):
             continue
-        amount = debt.accrued
+        month_start = date(y, mo, 1)
+        month_end = date(y, mo, calendar.monthrange(y, mo)[1])
+        if debt.daily_rate and debt.accrue_from:
+            accrual_end = min(date.today(), month_end)
+            accrual_start = max(month_start, debt.accrue_from)
+            days = max(0, (accrual_end - accrual_start).days + 1)
+            amount = days * debt.daily_rate
+            if month_start <= debt.date_incurred <= month_end:
+                amount += debt.amount + debt.adjustment
+        else:
+            amount = debt.total_amount
         if debt.category == "service":
             matched_service = any(
                 row.day == debt.date_incurred
