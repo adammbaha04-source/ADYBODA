@@ -8,7 +8,7 @@ from fleet.models import (Challenge, ServiceRecord, Return, PaymentRecord,
                           DriverPeriod, PersonalExpense)
 from fleet.ai_permissions import visible_vehicles, can_read_owner_finances
 from fleet.reports import build_report
-from fleet.personal_debts import DebtPayment
+from fleet.personal_debts import DebtPayment, PersonalDebt
 
 MAX_ROWS = 100
 MAX_RANGE_DAYS = 366
