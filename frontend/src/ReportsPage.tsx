@@ -573,7 +573,7 @@ export default function ReportsPage({
                 <Kpi label="Income" value={tsh(t.collected)} tone="green" />
               </div>
             </div>
-            <h3 className="rp-sub">Where the money went</h3>
+            <h3 className="rp-sub">Where cash was paid</h3>
             {expCats.length === 0 && <p className="rp-note">No expenses recorded for this period.</p>}
             {expCats.map((c) => (
               <Bar key={c.label} label={c.label} value={c.amount} max={expTotal} tone="orange"
@@ -703,6 +703,7 @@ export default function ReportsPage({
 
           {/* Expenses table */}
           <Section icon="🧾" title="Expenses table">
+            <p className="v2-note">Amount paid inaonyesha fedha zilizotoka. Faida hutumia gharama zilizotambuliwa wakati huduma au tozo ilipotokea; kulipa deni lililotambuliwa awali hakupunguzi faida mara ya pili.</p>
             {vehicle !== "ALL" && <p className="v2-note">Bajeti imepangwa kwa biashara nzima, kwa hiyo haionyeshwi kwenye ripoti ya chombo kimoja. Kiasi kilicholipwa na asilimia ya makusanyo vinatumia chombo na kipindi ulichochagua.</p>}
             <div className="v2-scroll">
               <table className="v2-table v2-etable rp-expense-budget-table">
