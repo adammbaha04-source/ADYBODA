@@ -132,7 +132,7 @@ def get_payments_summary(user, args):
     cash_paid = [x for x in all_rows if x.is_paid and x.payment_type != "debt_payment"]
     debt_settlements = [x for x in cash_paid if x.debt_payments.exists()]
     new_expenses_paid = [x for x in cash_paid if not x.debt_payments.exists()]
-    driver_repayments = [x for x in all_rows if x.payment_type == "debt_payment"]
+    driver_repayments = [x for x in all_rows if x.payment_type == "debt_payment" and x.is_paid]
     unpaid = [x for x in all_rows if not x.is_paid and x.payment_type != "debt_payment"]
     rows = [{
         "vehicle": x.vehicle.name, "day": x.day.isoformat(), "type": x.get_payment_type_display(),
