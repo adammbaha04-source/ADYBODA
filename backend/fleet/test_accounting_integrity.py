@@ -257,17 +257,23 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(summary["total_unpaid_liabilities_tzs"], 5000)
 
     def test_adyai_financial_summary_uses_report_and_budget_actuals(self):
+        PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, creditor="Fundi",
+            category="fundi", amount=12000, date_incurred=date(2026, 12, 1),
+        )
         summary = get_financial_summary(
             self.owner, {"from_month": "2026-12", "to_month": "2026-12"}
         )
         self.assertTrue(summary["budget_comparison_available"])
         self.assertIn("budget_actuals", summary)
+        self.assertEqual(summary["owner_liabilities_outstanding_tzs"], 12000)
         vehicle_summary = get_financial_summary(
             self.owner,
             {"from_month": "2026-12", "to_month": "2026-12", "vehicle_id": self.vehicle.id},
         )
         self.assertFalse(vehicle_summary["budget_comparison_available"])
         self.assertEqual(vehicle_summary["budget"], {"business": {}, "personal": {}})
+        self.assertEqual(vehicle_summary["owner_liabilities_outstanding_tzs"], 12000)
 
     def test_unpaid_government_payment_does_not_reduce_tra_debt(self):
         create_tra_plan(self.vehicle, 2026, 40000)
