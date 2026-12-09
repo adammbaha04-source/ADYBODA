@@ -1,8 +1,18 @@
+from hashlib import sha256
 from unittest.mock import Mock
 
 from django.test import SimpleTestCase
 
 from fleet.r2_utils import list_backup_keys, verify_backup_object
+
+
+class FakeStreamingBody:
+    def __init__(self, data):
+        self.data = data
+
+    def iter_chunks(self, chunk_size):
+        for start in range(0, len(self.data), chunk_size):
+            yield self.data[start:start + chunk_size]
 
 
 class BackupProtectionTests(SimpleTestCase):
@@ -33,33 +43,32 @@ class BackupProtectionTests(SimpleTestCase):
             Bucket="test-bucket", Prefix="backups/"
         )
 
-    def test_verify_backup_object_checks_size_and_sha256_metadata(self):
+    def test_verify_backup_object_checks_stored_bytes(self):
         client = Mock()
-        client.head_object.return_value = {
-            "ContentLength": 123,
-            "Metadata": {"sha256": "abc123"},
-        }
+        data = b"verified backup bytes"
+        client.head_object.return_value = {"ContentLength": len(data)}
+        client.get_object.return_value = {"Body": FakeStreamingBody(data)}
 
         self.assertTrue(
-            verify_backup_object(client, "test-bucket", "backups/test.json.gz", 123, "abc123")
+            verify_backup_object(
+                client, "test-bucket", "backups/test.json.gz", len(data), sha256(data).hexdigest()
+            )
         )
 
     def test_verify_backup_object_rejects_size_mismatch(self):
         client = Mock()
-        client.head_object.return_value = {
-            "ContentLength": 122,
-            "Metadata": {"sha256": "abc123"},
-        }
+        client.head_object.return_value = {"ContentLength": 2}
 
         with self.assertRaisesRegex(ValueError, "size mismatch"):
-            verify_backup_object(client, "test-bucket", "backups/test.json.gz", 123, "abc123")
+            verify_backup_object(client, "test-bucket", "backups/test.json.gz", 3, "abc")
+
+        client.get_object.assert_not_called()
 
     def test_verify_backup_object_rejects_checksum_mismatch(self):
         client = Mock()
-        client.head_object.return_value = {
-            "ContentLength": 123,
-            "Metadata": {"sha256": "wrong"},
-        }
+        data = b"wrong bytes"
+        client.head_object.return_value = {"ContentLength": len(data)}
+        client.get_object.return_value = {"Body": FakeStreamingBody(data)}
 
         with self.assertRaisesRegex(ValueError, "SHA-256"):
-            verify_backup_object(client, "test-bucket", "backups/test.json.gz", 123, "abc123")
+            verify_backup_object(client, "test-bucket", "backups/test.json.gz", len(data), "abc")
