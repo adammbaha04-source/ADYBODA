@@ -11,13 +11,15 @@ Definitions (kept identical to the existing screens):
 - lost target: lost days x daily target.
 - profit: collected - vehicle expenses - personal expenses - lost target (same formula as the old monthly report).
 """
+import calendar
 import logging
 from datetime import date
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from fleet.engine import months_between, month_weeks, month_stats
 from fleet.models import (Return, LostDays, ServiceRecord, TyreRecord, InsuranceRecord, PaymentRecord,
                           PersonalExpense, UserProfile)
 from fleet.services import vehicle_debt, debt_summary, build_config
+from fleet.personal_debts import DebtPayment
 
 WEEK_TYPES = ("WEEKLY_DEFICIT", "WEEKLY_EXCESS", "EXCESS_PAYMENT", "NO_CHANGE")
 MONTHS_SW = ["Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti",
@@ -26,6 +28,79 @@ MONTHS_SW = ["Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "
 
 def _ym(d: date) -> str:
     return f"{d.year:04d}-{d.month:02d}"
+
+
+GOV_BUDGET_CATEGORIES = {
+    "TRA": "gov_tra",
+    "maegesho": "gov_maegesho",
+    "wrong_parking": "gov_wrong_parking",
+    "police": "gov_police",
+}
+
+
+def build_budget_actuals(owner, start: str, end: str, vehicle_id=None):
+    """Single source of truth for cash actually paid in Budget and Reports."""
+    sy, sm = (int(x) for x in start.split("-"))
+    ey, em = (int(x) for x in end.split("-"))
+    start_date = date(sy, sm, 1)
+    end_date = date(ey, em, calendar.monthrange(ey, em)[1])
+    vehicles = owner.vehicles.all()
+    if vehicle_id:
+        vehicles = vehicles.filter(pk=vehicle_id)
+
+    business = {
+        "service": 0, "tairi": 0, "bima": 0, "gov_tra": 0,
+        "gov_maegesho": 0, "gov_wrong_parking": 0, "gov_police": 0,
+        "deni": 0, "mengineyo": 0,
+    }
+    sources = {}
+
+    for row in ServiceRecord.objects.filter(vehicle__in=vehicles, day__range=(start_date, end_date), is_paid=True):
+        business["service"] += row.count * row.unit_price
+    business["tairi"] = TyreRecord.objects.filter(
+        vehicle__in=vehicles, day__range=(start_date, end_date)
+    ).aggregate(t=Sum("amount"))["t"] or 0
+    business["bima"] = InsuranceRecord.objects.filter(
+        vehicle__in=vehicles, day__range=(start_date, end_date)
+    ).aggregate(t=Sum("amount"))["t"] or 0
+
+    for payment_type, category in GOV_BUDGET_CATEGORIES.items():
+        business[category] = PaymentRecord.objects.filter(
+            vehicle__in=vehicles, day__range=(start_date, end_date),
+            payment_type=payment_type, is_paid=True,
+        ).aggregate(t=Sum("amount"))["t"] or 0
+
+    debt_payments = DebtPayment.objects.filter(
+        debt__owner=owner,
+        debt__vehicle__in=vehicles,
+        paid_on__range=(start_date, end_date),
+        payment_record__isnull=True,
+        insurance_record__isnull=True,
+    ).select_related("debt")
+    for payment in debt_payments:
+        debt = payment.debt
+        if debt.category == "service":
+            category = "service"
+        elif debt.category == "serikali" and debt.gov_type in GOV_BUDGET_CATEGORIES.values():
+            category = debt.gov_type
+            category = {
+                "tra": "gov_tra", "maegesho": "gov_maegesho",
+                "wrong_parking": "gov_wrong_parking", "police": "gov_police",
+            }[debt.gov_type]
+        elif debt.category == "serikali" and debt.gov_type == "bima":
+            category = "bima"
+        else:
+            category = "deni"
+        business[category] += payment.amount
+        by_source = sources.setdefault(category, {})
+        by_source[payment.source] = by_source.get(payment.source, 0) + payment.amount
+
+    personal = {code: 0 for code, _ in PersonalExpense.CATEGORIES}
+    if not vehicle_id:
+        for row in PersonalExpense.objects.filter(owner=owner, day__range=(start_date, end_date)).values("category").annotate(t=Sum("amount")):
+            personal[row["category"]] = row["t"] or 0
+
+    return {"business": business, "personal": personal, "sources": sources}
 
 
 log = logging.getLogger(__name__)
