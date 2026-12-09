@@ -143,7 +143,7 @@ def get_financial_summary(user, args):
     end_month = args.get("to_month")
     if not isinstance(start_month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", start_month):
         raise ValidationError({"from_month": "Tumia muundo YYYY-MM."})
-    if not isinstance(end_month, str) or not re.fullmatch(r"\\d{4}-(0[1-9]|1[0-2])", end_month):
+    if not isinstance(end_month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", end_month):
         raise ValidationError({"to_month": "Tumia muundo YYYY-MM."})
     if start_month > end_month:
         raise ValidationError("Mwezi wa kuanzia lazima uwe kabla ya mwezi wa mwisho.")
