@@ -99,7 +99,7 @@ def create_tra_plan(vehicle, year: int, annual_amount: int):
             allow_partial=True,
         ))
     # Malipo ya TRA ya mwaka huu yaliyokwisha andikwa yanafunga robo za mwanzo.
-    old = PaymentRecord.objects.filter(vehicle=vehicle, payment_type="TRA", day__year=year,
+    old = PaymentRecord.objects.filter(vehicle=vehicle, payment_type="TRA", is_paid=True, day__year=year,
                                        debt_payments__isnull=True).order_by("day", "id")
     for p in old:
         apply_payment(vehicle, "tra", p.amount, p.day, p.note or "Malipo ya TRA", payment_record=p)
@@ -124,7 +124,7 @@ def create_maegesho_debt(vehicle, start: date, rate: int = MAEGESHO_RATE, curren
         accrue_from=start,
         allow_partial=True,
     )
-    old = PaymentRecord.objects.filter(vehicle=vehicle, payment_type="maegesho", day__gte=start,
+    old = PaymentRecord.objects.filter(vehicle=vehicle, payment_type="maegesho", is_paid=True, day__gte=start,
                                        debt_payments__isnull=True).order_by("day", "id")
     for p in old:
         apply_payment(vehicle, "maegesho", p.amount, p.day, p.note or "Malipo ya Maegesho", payment_record=p)
