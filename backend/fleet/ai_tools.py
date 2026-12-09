@@ -167,7 +167,8 @@ def get_financial_summary(user, args):
         owner_debts = owner_debts.filter(vehicle_id=vehicle_id)
     owner_liabilities = sum(debt.balance for debt in owner_debts)
     budgets = {"business": {}, "personal": {}}
-    for row in report["budget_plans"] if vehicle_id is None else []:
+    budget_rows = report["budget_plans"] if vehicle_id is None else []
+    for row in budget_rows:
         budgets[row["scope"]][row["category"]] = budgets[row["scope"]].get(row["category"], 0) + row["amount"]
     return {
         "date_from": start_month, "date_to": end_month,
