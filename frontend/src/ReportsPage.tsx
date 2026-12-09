@@ -307,7 +307,7 @@ export default function ReportsPage({
 
   const budgetAmount = (scope: BudgetPlan["scope"], category: string) => {
     // Business and personal budgets are owner-wide. Never compare them with one vehicle only.
-    if (vehicle !== "ALL") return 0;
+    if (!data?.budget_comparison_available) return 0;
     return budgetPlans.filter((p) => p.scope === scope && p.category === category)
       .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   };
@@ -715,7 +715,7 @@ export default function ReportsPage({
           {/* Expenses table */}
           <Section icon="🧾" title="Expenses table">
             <p className="v2-note">Amount paid inaonyesha fedha zilizotoka. Faida hutumia gharama zilizotambuliwa wakati huduma au tozo ilipotokea; kulipa deni lililotambuliwa awali hakupunguzi faida mara ya pili.</p>
-            {vehicle !== "ALL" && <p className="v2-note">Bajeti imepangwa kwa biashara nzima, kwa hiyo haionyeshwi kwenye ripoti ya chombo kimoja. Kiasi kilicholipwa na asilimia ya makusanyo vinatumia chombo na kipindi ulichochagua.</p>}
+            {data && !data.budget_comparison_available && <p className="v2-note">Bajeti imepangwa kwa biashara nzima, kwa hiyo haionyeshwi kwenye ripoti ya chombo kimoja. Kiasi kilicholipwa na asilimia ya makusanyo vinatumia chombo na kipindi ulichochagua.</p>}
             <div className="v2-scroll">
               <table className="v2-table v2-etable rp-expense-budget-table">
                 <thead><tr>
