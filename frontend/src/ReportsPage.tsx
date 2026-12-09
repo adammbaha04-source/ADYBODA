@@ -709,23 +709,23 @@ export default function ReportsPage({
                     const personal = c.type === "Personal";
                     return (
                       <tr key={c.label}>
-                        <td>
+                        <td data-label="Expense category">
                           {c.label.replace("Personal expense: ", "")}
                           <div className="v2-mini-bar"><i style={{ width: `${clamp(share(c.amount, expTotal))}%` }} /></div>
                         </td>
-                        <td><span className={`rp-tag ${personal ? "personal" : "vehicle"}`}>{c.type}</span></td>
-                        <td className="num">{c.budget > 0 ? tsh(c.budget) : "—"}</td>
-                        <td className="num"><b>{tsh(c.amount)}</b></td>
-                        <td className={`num ${c.budget > 0 ? "tone-" + TONE(paidVsBudget) : ""}`}>{c.budget > 0 ? pct(paidVsBudget) : "—"}</td>
-                        <td className="num">{pct(paidVsCollection)}</td>
+                        <td data-label="Type"><span className={`rp-tag ${personal ? "personal" : "vehicle"}`}>{c.type}</span></td>
+                        <td data-label="Budget" className="num">{c.budget > 0 ? tsh(c.budget) : "—"}</td>
+                        <td data-label="Amount paid" className="num"><b>{tsh(c.amount)}</b></td>
+                        <td data-label="% to budget" className={`num ${c.budget > 0 ? "tone-" + TONE(paidVsBudget) : ""}`}>{c.budget > 0 ? pct(paidVsBudget) : "—"}</td>
+                        <td data-label="% to collection" className="num">{pct(paidVsCollection)}</td>
                       </tr>
                     );
                   })}
                   <tr className="total">
-                    <td>TOTAL</td><td></td><td className="num">{tsh(expCats.reduce((sum, row) => sum + row.budget, 0))}</td>
-                    <td className="num">{tsh(expTotal)}</td>
-                    <td className="num">{expCats.some((row) => row.budget > 0) ? pct(share(expTotal, expCats.reduce((sum, row) => sum + row.budget, 0))) : "—"}</td>
-                    <td className="num">{pct(share(expTotal, t.collected))}</td>
+                    <td data-label="Summary">TOTAL</td><td className="rp-total-empty"></td><td data-label="Total budget" className="num">{tsh(expCats.reduce((sum, row) => sum + row.budget, 0))}</td>
+                    <td data-label="Total paid" className="num">{tsh(expTotal)}</td>
+                    <td data-label="% to budget" className="num">{expCats.some((row) => row.budget > 0) ? pct(share(expTotal, expCats.reduce((sum, row) => sum + row.budget, 0))) : "—"}</td>
+                    <td data-label="% to collection" className="num">{pct(share(expTotal, t.collected))}</td>
                   </tr>
                 </tbody>
               </table>
