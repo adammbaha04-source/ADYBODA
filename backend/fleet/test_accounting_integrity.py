@@ -225,6 +225,9 @@ class AccountingIntegrityTests(APITestCase):
         vehicle_actuals = build_budget_actuals(self.owner, "2026-12", "2026-12", self.vehicle.id)
         self.assertEqual(vehicle_actuals["business"]["deni"], 2000)
         self.assertEqual(vehicle_actuals["personal"]["binafsi"], 0)
+        expense_summary = self.client.get("/api/expense-summary/", {"month": "2026-12"})
+        self.assertEqual(expense_summary.status_code, 200)
+        self.assertEqual(expense_summary.data["vehicle"]["malipo"], 19000)
         service_summary = get_services(
             self.owner, {"date_from": "2026-12-01", "date_to": "2026-12-31"}
         )
