@@ -78,8 +78,9 @@ def get_services(user, args):
     all_rows = list(qs)
     service_debts = PersonalDebt.objects.filter(source_service__in=all_rows)
     debt_payments_paid = DebtPayment.objects.filter(
-        debt__in=service_debts, paid_on__range=(start, end),
-        payment_record__isnull=True, insurance_record__isnull=True,
+        debt__owner=user, debt__vehicle__in=vehicles, debt__category="service",
+        paid_on__range=(start, end), payment_record__isnull=True,
+        insurance_record__isnull=True,
     ).aggregate(t=Sum("amount"))["t"] or 0
     debt_balance_by_service = {
         debt.source_service_id: debt.balance for debt in service_debts
@@ -96,6 +97,10 @@ def get_services(user, args):
     direct_paid = sum(amount(x) for x in all_rows if x.is_paid)
     total_paid = direct_paid + debt_payments_paid
     total_unpaid = sum(debt.balance for debt in service_debts)
+    linked_service_ids = set(debt_balance_by_service)
+    total_unpaid += sum(
+        amount(x) for x in all_rows if not x.is_paid and x.id not in linked_service_ids
+    )
     return {
         "date_from": start.isoformat(), "date_to": end.isoformat(),
         "total_records": len(all_rows), "total_service_tzs": total_incurred,
