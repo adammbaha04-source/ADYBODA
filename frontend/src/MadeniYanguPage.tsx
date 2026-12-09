@@ -536,6 +536,7 @@ function AddModal({
           vehicle: vehicleId ? Number(vehicleId) : null,
           vehicle_plate: vehicleId ? "" : vehiclePlate.trim(),
           gov_type: govType,
+          allow_partial: !isGov || kind.name === "Maegesho",
           description: description.trim(),
           amount: Number(amount),
           date_incurred: dateIncurred,
