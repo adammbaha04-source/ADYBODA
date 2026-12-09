@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   getBudgets, listExpenses, listInsurances, listPayments, listServices, listTyres,
-  saveBudget, type BudgetPlan,
+  saveBudget, request, type BudgetPlan,
 } from "./api";
 import { tsh } from "./format";
 import type { Vehicle } from "./types";
@@ -43,6 +43,7 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
   const [plans, setPlans] = useState<BudgetPlan[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [actuals, setActuals] = useState<Record<string, number>>({});
+  const [actualSources, setActualSources] = useState<Record<string, Record<string, number>>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState("");
   const [editingKey, setEditingKey] = useState("");
@@ -53,6 +54,8 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
     let active = true;
     setLoading(true);
     setError("");
+    type DebtPaymentRow = { amount: number; source?: "collection" | "owner_pocket" | "other" | "unspecified"; payment_record?: number | null; insurance_record?: number | null };
+    type DebtRow = { category: string; gov_type?: string; payments: DebtPaymentRow[] };
     Promise.all([
       getBudgets(month),
       listExpenses(month),
@@ -62,29 +65,59 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
         ]);
         return { services, tyres, insurances, payments };
       })),
-    ]).then(([budgetRows, personalRows, vehicleRows]) => {
+      request<DebtRow[] | { results: DebtRow[] }>("/personal-debts/"),
+    ]).then(([budgetRows, personalRows, vehicleRows, debtResponse]) => {
       if (!active) return;
       setPlans(budgetRows);
       const nextDrafts: Record<string, string> = {};
       budgetRows.forEach((row) => { nextDrafts[keyOf(row.scope, row.category)] = String(row.amount); });
       setDrafts(nextDrafts);
       const nextActuals: Record<string, number> = {};
-      const add = (key: string, amount: number) => { nextActuals[key] = (nextActuals[key] || 0) + amount; };
+      const nextSources: Record<string, Record<string, number>> = {};
+      const add = (key: string, amount: number, source = "unspecified") => {
+        if (!Number.isFinite(amount) || amount <= 0) return;
+        nextActuals[key] = (nextActuals[key] || 0) + amount;
+        const sourceRows = nextSources[key] || (nextSources[key] = {});
+        sourceRows[source] = (sourceRows[source] || 0) + amount;
+      };
       personalRows.forEach((row) => {
         if (row.day.startsWith(month)) add(keyOf("personal", row.category), Number(row.amount) || 0);
       });
       vehicleRows.forEach((rows) => {
-        rows.services.forEach((row) => { if (row.day.startsWith(month)) add(keyOf("business", "service"), row.total || row.count * row.unit_price); });
+        rows.services.forEach((row) => {
+          if (row.day.startsWith(month) && row.is_paid !== false)
+            add(keyOf("business", "service"), row.total || row.count * row.unit_price);
+        });
         rows.tyres.forEach((row) => { if (row.day.startsWith(month)) add(keyOf("business", "tairi"), row.amount); });
         rows.insurances.forEach((row) => { if (row.day.startsWith(month)) add(keyOf("business", "bima"), row.amount); });
         rows.payments.forEach((row) => {
-          if (!row.day.startsWith(month)) return;
-          const paymentCategory: Record<string, string> = { TRA: "gov_tra", maegesho: "gov_maegesho", wrong_parking: "gov_wrong_parking", police: "gov_police", debt_payment: "deni" };
+          if (!row.day.startsWith(month) || row.is_paid === false) return;
+          const paymentCategory: Record<string, string> = {
+            TRA: "gov_tra", maegesho: "gov_maegesho",
+            wrong_parking: "gov_wrong_parking", police: "gov_police",
+          };
           const category = paymentCategory[row.payment_type];
+          // "debt_payment" is money received from a driver, not an owner expense.
           if (category) add(keyOf("business", category), row.amount);
         });
       });
+      const debts = Array.isArray(debtResponse) ? debtResponse : debtResponse.results;
+      const govCategory: Record<string, string> = {
+        tra: "gov_tra", maegesho: "gov_maegesho",
+        wrong_parking: "gov_wrong_parking", police: "gov_police",
+      };
+      debts.forEach((debt) => debt.payments.forEach((payment) => {
+        // PaymentRecord and InsuranceRecord amounts are already included above.
+        if (payment.payment_record || payment.insurance_record) return;
+        const category = debt.category === "service"
+          ? "service"
+          : debt.category === "serikali" && debt.gov_type && govCategory[debt.gov_type]
+            ? govCategory[debt.gov_type]
+            : "deni";
+        add(keyOf("business", category), payment.amount, payment.source || "unspecified");
+      }));
       setActuals(nextActuals);
+      setActualSources(nextSources);
     }).catch((e: Error) => { if (active) setError(e.message || "Imeshindikana kupakia bajeti."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -94,8 +127,9 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
     const key = keyOf(scope, category.key);
     const target = Number(drafts[key] ?? plans.find((p) => p.scope === scope && p.category === category.key)?.amount ?? 0) || 0;
     const actual = actuals[key] || 0;
-    return { ...category, key, target, actual, remaining: target - actual, percent: target > 0 ? actual / target * 100 : 0 };
-  }), [scope, drafts, plans, actuals]);
+    const sources = actualSources[key] || {};
+    return { ...category, key, target, actual, remaining: target - actual, percent: target > 0 ? actual / target * 100 : 0, sources };
+  }), [scope, drafts, plans, actuals, actualSources]);
   const totalTarget = rows.reduce((sum, row) => sum + row.target, 0);
   const totalActual = rows.reduce((sum, row) => sum + row.actual, 0);
   const remaining = totalTarget - totalActual;
@@ -167,7 +201,8 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
           {rows.map((row) => (
             <section key={row.key} className={"budget-row" + (row.target > 0 && row.actual > row.target ? " over" : "")}>
               <div className="budget-row-top"><b>{row.icon} {row.label}</b><strong>{row.target > 0 ? `${Math.min(999, row.percent).toFixed(0)}%` : "Haijawekwa"}</strong></div>
-              <div className="budget-meta"><span>Imetumika: <b>{money(row.actual)}</b></span><span>Lengo: <b>{money(row.target)}</b></span></div>
+              <div className="budget-meta"><span>Imelipwa: <b>{money(row.actual)}</b></span><span>Lengo: <b>{money(row.target)}</b></span></div>
+              {Object.keys(row.sources).length > 0 && <small className="hint">Chanzo: {Object.entries(row.sources).map(([source, amount]) => `${source === "collection" ? "Makusanyo" : source === "owner_pocket" ? "Mfukoni" : source === "other" ? "Nyingine" : "Haijabainishwa"} ${money(amount)}`).join(" · ")}</small>}
               <div className="budget-track"><span style={{ width: `${Math.min(100, row.percent)}%` }} /></div>
               <div className="budget-meta"><span style={{ color: row.remaining < 0 ? "#dc2626" : "#16a34a" }}>{row.remaining < 0 ? "Imevuka bajeti" : "Inayobaki"}: <b>{money(Math.abs(row.remaining))}</b></span><span>{row.target > 0 ? `${row.percent.toFixed(1)}% imetumika` : "Weka kiasi cha bajeti"}</span></div>
               {editingKey === row.key ? (
@@ -185,7 +220,7 @@ export default function BudgetPage({ month, vehicles }: { month: string; vehicle
               )}
             </section>
           ))}
-          <p className="hint" style={{ fontSize: 12, margin: 0 }}>Matumizi halisi yanakusanywa kutoka kwenye rekodi za Service, Matairi, Bima, TRA, Maegesho, Wrong Parking, Police Fine, madeni na Matumizi Binafsi. Kipengele cha “Matumizi mengine” hakijumuishi rekodi ambazo hazijaingizwa kwenye mfumo.</p>
+          <p className="hint" style={{ fontSize: 12, margin: 0 }}>Kiasi cha “Imelipwa” kinajumuisha service zilizolipwa, awamu zilizolipwa za madeni, matairi, bima, malipo ya serikali yaliyolipwa na matumizi binafsi. Malipo ya deni la dereva hayahesabiwi kama gharama ya mmiliki. Chanzo cha malipo ya madeni huonyeshwa pale kiliporekodiwa.</p>
         </>
       )}
     </div>
