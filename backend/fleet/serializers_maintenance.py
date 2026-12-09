@@ -12,13 +12,18 @@ class MaintenanceScheduleSerializer(serializers.ModelSerializer):
             "repeat_type", "repeat_interval", "estimated_cost", "actual_cost",
             "mechanic", "notes", "status", "completed_date", "service_record", "created_at", "updated_at",
         ]
-        read_only_fields = ["vehicle", "actual_cost", "completed_date", "service_record", "created_at", "updated_at"]
+        # State and accounting fields are changed only by dedicated backend actions.
+        read_only_fields = [
+            "vehicle", "status", "actual_cost", "completed_date", "service_record",
+            "created_at", "updated_at",
+        ]
 
     def validate(self, attrs):
         repeat_type = attrs.get("repeat_type", getattr(self.instance, "repeat_type", "none"))
         interval = attrs.get("repeat_interval", getattr(self.instance, "repeat_interval", 1))
+        estimated_cost = attrs.get("estimated_cost", getattr(self.instance, "estimated_cost", 0))
         if repeat_type == "custom" and interval < 1:
             raise serializers.ValidationError({"repeat_interval": "Custom interval must be at least one."})
-        if attrs.get("estimated_cost", 0) < 0:
+        if estimated_cost < 0:
             raise serializers.ValidationError({"estimated_cost": "Estimated cost cannot be negative."})
         return attrs
