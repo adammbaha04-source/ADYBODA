@@ -76,11 +76,15 @@ def build_budget_actuals(owner, start: str, end: str, vehicle_id=None):
 
     debt_payments = DebtPayment.objects.filter(
         debt__owner=owner,
-        debt__vehicle__in=vehicles,
         paid_on__range=(start_date, end_date),
         payment_record__isnull=True,
         insurance_record__isnull=True,
-    ).select_related("debt")
+    )
+    if vehicle_id:
+        debt_payments = debt_payments.filter(debt__vehicle_id=vehicle_id)
+    else:
+        debt_payments = debt_payments.filter(Q(debt__vehicle__in=vehicles) | Q(debt__vehicle__isnull=True))
+    debt_payments = debt_payments.select_related("debt")
     for payment in debt_payments:
         debt = payment.debt
         if debt.category == "service":
