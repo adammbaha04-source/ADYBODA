@@ -235,6 +235,22 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(report.data["totals"]["expenses"], 10000)
         self.assertEqual(report.data["budget_actuals"]["business"]["gov_tra"], 10000)
 
+    def test_daily_parking_debt_is_recognized_only_for_days_in_selected_period(self):
+        today = date.today()
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, creditor="Maegesho",
+            category="serikali", gov_type="maegesho", amount=0,
+            date_incurred=today - __import__("datetime").timedelta(days=2),
+            accrue_from=today - __import__("datetime").timedelta(days=2),
+            daily_rate=1000,
+        )
+        report = self.client.get(
+            "/api/reports/",
+            {"from": today.strftime("%Y-%m"), "to": today.strftime("%Y-%m")},
+        )
+        self.assertEqual(report.status_code, 200)
+        self.assertEqual(report.data["totals"]["other_debt_expenses"], 3000)
+
     def test_fundi_debt_is_expense_when_incurred_not_when_repaid(self):
         debt = PersonalDebt.objects.create(
             owner=self.owner, vehicle=self.vehicle, creditor="Fundi",
