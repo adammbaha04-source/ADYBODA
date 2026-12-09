@@ -1,0 +1,135 @@
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from rest_framework.test import APITestCase
+
+from fleet.models import InsuranceRecord, PaymentRecord, ServiceRecord, Vehicle
+from fleet.personal_debts import DebtPayment, PersonalDebt
+from fleet.gov_debts import create_tra_plan
+
+User = get_user_model()
+
+
+class AccountingIntegrityTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("phase2_owner", password="secret123")
+        self.vehicle = Vehicle.objects.create(
+            owner=self.owner, name="P2A", daily_target=16000, working_days_count=6
+        )
+        self.client.force_authenticate(self.owner)
+
+    def test_unpaid_service_creates_linked_debt_atomically(self):
+        response = self.client.post(
+            "/api/service-records/",
+            {
+                "vehicle": self.vehicle.id,
+                "day": "2026-12-01",
+                "tool": "Oil",
+                "count": 2,
+                "unit_price": 5000,
+                "seller": "Fundi Juma",
+                "is_paid": False,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        service = ServiceRecord.objects.get(pk=response.data["id"])
+        debt = PersonalDebt.objects.get(source_service=service)
+        self.assertFalse(service.is_paid)
+        self.assertEqual(debt.amount, 10000)
+        self.assertEqual(debt.category, "service")
+        self.assertEqual(debt.vehicle, self.vehicle)
+
+    def test_service_debt_updates_with_service_and_preserves_paid_balance(self):
+        service = ServiceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 1), tool="Brake",
+            count=2, unit_price=5000, is_paid=False,
+        )
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, vehicle_plate=self.vehicle.name,
+            creditor="Fundi", category="service", amount=10000,
+            date_incurred=service.day, source_service=service,
+        )
+        DebtPayment.objects.create(
+            debt=debt, amount=4000, paid_on=date(2026, 12, 2), source="owner_pocket"
+        )
+        response = self.client.patch(
+            f"/api/service-records/{service.id}/",
+            {"unit_price": 7000},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        debt.refresh_from_db()
+        self.assertEqual(debt.amount, 14000)
+        self.assertEqual(debt.balance, 10000)
+        response = self.client.patch(
+            f"/api/service-records/{service.id}/",
+            {"unit_price": 1000},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        debt.refresh_from_db()
+        self.assertEqual(debt.amount, 14000)
+
+    def test_service_with_payment_history_cannot_be_deleted(self):
+        service = ServiceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 1), tool="Oil",
+            count=1, unit_price=10000, is_paid=False,
+        )
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, creditor="Fundi",
+            category="service", amount=10000, date_incurred=service.day,
+            source_service=service,
+        )
+        DebtPayment.objects.create(
+            debt=debt, amount=1000, paid_on=date(2026, 12, 2), source="collection"
+        )
+        response = self.client.delete(f"/api/service-records/{service.id}/")
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(ServiceRecord.objects.filter(pk=service.id).exists())
+        self.assertTrue(PersonalDebt.objects.filter(pk=debt.id).exists())
+
+    def test_debt_payment_records_its_funding_source(self):
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, creditor="Fundi", category="fundi",
+            amount=20000, date_incurred=date(2026, 12, 1),
+        )
+        response = self.client.post(
+            f"/api/personal-debts/{debt.id}/pay/",
+            {"amount": 5000, "paid_on": "2026-12-03", "source": "owner_pocket"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        payment = debt.payments.get()
+        self.assertEqual(payment.source, "owner_pocket")
+        self.assertEqual(response.data["payments"][0]["source"], "owner_pocket")
+
+    def test_unpaid_government_payment_does_not_reduce_tra_debt(self):
+        create_tra_plan(self.vehicle, 2026, 40000)
+        debt = PersonalDebt.objects.filter(vehicle=self.vehicle, gov_type="tra").order_by("active_from").first()
+        response = self.client.post(
+            "/api/payment-records/",
+            {
+                "vehicle": self.vehicle.id,
+                "day": "2026-01-15",
+                "payment_type": "TRA",
+                "amount": 10000,
+                "is_paid": False,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        debt.refresh_from_db()
+        self.assertEqual(debt.paid_total, 0)
+
+    def test_insurance_edit_reconciles_generated_future_debt(self):
+        insurance = InsuranceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 1, 1),
+            insurance_type="Comprehensive", amount=10000, months=12,
+        )
+        debt = PersonalDebt.objects.get(source_insurance=insurance)
+        self.assertEqual(debt.amount, 10000)
+        insurance.amount = 15000
+        insurance.save(update_fields=["amount"])
+        debt.refresh_from_db()
+        self.assertEqual(debt.amount, 15000)
