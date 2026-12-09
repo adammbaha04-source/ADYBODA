@@ -231,7 +231,22 @@ class AccountingIntegrityTests(APITestCase):
         report = self.client.get("/api/reports/", {"from": "2026-12", "to": "2026-12"})
         self.assertEqual(report.status_code, 200)
         self.assertEqual(report.data["totals"]["other_payments"], 0)
+        self.assertEqual(report.data["totals"]["other_debt_expenses"], 10000)
+        self.assertEqual(report.data["totals"]["expenses"], 10000)
         self.assertEqual(report.data["budget_actuals"]["business"]["gov_tra"], 10000)
+
+    def test_fundi_debt_is_expense_when_incurred_not_when_repaid(self):
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, creditor="Fundi",
+            category="fundi", amount=7000, date_incurred=date(2026, 12, 1),
+        )
+        DebtPayment.objects.create(
+            debt=debt, amount=2000, paid_on=date(2026, 12, 5), source="collection",
+        )
+        report = self.client.get("/api/reports/", {"from": "2026-12", "to": "2026-12"})
+        self.assertEqual(report.status_code, 200)
+        self.assertEqual(report.data["totals"]["other_debt_expenses"], 7000)
+        self.assertEqual(report.data["budget_actuals"]["business"]["deni"], 2000)
 
     def test_adyai_payment_summary_separates_expenses_settlements_and_driver_repayments(self):
         debt = PersonalDebt.objects.create(
