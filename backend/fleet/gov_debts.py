@@ -148,6 +148,7 @@ def set_current_debt(debt, current_debt: int):
 # ------------------------------------------------------------------ signals
 
 @receiver(post_save, sender=PaymentRecord)
+@transaction.atomic
 def _payment_closes_debt(sender, instance, created, update_fields=None, **kwargs):
     # Kuthibitisha rekodi (confirmed_at) hakubadilishi madeni.
     if update_fields and not ({"amount", "day", "payment_type", "vehicle", "is_paid"} & set(update_fields)):
