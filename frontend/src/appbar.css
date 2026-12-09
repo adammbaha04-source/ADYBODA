@@ -58,4 +58,4 @@
 .ab-notify-row b{font-size:12px}
 .ab-notify-row p{margin:3px 0 0;color:var(--ink-3,#64748b);font-size:11px;overflow-wrap:anywhere}
 .ab-notify-row time{white-space:nowrap;color:var(--ink-3,#64748b);font-size:10px}
-@media(max-width:380px){.ab-actions{gap:6px}.ab-notify{width:38px}.ab-bell{width:38px;height:40px}.ab-notify-panel{right:-48px}}
+@media(max-width:380px){.ab-actions{gap:6px}.ab-notify{width:38px}.ab-bell{width:38px;height:40px}.ab-notify-panel{right:10px}}
