@@ -347,6 +347,10 @@ class ServiceRecordViewSet(_VehicleChildViewSet):
         with transaction.atomic():
             service = serializer.save()
             debt = PersonalDebt.objects.select_for_update().filter(source_service=service).first()
+            if debt and service.is_paid:
+                raise ValidationError({
+                    "is_paid": "Service hii ina deni lililounganishwa. Lipa deni kupitia Madeni Yangu; usibadilishe hali ya service."
+                })
             if debt:
                 paid = debt.paid_total
                 if service.total < paid:
@@ -356,6 +360,18 @@ class ServiceRecordViewSet(_VehicleChildViewSet):
                 debt.creditor = service.seller.strip() or "Muuzaji wa service"
                 debt.description = service.tool or "Service"
                 debt.save(update_fields=["amount", "date_incurred", "creditor", "description"])
+            elif not service.is_paid:
+                PersonalDebt.objects.create(
+                    owner=service.vehicle.owner,
+                    vehicle=service.vehicle,
+                    vehicle_plate=service.vehicle.name,
+                    category="service",
+                    creditor=service.seller.strip() or "Muuzaji wa service",
+                    description=service.tool or "Service",
+                    amount=service.total,
+                    date_incurred=service.day,
+                    source_service=service,
+                )
 
     def perform_destroy(self, instance):
         with transaction.atomic():
