@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.serializers import ValidationError
 from rest_framework.views import APIView
 
-from core.throttles import RegisterThrottle
+from core.throttles import LoginThrottle, RegisterThrottle
 from fleet.access import ScopedPermission, vehicles_for, role_of, membership_of
 from fleet.engine import plan_month, months_between
 from fleet.fees import makato_fee
@@ -774,7 +774,7 @@ def verify_google_id_token(token):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([RegisterThrottle])
+@throttle_classes([LoginThrottle])
 def google_owner_auth(request):
     """Google sign-in/registration for Owners only. Never links accounts by email alone."""
     if not settings.GOOGLE_CLIENT_ID:
