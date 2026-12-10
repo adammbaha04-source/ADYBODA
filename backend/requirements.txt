@@ -8,3 +8,4 @@ reportlab>=4.2
 boto3>=1.35
 django-cors-headers
 google-auth>=2.30,<3
+requests>=2.31,<3
