@@ -3,23 +3,27 @@ import { getToken, request } from "./api";
 export interface ReportTotalsV3 {
   target: number; collected: number; excess: number; new_debt: number; debt_payments: number;
   expenses: number; lost_days: number; theoretical_target: number; theoretical_days: number; working_days: number; lost_amount: number; personal: number; outstanding: number; profit: number;
-  service: number; tyres: number; insurance: number; other_payments: number;
+  service: number; tyres: number; insurance: number; other_payments: number; other_debt_expenses: number;
 }
 export interface ReportMonthV3 {
   month: string; target: number; collected: number; excess: number; new_debt: number; debt_payments: number;
   outstanding: number; expenses: number; lost_amount: number; lost_days: number; theoretical_target: number; theoretical_days: number; working_days: number; personal: number; profit: number;
-  service: number; tyres: number; insurance: number; other_payments: number;
+  service: number; tyres: number; insurance: number; other_payments: number; other_debt_expenses: number;
 }
 export interface ReportVehicleV3 {
   id: number; name: string; type: string; driver: string; working_days: number; daily_target: number;
   weekly_target: number; target: number; collected: number; excess: number; outstanding: number;
   new_debt: number; debt_payments: number; lost_days: number; lost_amount: number; service: number;
-  tyres: number; insurance: number; other_payments: number; expenses: number; profit: number;
+  tyres: number; insurance: number; other_payments: number; other_debt_expenses: number; expenses: number; profit: number;
   weeks: { number: number; amount: number }[]; week_count: number;
 }
 export interface PersonalCategory { code: string; label: string; amount: number; }
 export interface ReportV3 {
   from: string; to: string; vehicle_id: number | null; single_month: boolean;
+  budget_actuals: { business: Record<string, number>; personal: Record<string, number>; sources: Record<string, Record<string, number>> };
+  owner_liabilities: { as_of: string; total: number; by_category: Record<string, number> };
+  budget_comparison_available: boolean;
+  budget_plans: { month: string; scope: "business" | "personal"; category: string; amount: number }[];
   title: string; subtitle: string; totals: ReportTotalsV3; series: ReportMonthV3[];
   vehicles: ReportVehicleV3[]; personal_categories: PersonalCategory[];
   business_name: string; generated: string;

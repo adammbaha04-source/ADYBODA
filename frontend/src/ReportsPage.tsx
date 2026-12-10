@@ -305,18 +305,38 @@ export default function ReportsPage({
   const periodText = from === to ? monthLabel(from) : `${monthLabel(from)} – ${monthLabel(to)}`;
   const prevText = prev ? (prev.from === prev.to ? monthLabel(prev.from) : `${monthLabel(prev.from)} – ${monthLabel(prev.to)}`) : "";
 
-  const budgetAmount = (scope: BudgetPlan["scope"], category: string) =>
-    budgetPlans.filter((p) => p.scope === scope && p.category === category).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  const otherBusinessBudget = ["gov_tra", "gov_maegesho", "gov_wrong_parking", "gov_police", "deni", "mengineyo"]
-    .reduce((sum, category) => sum + budgetAmount("business", category), 0);
+  const budgetAmount = (scope: BudgetPlan["scope"], category: string) => {
+    // Business and personal budgets are owner-wide. Never compare them with one vehicle only.
+    if (!data?.budget_comparison_available) return 0;
+    return budgetPlans.filter((p) => p.scope === scope && p.category === category)
+      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  };
+  const paidAmount = (scope: "business" | "personal", category: string) =>
+    Number(data?.budget_actuals?.[scope]?.[category] ?? 0);
+  const personalCategoryLabels: Record<string, string> = {
+    binafsi: "Matumizi binafsi", chakula: "Chakula", ofisi: "Ofisi",
+    mgonjwa: "Mgonjwa", hospitali: "Hospitali", michango: "Michango",
+    vocha: "Vocha", umeme: "Umeme", maji: "Maji", mavazi: "Mavazi",
+    makato: "Makato", mengineyo: "Mengineyo",
+  };
+  const personalCategoryCodes = Array.from(new Set([
+    ...(data?.personal_categories ?? []).map((item) => item.code),
+    ...budgetPlans.filter((item) => item.scope === "personal").map((item) => item.category),
+  ]));
   const expCats = t ? [
-    { label: "Service", type: "Vehicle", amount: t.service, budget: budgetAmount("business", "service") },
-    { label: "Tyres", type: "Vehicle", amount: t.tyres, budget: budgetAmount("business", "tairi") },
-    { label: "Insurance", type: "Vehicle", amount: t.insurance, budget: budgetAmount("business", "bima") },
-    { label: "Other vehicle expenses", type: "Vehicle", amount: t.other_payments, budget: otherBusinessBudget },
-    ...(data?.personal_categories ?? []).map((item) => ({
-      label: `Personal expense: ${item.label}`, type: "Personal", amount: item.amount,
-      budget: budgetAmount("personal", item.code),
+    { label: "Service", type: "Vehicle", amount: paidAmount("business", "service"), budget: budgetAmount("business", "service") },
+    { label: "Tyres", type: "Vehicle", amount: paidAmount("business", "tairi"), budget: budgetAmount("business", "tairi") },
+    { label: "Insurance", type: "Vehicle", amount: paidAmount("business", "bima"), budget: budgetAmount("business", "bima") },
+    { label: "TRA", type: "Vehicle", amount: paidAmount("business", "gov_tra"), budget: budgetAmount("business", "gov_tra") },
+    { label: "Maegesho", type: "Vehicle", amount: paidAmount("business", "gov_maegesho"), budget: budgetAmount("business", "gov_maegesho") },
+    { label: "Wrong Parking Fine", type: "Vehicle", amount: paidAmount("business", "gov_wrong_parking"), budget: budgetAmount("business", "gov_wrong_parking") },
+    { label: "Police Fine", type: "Vehicle", amount: paidAmount("business", "gov_police"), budget: budgetAmount("business", "gov_police") },
+    { label: "Debt repayments", type: "Vehicle", amount: paidAmount("business", "deni"), budget: budgetAmount("business", "deni") },
+    { label: "Other business", type: "Vehicle", amount: paidAmount("business", "mengineyo"), budget: budgetAmount("business", "mengineyo") },
+    ...personalCategoryCodes.map((code) => ({
+      label: `Personal expense: ${personalCategoryLabels[code] ?? code}`,
+      type: "Personal", amount: paidAmount("personal", code),
+      budget: budgetAmount("personal", code),
     })),
   ].filter((item) => item.amount > 0 || item.budget > 0) : [];
   const expTotal = expCats.reduce((a, c) => a + c.amount, 0);
@@ -364,10 +384,10 @@ export default function ReportsPage({
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const head = ["Month", "Target", "Collected", "Excess", "New Debt", "Debt Payments", "Outstanding Debt",
-      "Days Lost", "Loss Amount", "Service", "Tyres", "Insurance", "Other Payments", "Vehicle Expenses",
+      "Days Lost", "Loss Amount", "Service", "Tyres", "Insurance", "Other Payments", "Other Debt Expenses", "Vehicle Expenses",
       "Personal Expenses", "Profit"];
     const rows = data.series.map((r) => [r.month, r.target, r.collected, r.excess, r.new_debt, r.debt_payments,
-      r.outstanding, r.lost_days, r.lost_amount, r.service, r.tyres, r.insurance, r.other_payments, r.expenses,
+      r.outstanding, r.lost_days, r.lost_amount, r.service, r.tyres, r.insurance, r.other_payments, r.other_debt_expenses, r.expenses,
       r.personal, r.profit]);
     const csv = "\ufeff" + [head, ...rows].map((r) => r.map(esc).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
@@ -546,6 +566,8 @@ export default function ReportsPage({
               <div className="v2-debt-tile red"><span className="v2-debt-ico">⚠️</span><span>Ending Debt</span><b>{tsh(t.outstanding)}</b>
                 <Trend cur={t.outstanding} prev={pt?.outstanding} upIsGood={false} />
                 <small>{pct(share(t.outstanding, t.target))} of target</small></div>
+              <div className="v2-debt-tile amber"><span className="v2-debt-ico">📌</span><span>Owner liabilities</span><b>{tsh(data.owner_liabilities.total)}</b>
+                <small>Current snapshot · {data.owner_liabilities.as_of}</small></div>
             </div>
           </Section>
 
@@ -564,7 +586,7 @@ export default function ReportsPage({
                 <Kpi label="Income" value={tsh(t.collected)} tone="green" />
               </div>
             </div>
-            <h3 className="rp-sub">Where the money went</h3>
+            <h3 className="rp-sub">Where cash was paid</h3>
             {expCats.length === 0 && <p className="rp-note">No expenses recorded for this period.</p>}
             {expCats.map((c) => (
               <Bar key={c.label} label={c.label} value={c.amount} max={expTotal} tone="orange"
@@ -694,6 +716,9 @@ export default function ReportsPage({
 
           {/* Expenses table */}
           <Section icon="🧾" title="Expenses table">
+            <p className="v2-note">Amount paid inaonyesha fedha zilizotoka. Faida hutumia gharama zilizotambuliwa wakati huduma au tozo ilipotokea; kulipa deni lililotambuliwa awali hakupunguzi faida mara ya pili.</p>
+            {data?.budget_comparison_available && <p className="v2-note">Madeni yasiyohusishwa na gari yamejumuishwa kwenye jumla ya biashara, lakini hayagawiwi kwenye mstari wa gari moja.</p>}
+            {data && !data.budget_comparison_available && <p className="v2-note">Bajeti imepangwa kwa biashara nzima, kwa hiyo haionyeshwi kwenye ripoti ya chombo kimoja. Kiasi kilicholipwa na asilimia ya makusanyo vinatumia chombo na kipindi ulichochagua.</p>}
             <div className="v2-scroll">
               <table className="v2-table v2-etable rp-expense-budget-table">
                 <thead><tr>

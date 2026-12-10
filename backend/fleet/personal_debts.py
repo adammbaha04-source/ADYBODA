@@ -53,9 +53,16 @@ class PersonalDebt(models.Model):
     active_from = models.DateField(null=True, blank=True)
     daily_rate = models.PositiveIntegerField(null=True, blank=True)
     accrue_from = models.DateField(null=True, blank=True)
-    allow_partial = models.BooleanField(default=True)
+    allow_partial = models.BooleanField(default=False)
     source_insurance = models.ForeignKey(
         "fleet.InsuranceRecord",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="generated_debts",
+    )
+    source_service = models.ForeignKey(
+        "fleet.ServiceRecord",
         on_delete=models.CASCADE,
         null=True,
         blank=True,
@@ -106,12 +113,20 @@ class PersonalDebt(models.Model):
 
 
 class DebtPayment(models.Model):
+    SOURCE_CHOICES = [
+        ("collection", "Business collection"),
+        ("owner_pocket", "Owner pocket"),
+        ("other", "Other source"),
+        ("unspecified", "Unspecified"),
+    ]
+
     debt = models.ForeignKey(
         PersonalDebt, on_delete=models.CASCADE, related_name="payments"
     )
     amount = models.PositiveIntegerField("Kiasi kilicholipwa (TSh)")
     paid_on = models.DateField("Tarehe ya malipo")
     note = models.CharField("Maelezo", max_length=255, blank=True)
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default="unspecified")
     created_at = models.DateTimeField(auto_now_add=True)
 
     # Viungo vya malipo yaliyotoka kwenye fomu ya Payment au Insurance (migration 0018_government_debts)

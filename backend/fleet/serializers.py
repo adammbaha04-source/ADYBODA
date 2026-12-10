@@ -128,8 +128,23 @@ class ServiceRecordSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ServiceRecord
-        fields = ["id", "vehicle", "day", "tool", "count", "unit_price", "seller", "note", "total"]
+        fields = ["id", "vehicle", "day", "tool", "count", "unit_price", "seller", "note", "is_paid", "total"]
         read_only_fields = ["vehicle"]
+
+    def validate_is_paid(self, value):
+        if self.instance is not None and value != self.instance.is_paid:
+            raise serializers.ValidationError("Hali ya malipo ya service haiwezi kubadilishwa baada ya kuhifadhiwa.")
+        return value
+
+    def validate(self, attrs):
+        count = attrs.get("count", getattr(self.instance, "count", 1))
+        unit_price = attrs.get("unit_price", getattr(self.instance, "unit_price", 0))
+        is_paid = attrs.get("is_paid", getattr(self.instance, "is_paid", True))
+        if count <= 0:
+            raise serializers.ValidationError({"count": "Idadi lazima iwe zaidi ya sifuri."})
+        if not is_paid and count * unit_price <= 0:
+            raise serializers.ValidationError({"unit_price": "Service isiyolipwa lazima iwe na thamani zaidi ya sifuri."})
+        return attrs
 
 
 class TyreRecordSerializer(serializers.ModelSerializer):

@@ -10,6 +10,7 @@ interface Payment {
   amount: number;
   paid_on: string;
   note: string;
+  source: "collection" | "owner_pocket" | "other" | "unspecified";
 }
 
 interface Debt {
@@ -45,7 +46,7 @@ interface VehicleOpt {
   name: string;
 }
 
-type Body = Record<string, string | number | null>;
+type Body = Record<string, string | number | boolean | null>;
 
 interface Props {
   /** Shown above the title on the category list only (e.g. the Debt tab navigation). */
@@ -83,7 +84,7 @@ const GOV_HINTS: Record<string, string> = {
   maegesho:
     "Ushuru wa kawaida ni TSh 500 kwa siku. Si kila siku unatozwa, kwa hiyo andika deni halisi ulilolikuta ili mfumo uanze sawa. Unaweza kulisahihisha wakati wowote.",
   bima: "Deni la bima hutengenezwa lenyewe ukiweka Insurance kwenye gari. Tumia hapa kama bima imeshaisha tayari.",
-  wrong_parking: "Malipo yoyote yanakubaliwa, hata kwa awamu.",
+  wrong_parking: "Kwa kawaida faini hii hulipwa lote kwa mara moja.",
   police: "Faini ya police kawaida hulipwa papo hapo. Weka deni hapa ikitokea tu.",
 };
 
@@ -371,11 +372,12 @@ function PayModal({
 }: {
   debt: Debt;
   onClose: () => void;
-  onSubmit: (body: { amount: number; paid_on: string; note: string }) => Promise<void>;
+  onSubmit: (body: { amount: number; paid_on: string; note: string; source: "collection" | "owner_pocket" | "other" }) => Promise<void>;
 }) {
   const [amount, setAmount] = useState(String(debt.balance));
   const [paidOn, setPaidOn] = useState(today());
   const [note, setNote] = useState("");
+  const [source, setSource] = useState<"collection" | "owner_pocket" | "other">("collection");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -383,7 +385,7 @@ function PayModal({
     setErr("");
     setBusy(true);
     try {
-      await onSubmit({ amount: Number(amount), paid_on: paidOn, note });
+      await onSubmit({ amount: Number(amount), paid_on: paidOn, note, source });
     } catch (e) {
       setErr(errorText(e));
     } finally {
@@ -401,6 +403,14 @@ function PayModal({
       <label>
         Tarehe ya malipo
         <input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+      </label>
+      <label>
+        Chanzo cha fedha
+        <select value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
+          <option value="collection">Makusanyo ya biashara</option>
+          <option value="owner_pocket">Mfukoni mwa mmiliki</option>
+          <option value="other">Chanzo kingine</option>
+        </select>
       </label>
       <label>
         Maelezo
@@ -526,6 +536,7 @@ function AddModal({
           vehicle: vehicleId ? Number(vehicleId) : null,
           vehicle_plate: vehicleId ? "" : vehiclePlate.trim(),
           gov_type: govType,
+          allow_partial: !isGov || kind.name === "Maegesho",
           description: description.trim(),
           amount: Number(amount),
           date_incurred: dateIncurred,

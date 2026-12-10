@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import decorators, serializers, viewsets
 from rest_framework.permissions import BasePermission
@@ -25,8 +26,8 @@ class OwnerOnly(BasePermission):
 class DebtPaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = DebtPayment
-        fields = ["id", "amount", "paid_on", "note", "created_at"]
-        read_only_fields = ["id", "created_at"]
+        fields = ["id", "amount", "paid_on", "note", "source", "payment_record", "insurance_record", "created_at"]
+        read_only_fields = ["id", "payment_record", "insurance_record", "created_at"]
 
     def validate_amount(self, value):
         if value <= 0:
@@ -76,6 +77,11 @@ class PersonalDebtSerializer(serializers.ModelSerializer):
     def validate_amount(self, value):
         if value <= 0:
             raise serializers.ValidationError("Kiasi lazima kiwe zaidi ya 0.")
+        if self.instance is not None:
+            if self.instance.source_service_id or self.instance.source_insurance_id or self.instance.daily_rate:
+                raise serializers.ValidationError("Deni hili linahusishwa na rekodi nyingine. Hariri rekodi yake ya chanzo.")
+            if value < self.instance.paid_total:
+                raise serializers.ValidationError("Kiasi cha deni hakiwezi kuwa chini ya malipo yaliyokwisha fanyika.")
         return value
 
     def validate_vehicle(self, value):
@@ -113,6 +119,27 @@ class PersonalDebtViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            locked = PersonalDebt.objects.select_for_update().get(
+                pk=serializer.instance.pk, owner=self.request.user
+            )
+            if "amount" in serializer.validated_data and serializer.validated_data["amount"] < locked.paid_total:
+                raise serializers.ValidationError({"amount": "Kiasi hakiwezi kuwa chini ya malipo yaliyokwisha fanyika."})
+            serializer.instance = locked
+            serializer.save()
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            locked = PersonalDebt.objects.select_for_update().get(
+                pk=instance.pk, owner=self.request.user
+            )
+            if locked.payments.exists():
+                raise serializers.ValidationError("Deni hili lina historia ya malipo. Haliwezi kufutwa.")
+            if locked.source_service_id or locked.source_insurance_id:
+                raise serializers.ValidationError("Deni hili limetokana na rekodi nyingine. Futa au rekebisha rekodi yake ya chanzo.")
+            locked.delete()
+
     @decorators.action(detail=True, methods=["post"])
     def pay(self, request, pk=None):
         debt = self.get_object()
@@ -120,13 +147,29 @@ class PersonalDebtViewSet(viewsets.ModelViewSet):
         payment.is_valid(raise_exception=True)
         amount = payment.validated_data["amount"]
 
-        if amount > debt.balance:
-            return Response(
-                {"detail": f"Kiasi kikubwa kuliko deni lililobaki (TSh {debt.balance:,})."},
-                status=400,
+        # Lock the debt row while checking its current balance and recording payment.
+        # This prevents two simultaneous partial payments from both spending the same balance.
+        with transaction.atomic():
+            locked_debt = (
+                PersonalDebt.objects.select_for_update()
+                .get(pk=debt.pk, owner=request.user)
             )
+            current_balance = locked_debt.balance
+            if amount > current_balance:
+                return Response(
+                    {"detail": f"Kiasi kikubwa kuliko deni lililobaki (TSh {current_balance:,})."},
+                    status=400,
+                )
+            # allow_partial is a government-liability rule only. Owner service/fundi/other
+            # debts remain payable in installments even if this flag is false.
+            if locked_debt.category == "serikali" and not locked_debt.allow_partial and amount != current_balance:
+                return Response(
+                    {"detail": f"Deni hili la serikali linahitaji malipo kamili ya TSh {current_balance:,}."},
+                    status=400,
+                )
 
-        payment.save(debt=debt)
+            payment.save(debt=locked_debt)
+
         # Pakia upya ili orodha ya malipo iwe ya sasa.
         fresh = self.get_queryset().get(pk=debt.pk)
         return Response(self.get_serializer(fresh).data, status=201)

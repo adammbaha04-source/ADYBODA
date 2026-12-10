@@ -2,6 +2,7 @@ import datetime as _dt
 import re
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -23,7 +24,8 @@ from fleet.models import (
     PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord, PersonalExpense,
     Membership, UserProfile, Challenge, BudgetPlan,
 )
-from fleet.reports import build_report
+from fleet.personal_debts import PersonalDebt, DebtPayment
+from fleet.reports import build_report, build_budget_actuals
 from fleet.serializers import (
     VehicleSerializer, DriverPeriodSerializer, ReturnSerializer, LostDaysSerializer,
     ManualLedgerEntrySerializer, PaymentRecordSerializer, ServiceRecordSerializer,
@@ -324,6 +326,60 @@ class ServiceRecordViewSet(_VehicleChildViewSet):
     model = ServiceRecord
     serializer_class = ServiceRecordSerializer
 
+    def perform_create(self, serializer):
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        with transaction.atomic():
+            service = serializer.save(vehicle=vehicle)
+            if not service.is_paid:
+                PersonalDebt.objects.create(
+                    owner=vehicle.owner,
+                    vehicle=vehicle,
+                    vehicle_plate=vehicle.name,
+                    category="service",
+                    creditor=service.seller.strip() or "Muuzaji wa service",
+                    description=service.tool or "Service",
+                    amount=service.total,
+                    date_incurred=service.day,
+                    source_service=service,
+                )
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            service = serializer.save()
+            debt = PersonalDebt.objects.select_for_update().filter(source_service=service).first()
+            if debt and service.is_paid:
+                raise ValidationError({
+                    "is_paid": "Service hii ina deni lililounganishwa. Lipa deni kupitia Madeni Yangu; usibadilishe hali ya service."
+                })
+            if debt:
+                paid = debt.paid_total
+                if service.total < paid:
+                    raise ValidationError({"unit_price": "Jumla mpya haiwezi kuwa chini ya kiasi kilichokwisha lipwa."})
+                debt.amount = service.total
+                debt.date_incurred = service.day
+                debt.creditor = service.seller.strip() or "Muuzaji wa service"
+                debt.description = service.tool or "Service"
+                debt.save(update_fields=["amount", "date_incurred", "creditor", "description"])
+            elif not service.is_paid:
+                PersonalDebt.objects.create(
+                    owner=service.vehicle.owner,
+                    vehicle=service.vehicle,
+                    vehicle_plate=service.vehicle.name,
+                    category="service",
+                    creditor=service.seller.strip() or "Muuzaji wa service",
+                    description=service.tool or "Service",
+                    amount=service.total,
+                    date_incurred=service.day,
+                    source_service=service,
+                )
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            debts = list(PersonalDebt.objects.select_for_update().filter(source_service=instance))
+            if any(debt.payments.exists() for debt in debts):
+                raise ValidationError("Service hii ina historia ya malipo ya deni. Haiwezi kufutwa ili kulinda historia ya fedha.")
+            instance.delete()
+
 
 class TyreRecordViewSet(_VehicleChildViewSet):
     model = TyreRecord
@@ -333,6 +389,19 @@ class TyreRecordViewSet(_VehicleChildViewSet):
 class InsuranceRecordViewSet(_VehicleChildViewSet):
     model = InsuranceRecord
     serializer_class = InsuranceRecordSerializer
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            payment_debt_ids = list(
+                DebtPayment.objects.filter(insurance_record=instance).values_list("debt_id", flat=True)
+            )
+            generated = list(PersonalDebt.objects.select_for_update().filter(source_insurance=instance))
+            if payment_debt_ids:
+                list(PersonalDebt.objects.select_for_update().filter(pk__in=payment_debt_ids))
+                raise ValidationError("Bima hii imetumika kulipa deni. Haiwezi kufutwa ili kulinda historia ya malipo.")
+            if any(debt.payments.exists() for debt in generated):
+                raise ValidationError("Bima hii ina deni lenye historia ya malipo. Haiwezi kufutwa.")
+            instance.delete()
 
 
 # ---------------------------------------------------------------- owner-only money views
@@ -431,7 +500,8 @@ class ExpenseSummaryView(APIView):
         service = sum(s.count * s.unit_price for s in ServiceRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m))
         tairi = TyreRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
         bima = InsuranceRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
-        malipo = PaymentRecord.objects.filter(vehicle__in=vehicles, day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
+        paid_actuals = build_budget_actuals(owner, month, month)
+        malipo = sum(paid_actuals["business"].values())
         deni = ManualLedgerEntry.objects.filter(vehicle__in=vehicles, kind="MANUAL_DEBT", day__year=y, day__month=m).aggregate(t=Sum("amount"))["t"] or 0
         total = sum(cats.values())
         return Response({"month": month, "categories": cats, "vehicle": {

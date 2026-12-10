@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase
 from rest_framework.test import APITestCase
 from fleet.fees import makato_fee
-from fleet.models import Vehicle, ServiceRecord
+from fleet.models import Vehicle, ServiceRecord, PaymentRecord
 
 User = get_user_model()
 
@@ -46,6 +46,14 @@ class ExpenseApiTests(APITestCase):
         ServiceRecord.objects.create(vehicle=v, day=date(2026, 10, 2), tool="Oil", count=2, unit_price=3000)
         r = self.client.get("/api/expense-summary/", {"month": "2026-10"})
         self.assertEqual(r.data["vehicle"]["service"], 6000)
+
+    def test_driver_debt_repayment_is_not_counted_as_owner_expense_payment(self):
+        v = Vehicle.objects.create(owner=self.owner, name="T10", daily_target=16000, working_days_count=6)
+        PaymentRecord.objects.create(vehicle=v, day=date(2026, 10, 4), payment_type="TRA", amount=2000)
+        PaymentRecord.objects.create(vehicle=v, day=date(2026, 10, 5), payment_type="debt_payment", amount=9000)
+        r = self.client.get("/api/expense-summary/", {"month": "2026-10"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["vehicle"]["malipo"], 2000)
 
     def test_other_owner_cannot_see_expenses(self):
         self.client.post("/api/personal-expenses/", {"day": "2026-10-03", "category": "ofisi", "amount": 700}, format="json")

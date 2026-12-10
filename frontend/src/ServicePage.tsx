@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { createService, deleteRecord, listServices, request } from "./api";
+import { createService, deleteRecord, listServices } from "./api";
 import { monthLabel, todayYMD, tsh } from "./format";
 import { Bar, Pie, type Slice } from "./Charts";
 import type { ServiceRecord, Vehicle } from "./types";
@@ -95,25 +95,11 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
       // 1. Rekodi service kwa kila chombo
       await Promise.all(targets.map((v) => createService(v.id, {
         day, tool: tool.trim(), count: qty, unit_price: unitPrice,
-        seller: seller.trim(), note: note.trim(),
+        seller: seller.trim(), note: note.trim(), is_paid: paid,
       })));
-      // 2. Haijalipwa: deni linaingia Madeni Yangu, kwa kila chombo
-      if (!paid) {
-        await Promise.all(targets.map((v) => request("/personal-debts/", {
-          method: "POST",
-          body: JSON.stringify({
-            creditor: seller.trim() || "Muuzaji (haijajazwa)",
-            vehicle_plate: v.name,
-            category: "service",
-            description: tool.trim(),
-            amount: qty * unitPrice,
-            date_incurred: day,
-          }),
-        })));
-      }
       setNotice(
         (chombo === "ALL" ? "Service imehifadhiwa kwa vyombo vyote." : "Service imehifadhiwa.") +
-        (paid ? "" : " Deni limerekodiwa kwenye Madeni Yangu.")
+        (paid ? "" : " Deni limeundwa moja kwa moja kwenye Madeni Yangu.")
       );
       setTool(""); setUnit(""); setSeller(""); setNote(""); setCount("1");
       setAdding(false);
@@ -222,7 +208,7 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
                       else { setRecordSort(key); setSortDirection(key === "day" || key === "total" ? "desc" : "asc"); }
                     }}>{label}{recordSort === key ? (sortDirection === "asc" ? " ↑" : " ↓") : " ↕"}</button></th>
                   ))}
-                  <th>Idadi</th><th>Muuzaji</th><th>Hatua</th>
+                  <th>Idadi</th><th>Muuzaji</th><th>Malipo</th><th>Hatua</th>
                 </tr></thead>
                 <tbody>{visibleRows.map((r) => (
                   <tr key={`${r.vehicleId}-${r.id}`}>
@@ -232,6 +218,7 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
                     <td data-label="Jumla"><b className="blue">{tsh(r.total)}</b></td>
                     <td data-label="Idadi">{r.count}</td>
                     <td data-label="Muuzaji">{r.seller || "—"}</td>
+                    <td data-label="Malipo"><b className={r.is_paid ? "green" : "red"}>{r.is_paid ? "Imelipwa" : "Haijalipwa"}</b></td>
                     <td data-label="Hatua"><button className="danger" onClick={() => remove(r)}>Futa</button></td>
                   </tr>
                 ))}</tbody>
