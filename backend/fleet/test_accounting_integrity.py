@@ -42,7 +42,7 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(debt.category, "service")
         self.assertEqual(debt.vehicle, self.vehicle)
 
-    def test_marking_paid_service_as_unpaid_creates_linked_debt(self):
+    def test_service_payment_status_cannot_be_changed_after_creation(self):
         service = ServiceRecord.objects.create(
             vehicle=self.vehicle, day=date(2026, 12, 1), tool="Oil",
             count=1, unit_price=5000, is_paid=True,
@@ -52,11 +52,10 @@ class AccountingIntegrityTests(APITestCase):
             {"is_paid": False},
             format="json",
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 400)
         service.refresh_from_db()
-        self.assertFalse(service.is_paid)
-        debt = PersonalDebt.objects.get(source_service=service)
-        self.assertEqual(debt.amount, 5000)
+        self.assertTrue(service.is_paid)
+        self.assertFalse(PersonalDebt.objects.filter(source_service=service).exists())
 
     def test_service_with_linked_debt_cannot_be_marked_paid_manually(self):
         service = ServiceRecord.objects.create(
