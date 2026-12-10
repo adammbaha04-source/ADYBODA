@@ -1,6 +1,22 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, isNetworkError, login, registerOwner } from "./api";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ApiError, isNetworkError, login, registerOwner, googleOwnerAuth } from "./api";
 import "./login.css";
+
+const GOOGLE_CLIENT_ID = ((import.meta as unknown as { env?: { VITE_GOOGLE_CLIENT_ID?: string } }).env?.VITE_GOOGLE_CLIENT_ID ?? "").trim();
+
+type GoogleCredentialResponse = { credential: string };
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: { client_id: string; callback: (response: GoogleCredentialResponse) => void }) => void;
+          renderButton: (parent: HTMLElement, options: Record<string, string | number | boolean>) => void;
+        };
+      };
+    };
+  }
+}
 
 function Icon({ children }: { children: ReactNode }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
@@ -41,6 +57,35 @@ export default function Login({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [googleCredential, setGoogleCredential] = useState("");
+  const [googleFullName, setGoogleFullName] = useState("");
+  const googleButtonRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (mode !== "login" || googleCredential || !GOOGLE_CLIENT_ID) return;
+    let cancelled = false;
+    const renderGoogleButton = () => {
+      const googleId = window.google?.accounts?.id;
+      const target = googleButtonRef.current;
+      if (cancelled || !googleId || !target) return;
+      target.innerHTML = "";
+      googleId.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => { void handleGoogleCredential(response.credential); },
+      });
+      googleId.renderButton(target, {
+        type: "standard", theme: "outline", size: "large",
+        text: "continue_with", shape: "pill", width: Math.min(320, target.clientWidth || 320),
+      });
+    };
+    if (window.google?.accounts?.id) {
+      renderGoogleButton();
+    } else {
+      const script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+      script?.addEventListener("load", renderGoogleButton, { once: true });
+    }
+    return () => { cancelled = true; };
+  }, [mode, googleCredential]);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -53,6 +98,41 @@ export default function Login({ onDone }: { onDone: () => void }) {
   const [rConfirm, setRConfirm] = useState("");
 
   function switchMode(m: "login" | "register") { setMode(m); setError(""); }
+
+  async function handleGoogleCredential(credential: string) {
+    setBusy(true); setError("");
+    try {
+      const result = await googleOwnerAuth(credential);
+      if (result.needs_onboarding) {
+        setGoogleCredential(credential);
+        setGoogleFullName(result.full_name || "");
+        setBusiness("");
+        setPhone("");
+        setError("");
+        return;
+      }
+      onDone();
+    } catch (err) {
+      setError((err as Error).message || "Google Sign-In haikukamilika.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function completeGoogleRegistration(e: FormEvent) {
+    e.preventDefault();
+    if (!googleCredential) return;
+    setBusy(true); setError("");
+    try {
+      await googleOwnerAuth(googleCredential, { business_name: business.trim(), phone: phone.trim() });
+      setGoogleCredential("");
+      onDone();
+    } catch (err) {
+      setError((err as Error).message || "Usajili wa Google haukukamilika.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function doLogin(e: FormEvent) {
     e.preventDefault();
@@ -87,12 +167,22 @@ export default function Login({ onDone }: { onDone: () => void }) {
           <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "on" : ""} onClick={() => switchMode("register")}><TabChart /><span>Jisajili</span></button>
         </div>
 
-        {mode === "login" ? (
+        {googleCredential ? (
+          <form onSubmit={completeGoogleRegistration} className="lg-form">
+            <p className="lg-note">Karibu {googleFullName || "Owner"}! Thibitisha taarifa za biashara yako ili kumalizia usajili.</p>
+            <label className="lg-field"><span className="lg-input"><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Jina la biashara" aria-label="Jina la biashara" required /></span></label>
+            <label className="lg-field"><span className="lg-input"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Namba ya simu" aria-label="Namba ya simu" inputMode="tel" autoComplete="tel" required /></span></label>
+            {error && <p className="lg-error" role="alert">{error}</p>}
+            <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inatengeneza akaunti..." : "Kamilisha usajili"}</span>{!busy && <ArrowRight />}</button>
+            <p className="lg-switch"><button type="button" className="lg-link" onClick={() => { setGoogleCredential(""); setMode("login"); setError(""); }}>Ghairi</button></p>
+          </form>
+        ) : mode === "login" ? (
           <form onSubmit={doLogin} className="lg-form">
             <label className="lg-field"><span className="lg-input"><MailIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Email au jina la mtumiaji" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
             <PasswordInput label="Nenosiri" value={password} onChange={setPassword} autoComplete="current-password" />
             {error && <p className="lg-error" role="alert">{error}</p>}
             <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inaingia..." : "Ingia"}</span>{!busy && <ArrowRight />}</button>
+            {GOOGLE_CLIENT_ID && <div className="lg-google-section"><span className="lg-google-divider">AU ENDELEA KWA</span><div className="lg-google-button" ref={googleButtonRef} /><p>Google Sign-In inaruhusiwa kwa Owner pekee.</p></div>}
             <p className="lg-switch">Huna akaunti?{" "}<button type="button" className="lg-link" onClick={() => switchMode("register")}>Jisajili sasa</button></p>
           </form>
         ) : (
