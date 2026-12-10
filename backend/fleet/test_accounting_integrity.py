@@ -42,6 +42,43 @@ class AccountingIntegrityTests(APITestCase):
         self.assertEqual(debt.category, "service")
         self.assertEqual(debt.vehicle, self.vehicle)
 
+    def test_marking_paid_service_as_unpaid_creates_linked_debt(self):
+        service = ServiceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 1), tool="Oil",
+            count=1, unit_price=5000, is_paid=True,
+        )
+        response = self.client.patch(
+            f"/api/service-records/{service.id}/",
+            {"is_paid": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        service.refresh_from_db()
+        self.assertFalse(service.is_paid)
+        debt = PersonalDebt.objects.get(source_service=service)
+        self.assertEqual(debt.amount, 5000)
+
+    def test_service_with_linked_debt_cannot_be_marked_paid_manually(self):
+        service = ServiceRecord.objects.create(
+            vehicle=self.vehicle, day=date(2026, 12, 1), tool="Oil",
+            count=1, unit_price=5000, is_paid=False,
+        )
+        debt = PersonalDebt.objects.create(
+            owner=self.owner, vehicle=self.vehicle, vehicle_plate=self.vehicle.name,
+            creditor="Fundi", category="service", amount=5000,
+            date_incurred=service.day, source_service=service,
+        )
+        response = self.client.patch(
+            f"/api/service-records/{service.id}/",
+            {"is_paid": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        service.refresh_from_db()
+        debt.refresh_from_db()
+        self.assertFalse(service.is_paid)
+        self.assertEqual(debt.balance, 5000)
+
     def test_service_debt_updates_with_service_and_preserves_paid_balance(self):
         service = ServiceRecord.objects.create(
             vehicle=self.vehicle, day=date(2026, 12, 1), tool="Brake",
