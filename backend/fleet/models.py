@@ -295,3 +295,14 @@ class MaintenanceSchedule(models.Model):
 
     def __str__(self):
         return f"{self.vehicle.name}: {self.title} ({self.scheduled_date})"
+
+
+class GoogleIdentity(models.Model):
+    """Verified Google subject linked to one Owner account; email is not the identity key."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="google_identity")
+    google_sub = models.CharField(max_length=255, unique=True, db_index=True)
+    email = models.EmailField(max_length=254)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Google identity for {self.user.username}"
