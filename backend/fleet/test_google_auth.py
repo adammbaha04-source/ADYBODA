@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
-from fleet.models import GoogleIdentity, UserProfile
+from fleet.models import GoogleIdentity
 
 User = get_user_model()
 
