@@ -1,8 +1,9 @@
 import datetime as _dt
 import re
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -15,14 +16,14 @@ from rest_framework.response import Response
 from rest_framework.serializers import ValidationError
 from rest_framework.views import APIView
 
-from core.throttles import RegisterThrottle
+from core.throttles import LoginThrottle, RegisterThrottle
 from fleet.access import ScopedPermission, vehicles_for, role_of, membership_of
 from fleet.engine import plan_month, months_between
 from fleet.fees import makato_fee
 from fleet.models import (
     Vehicle, WeekSetting, DriverPeriod, Return, LostDays, ManualLedgerEntry,
     PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord, PersonalExpense,
-    Membership, UserProfile, Challenge, BudgetPlan,
+    Membership, UserProfile, Challenge, BudgetPlan, GoogleIdentity,
 )
 from fleet.personal_debts import PersonalDebt, DebtPayment
 from fleet.reports import build_report, build_budget_actuals
@@ -759,6 +760,81 @@ def register_owner(request):
     UserProfile.objects.create(user=user, full_name=str(d["full_name"])[:120],
                                business_name=str(d["business_name"])[:120], phone=str(d["phone"])[:20])
     token, _ = Token.objects.get_or_create(user=user)
+    return Response({"token": token.key, "username": user.username}, status=201)
+
+
+
+def verify_google_id_token(token):
+    """Verify signature, issuer, expiry and audience using Google's maintained library."""
+    from google.auth.transport.requests import Request as GoogleRequest
+    from google.oauth2.id_token import verify_oauth2_token
+    return verify_oauth2_token(token, GoogleRequest(), settings.GOOGLE_CLIENT_ID)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
+def google_owner_auth(request):
+    """Google sign-in/registration for Owners only. Never links accounts by email alone."""
+    if not settings.GOOGLE_CLIENT_ID:
+        return Response({"detail": "Google Sign-In haijasanidiwa kwenye seva."}, status=503)
+
+    credential = str(request.data.get("id_token") or "").strip()
+    if not credential or len(credential) > 10000:
+        return Response({"detail": "Google credential haipo au si sahihi."}, status=400)
+
+    try:
+        claims = verify_google_id_token(credential)
+    except Exception:
+        return Response({"detail": "Google token si sahihi au muda wake umeisha. Jaribu tena."}, status=401)
+
+    email = str(claims.get("email") or "").strip().lower()
+    google_sub = str(claims.get("sub") or "").strip()
+    full_name = str(claims.get("name") or "").strip()[:120]
+    if claims.get("email_verified") is not True or not email or not google_sub:
+        return Response({"detail": "Google account lazima iwe na email iliyothibitishwa."}, status=403)
+
+    identity = GoogleIdentity.objects.select_related("user").filter(google_sub=google_sub).first()
+    if identity:
+        if Membership.objects.filter(user=identity.user).exists():
+            return Response({"detail": "Google Sign-In inaruhusiwa kwa Owner pekee."}, status=403)
+        token, _ = Token.objects.get_or_create(user=identity.user)
+        return Response({"token": token.key, "username": identity.user.username})
+
+    User = get_user_model()
+    if User.objects.filter(username__iexact=email).exists() or User.objects.filter(email__iexact=email).exists():
+        return Response(
+            {"detail": "Email hii tayari ina akaunti. Ingia kwa username na nenosiri la akaunti hiyo; hatuunganishi akaunti kwa email pekee."},
+            status=409,
+        )
+
+    business_name = str(request.data.get("business_name") or "").strip()
+    phone = str(request.data.get("phone") or "").strip()
+    if not business_name or not phone:
+        return Response({
+            "needs_onboarding": True,
+            "email": email,
+            "full_name": full_name,
+        }, status=200)
+    if len(business_name) > 120 or len(phone) > 20:
+        return Response({"detail": "Jina la biashara au namba ya simu ni ndefu sana."}, status=400)
+
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(username=email, email=email)
+            if full_name:
+                user.first_name = full_name[:150]
+                user.save(update_fields=["first_name"])
+            UserProfile.objects.create(
+                user=user, full_name=full_name, business_name=business_name, phone=phone
+            )
+            GoogleIdentity.objects.create(user=user, google_sub=google_sub, email=email)
+            token, _ = Token.objects.get_or_create(user=user)
+    except IntegrityError:
+        return Response(
+            {"detail": "Akaunti hii imeundwa tayari au email imetumika. Jaribu kuingia tena."},
+            status=409,
+        )
     return Response({"token": token.key, "username": user.username}, status=201)
 
 

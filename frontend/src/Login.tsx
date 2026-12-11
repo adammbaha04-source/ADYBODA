@@ -65,7 +65,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
 
   async function handleGoogle(idToken: string) {
     setBusy(true); setError("");
-    try { await loginWithGoogle(idToken); onDone(); }
+    try { await loginWithGoogle(idToken, mode === "register" ? { business_name: business.trim(), phone: phone.trim() } : undefined); onDone(); }
     catch (err) { setError((err as Error).message || "Kuingia kwa Google kumeshindikana."); }
     finally { setBusy(false); }
   }
@@ -118,11 +118,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
           </form>
         )}
 
-        {mode === "login" && (
-          <>
-            <GoogleSignInButton onCredential={handleGoogle} />
-          </>
-        )}
+        <GoogleSignInButton onCredential={handleGoogle} />
       </main>
       <footer className="lg-footer"><h2 className="sr-only">Ripoti za mapato, usalama wa juu, usimamizi wa timu, msaada mara moja</h2></footer>
     </div>
