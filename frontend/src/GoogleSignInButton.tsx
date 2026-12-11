@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+// Sawa na api.ts: cast inazuia kosa la TS2339 wakati wa `tsc --noEmit`
+const GOOGLE_CLIENT_ID =
+  (import.meta as unknown as { env?: { VITE_GOOGLE_CLIENT_ID?: string } }).env
+    ?.VITE_GOOGLE_CLIENT_ID;
 
 type Props = { onCredential: (idToken: string) => void };
 
