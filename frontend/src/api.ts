@@ -262,6 +262,16 @@ export async function registerOwner(body: { full_name: string; business_name: st
   localStorage.setItem(TOKEN_KEY, data.token);
 }
 
+// ---- Google sign-in ----
+// Inatuma ID token kutoka Google kwenda backend, inapokea token ya DRF ya kawaida.
+export async function loginWithGoogle(idToken: string): Promise<void> {
+  const data = await request<{ token: string }>("/auth/google/", {
+    method: "POST",
+    body: JSON.stringify({ id_token: idToken }),
+  });
+  localStorage.setItem(TOKEN_KEY, data.token);
+}
+
 export interface WeekPlan { week_number: number; start: string; end: string; active_days: number[]; manual_target: number | null; auto_target: number; target: number; lost_days: number; in_income_period: boolean; note?: string; }
 export const getWeekPlan = (vehicleId: number, month: string) => request<{ month: string; weeks: WeekPlan[] }>(`/vehicles/${vehicleId}/week-plan/?month=${month}`);
 export const saveWeekPlan = (vehicleId: number, body: { month: string; week_number: number; active_days?: number[] | null; target?: number | null; start_date?: string | null; end_date?: string | null; note?: string | null; }) => request<{ month: string; weeks: WeekPlan[] }>(`/vehicles/${vehicleId}/week-plan/`, { method: "POST", body: JSON.stringify(body) });

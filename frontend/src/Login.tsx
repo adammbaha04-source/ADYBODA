@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, isNetworkError, login, registerOwner } from "./api";
+import { ApiError, isNetworkError, login, loginWithGoogle, registerOwner } from "./api";
+import GoogleSignInButton from "./GoogleSignInButton";
 import "./login.css";
 
 function Icon({ children }: { children: ReactNode }) {
@@ -62,6 +63,13 @@ export default function Login({ onDone }: { onDone: () => void }) {
     finally { setBusy(false); }
   }
 
+  async function handleGoogle(idToken: string) {
+    setBusy(true); setError("");
+    try { await loginWithGoogle(idToken); onDone(); }
+    catch (err) { setError((err as Error).message || "Kuingia kwa Google kumeshindikana."); }
+    finally { setBusy(false); }
+  }
+
   async function doRegister(e: FormEvent) {
     e.preventDefault();
     if (rPassword !== rConfirm) { setError("Nenosiri mbili hazifanani."); return; }
@@ -108,6 +116,12 @@ export default function Login({ onDone }: { onDone: () => void }) {
             <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inasajili..." : "Tengeneza Akaunti"}</span>{!busy && <ArrowRight />}</button>
             <p className="lg-switch">Una akaunti?{" "}<button type="button" className="lg-link" onClick={() => switchMode("login")}>Ingia hapa</button></p>
           </form>
+        )}
+
+        {mode === "login" && (
+          <>
+            <GoogleSignInButton onCredential={handleGoogle} />
+          </>
         )}
       </main>
       <footer className="lg-footer"><h2 className="sr-only">Ripoti za mapato, usalama wa juu, usimamizi wa timu, msaada mara moja</h2></footer>
