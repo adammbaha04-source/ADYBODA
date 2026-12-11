@@ -289,3 +289,27 @@ export const completeMaintenance = (id: number, actual_cost: number, completed_d
   request<MaintenanceSchedule>(`/maintenance/${id}/complete/`, { method: "POST", body: JSON.stringify({ actual_cost, completed_date, create_service_record }) });
 export const cancelMaintenance = (id: number) =>
   request<MaintenanceSchedule>(`/maintenance/${id}/cancel/`, { method: "POST", body: JSON.stringify({}) });
+
+
+export interface GoogleOwnerAuthResult {
+  token?: string;
+  username?: string;
+  needs_onboarding?: boolean;
+  email?: string;
+  full_name?: string;
+}
+
+export async function googleOwnerAuth(
+  idToken: string,
+  profile: { business_name: string; phone: string } = { business_name: "", phone: "" },
+): Promise<GoogleOwnerAuthResult> {
+  const data = await request<GoogleOwnerAuthResult>("/auth/google/", {
+    method: "POST",
+    body: JSON.stringify({ id_token: idToken, ...profile }),
+  });
+  if (data.token) {
+    localStorage.setItem(TOKEN_KEY, data.token);
+    clearApiCache();
+  }
+  return data;
+}

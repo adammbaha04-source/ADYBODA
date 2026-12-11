@@ -146,3 +146,6 @@ REST_FRAMEWORK = {
         "ai": "10/hour",
     },
 }
+
+# Google Identity Services: server-side ID-token audience validation.
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()

@@ -300,3 +300,31 @@
     font-size: 15px;
   }
 }
+
+
+/* ---------- Google Owner sign-in ---------- */
+.lg-google-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+.lg-google-divider {
+  color: #71809b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.lg-google-button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 42px;
+}
+.lg-google-section p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  text-align: center;
+}
