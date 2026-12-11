@@ -264,11 +264,20 @@ export async function registerOwner(body: { full_name: string; business_name: st
 
 // ---- Google sign-in ----
 // Inatuma ID token kutoka Google kwenda backend, inapokea token ya DRF ya kawaida.
-export async function loginWithGoogle(idToken: string): Promise<void> {
-  const data = await request<{ token: string }>("/auth/google/", {
+export async function loginWithGoogle(
+  idToken: string,
+  onboarding?: { business_name: string; phone: string },
+): Promise<void> {
+  const data = await request<{ token?: string; needs_onboarding?: boolean }>("/auth/google/", {
     method: "POST",
-    body: JSON.stringify({ id_token: idToken }),
+    body: JSON.stringify({ id_token: idToken, ...onboarding }),
   });
+  if (data.needs_onboarding || !data.token) {
+    throw new ApiError(
+      "Akaunti hii ya Google bado haijasajiliwa. Chagua Jisajili, jaza jina la biashara na simu, kisha tumia Google.",
+      400,
+    );
+  }
   localStorage.setItem(TOKEN_KEY, data.token);
 }
 
