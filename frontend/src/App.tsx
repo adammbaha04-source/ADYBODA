@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Dashboard from "./Dashboard";
 import Login from "./Login";
-import { clearToken, getToken } from "./api";
+import { clearToken, getMe, getToken } from "./api";
 
 // Muda wa kutoka yenyewe bila kutumia app (dakika 5)
 const IDLE_MS = 5 * 60 * 1000;
@@ -25,6 +25,16 @@ export default function App() {
     return true;
   });
   const lastWrite = useRef(0);
+  const [onboardingRequired, setOnboardingRequired] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!loggedIn) { setOnboardingRequired(false); return; }
+    let active = true;
+    getMe().then((profile) => {
+      if (active) setOnboardingRequired(profile.role === "owner" && (!profile.business_name?.trim() || !profile.phone?.trim()));
+    }).catch(() => { if (active) setOnboardingRequired(false); });
+    return () => { active = false; };
+  }, [loggedIn]);
 
   const logout = useCallback(() => {
     clearToken();
@@ -66,5 +76,7 @@ export default function App() {
   }, [loggedIn, logout]);
 
   if (!loggedIn) return <Login onDone={() => setLoggedIn(true)} />;
+  if (onboardingRequired === null) return <div className="app-loading">Inapakia akaunti...</div>;
+  if (onboardingRequired) return <Login initialStep="setup" onDone={() => setOnboardingRequired(false)} />;
   return <Dashboard onLogout={logout} />;
 }

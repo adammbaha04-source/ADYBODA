@@ -14,7 +14,13 @@ class RegisterTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {r.data['token']}")
         me = self.client.get("/api/me/").data
         self.assertEqual(me["role"], "owner")
-        self.assertEqual(me["business_name"], "Ady Bajaj")
+        self.assertEqual(me["business_name"], "")
+        self.assertEqual(me["phone"], "")
+        self.assertTrue(r.data.get("needs_onboarding"))
+        setup = self.client.patch("/api/me/", {"business_name": "Ady Bajaj", "phone": "0712345678"}, format="json")
+        self.assertEqual(setup.status_code, 200)
+        self.assertEqual(setup.data["business_name"], "Ady Bajaj")
+        self.assertEqual(setup.data["phone"], "0712345678")
         v = self.client.post("/api/vehicles/", {"name": "NEW1", "daily_target": 16000, "working_days_count": 6}, format="json")
         self.assertEqual(v.status_code, 201)
 

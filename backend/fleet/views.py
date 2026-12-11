@@ -747,20 +747,23 @@ class ChallengeViewSet(viewsets.ModelViewSet):
 def register_owner(request):
     """Owner self-registration: creates the owner account and returns a login token."""
     d = request.data
-    required = ["full_name", "business_name", "phone", "email", "password"]
+    required = ["full_name", "email", "password"]
     missing = [k for k in required if not str(d.get(k, "")).strip()]
     if missing:
-        return Response({"detail": "Jaza sehemu zote zilizo na *."}, status=400)
+        return Response({"detail": "Jaza jina kamili, email na nenosiri."}, status=400)
     email = str(d["email"]).strip().lower()
     if len(str(d["password"])) < MIN_PASSWORD_LEN:
         return Response({"detail": "Nenosiri lazima liwe na herufi 6 au zaidi."}, status=400)
-    if get_user_model().objects.filter(username=email).exists():
+    if get_user_model().objects.filter(username__iexact=email).exists() or get_user_model().objects.filter(email__iexact=email).exists():
         return Response({"detail": "Email hii imeshasajiliwa."}, status=400)
-    user = get_user_model().objects.create_user(username=email, email=email, password=str(d["password"]))
-    UserProfile.objects.create(user=user, full_name=str(d["full_name"])[:120],
-                               business_name=str(d["business_name"])[:120], phone=str(d["phone"])[:20])
-    token, _ = Token.objects.get_or_create(user=user)
-    return Response({"token": token.key, "username": user.username}, status=201)
+    try:
+        with transaction.atomic():
+            user = get_user_model().objects.create_user(username=email, email=email, password=str(d["password"]))
+            UserProfile.objects.create(user=user, full_name=str(d["full_name"])[:120])
+            token, _ = Token.objects.get_or_create(user=user)
+    except IntegrityError:
+        return Response({"detail": "Email hii imeshasajiliwa."}, status=409)
+    return Response({"token": token.key, "username": user.username, "needs_onboarding": True}, status=201)
 
 
 
@@ -808,26 +811,13 @@ def google_owner_auth(request):
             status=409,
         )
 
-    business_name = str(request.data.get("business_name") or "").strip()
-    phone = str(request.data.get("phone") or "").strip()
-    if not business_name or not phone:
-        return Response({
-            "needs_onboarding": True,
-            "email": email,
-            "full_name": full_name,
-        }, status=200)
-    if len(business_name) > 120 or len(phone) > 20:
-        return Response({"detail": "Jina la biashara au namba ya simu ni ndefu sana."}, status=400)
-
     try:
         with transaction.atomic():
             user = User.objects.create_user(username=email, email=email)
             if full_name:
                 user.first_name = full_name[:150]
                 user.save(update_fields=["first_name"])
-            UserProfile.objects.create(
-                user=user, full_name=full_name, business_name=business_name, phone=phone
-            )
+            UserProfile.objects.create(user=user, full_name=full_name)
             GoogleIdentity.objects.create(user=user, google_sub=google_sub, email=email)
             token, _ = Token.objects.get_or_create(user=user)
     except IntegrityError:
@@ -835,7 +825,7 @@ def google_owner_auth(request):
             {"detail": "Akaunti hii imeundwa tayari au email imetumika. Jaribu kuingia tena."},
             status=409,
         )
-    return Response({"token": token.key, "username": user.username}, status=201)
+    return Response({"token": token.key, "username": user.username, "needs_onboarding": True}, status=201)
 
 
 # ---------------------------------------------------------------- health check (cron-job.org)
