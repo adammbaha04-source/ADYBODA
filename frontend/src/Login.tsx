@@ -31,9 +31,9 @@ function loginErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Email au nenosiri si sahihi.";
 }
 
-export default function Login({ onDone }: { onDone: () => void }) {
+export default function Login({ onDone, initialStep = "auth" }: { onDone: () => void; initialStep?: "auth" | "setup" }) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [step, setStep] = useState<"auth" | "setup">("auth");
+  const [step, setStep] = useState<"auth" | "setup">(initialStep);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [username, setUsername] = useState("");
