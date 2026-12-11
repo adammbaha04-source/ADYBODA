@@ -64,10 +64,18 @@ export default function Login({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     if (mode !== "login" || googleCredential || !GOOGLE_CLIENT_ID) return;
     let cancelled = false;
-    const renderGoogleButton = () => {
+    let attempts = 0;
+    let rendered = false;
+    const timer = window.setInterval(() => {
+      attempts += 1;
       const googleId = window.google?.accounts?.id;
       const target = googleButtonRef.current;
-      if (cancelled || !googleId || !target) return;
+      if (cancelled || rendered || !googleId || !target) {
+        if (attempts >= 150) window.clearInterval(timer);
+        return;
+      }
+      rendered = true;
+      window.clearInterval(timer);
       target.innerHTML = "";
       googleId.initialize({
         client_id: GOOGLE_CLIENT_ID,
@@ -77,14 +85,11 @@ export default function Login({ onDone }: { onDone: () => void }) {
         type: "standard", theme: "outline", size: "large",
         text: "continue_with", shape: "pill", width: Math.min(320, target.clientWidth || 320),
       });
+    }, 100);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
     };
-    if (window.google?.accounts?.id) {
-      renderGoogleButton();
-    } else {
-      const script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
-      script?.addEventListener("load", renderGoogleButton, { once: true });
-    }
-    return () => { cancelled = true; };
   }, [mode, googleCredential]);
 
   const [username, setUsername] = useState("");
@@ -182,7 +187,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
             <PasswordInput label="Nenosiri" value={password} onChange={setPassword} autoComplete="current-password" />
             {error && <p className="lg-error" role="alert">{error}</p>}
             <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inaingia..." : "Ingia"}</span>{!busy && <ArrowRight />}</button>
-            {GOOGLE_CLIENT_ID && <div className="lg-google-section"><span className="lg-google-divider">AU ENDELEA KWA</span><div className="lg-google-button" ref={googleButtonRef} /><p>Google Sign-In inaruhusiwa kwa Owner pekee.</p></div>}
+            <div className="lg-google-section"><span className="lg-google-divider">AU ENDELEA KWA</span>{GOOGLE_CLIENT_ID ? <div className="lg-google-button" ref={googleButtonRef} /> : <p className="lg-error" role="alert">Google Sign-In haijasanidiwa kwenye mazingira haya. Hakiki VITE_GOOGLE_CLIENT_ID kwenye Cloudflare Preview.</p>}<p>Google Sign-In inaruhusiwa kwa Owner pekee.</p></div>
             <p className="lg-switch">Huna akaunti?{" "}<button type="button" className="lg-link" onClick={() => switchMode("register")}>Jisajili sasa</button></p>
           </form>
         ) : (
