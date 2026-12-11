@@ -31,6 +31,7 @@ urlpatterns = router.urls + [
     path("ai/chart/", ChartView.as_view()),
     path("me/", views.MeProfileView.as_view()),
     path("auth/register/", views.register_owner),
+    path("auth/google/", views.google_owner_auth),
 
     path("challenges/", views.ChallengeViewSet.as_view({"get": "list", "post": "create"})),
     path("challenges/<int:pk>/solve/", views.ChallengeViewSet.as_view({"post": "solve"})),
