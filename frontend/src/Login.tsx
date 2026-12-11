@@ -1,12 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, isNetworkError, login, loginWithGoogle, registerOwner } from "./api";
+import { ApiError, isNetworkError, login, loginWithGoogle, registerOwner, completeBusinessSetup } from "./api";
 import GoogleSignInButton from "./GoogleSignInButton";
 import "./login.css";
 
 function Icon({ children }: { children: ReactNode }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
 }
-
 const MailIcon = () => (<Icon><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></Icon>);
 const UserIcon = () => (<Icon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></Icon>);
 const LockIcon = () => (<Icon><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Icon>);
@@ -20,32 +19,25 @@ const PersonIcon = () => (<Icon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-
 function PasswordInput({ label, value, onChange, autoComplete, minLength }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; minLength?: number; }) {
   const [show, setShow] = useState(false);
   return (
-    <label className="lg-field">
-      <span className="lg-input">
-        <LockIcon />
-        <input type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} autoComplete={autoComplete} minLength={minLength} required />
-        <button type="button" className="lg-eye" aria-label={show ? "Ficha nenosiri" : "Onyesha nenosiri"} onClick={() => setShow((s) => !s)}>
-          {show ? <EyeOffIcon /> : <EyeIcon />}
-        </button>
-      </span>
-    </label>
+    <label className="lg-field"><span className="lg-input"><LockIcon />
+      <input type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} autoComplete={autoComplete} minLength={minLength} required />
+      <button type="button" className="lg-eye" aria-label={show ? "Ficha nenosiri" : "Onyesha nenosiri"} onClick={() => setShow((s) => !s)}>{show ? <EyeOffIcon /> : <EyeIcon />}</button>
+    </span></label>
   );
 }
-
 function loginErrorMessage(err: unknown): string {
   if (isNetworkError(err)) return (err as Error).message;
   if (err instanceof ApiError && err.status >= 500) return "Seva haipatikani kwa sasa. Jaribu tena baadaye.";
-  return "Email au nenosiri si sahihi.";
+  return err instanceof Error ? err.message : "Email au nenosiri si sahihi.";
 }
 
 export default function Login({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [step, setStep] = useState<"auth" | "setup">("auth");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-
   const [fullName, setFullName] = useState("");
   const [business, setBusiness] = useState("");
   const [phone, setPhone] = useState("");
@@ -54,32 +46,38 @@ export default function Login({ onDone }: { onDone: () => void }) {
   const [rConfirm, setRConfirm] = useState("");
 
   function switchMode(m: "login" | "register") { setMode(m); setError(""); }
-
   async function doLogin(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true); setError("");
+    e.preventDefault(); setBusy(true); setError("");
     try { await login(username.trim(), password); onDone(); }
     catch (err) { setError(loginErrorMessage(err)); }
     finally { setBusy(false); }
   }
-
   async function handleGoogle(idToken: string) {
     setBusy(true); setError("");
-    try { await loginWithGoogle(idToken, mode === "register" ? { business_name: business.trim(), phone: phone.trim() } : undefined); onDone(); }
-    catch (err) { setError((err as Error).message || "Kuingia kwa Google kumeshindikana."); }
+    try {
+      const needsSetup = await loginWithGoogle(idToken);
+      if (needsSetup) setStep("setup");
+      else onDone();
+    } catch (err) { setError(loginErrorMessage(err) || "Kuingia kwa Google kumeshindikana."); }
     finally { setBusy(false); }
   }
-
   async function doRegister(e: FormEvent) {
     e.preventDefault();
     if (rPassword !== rConfirm) { setError("Nenosiri mbili hazifanani."); return; }
     setBusy(true); setError("");
     try {
-      await registerOwner({ full_name: fullName.trim(), business_name: business.trim(), phone: phone.trim(), email: email.trim(), password: rPassword });
+      await registerOwner({ full_name: fullName.trim(), email: email.trim(), password: rPassword });
+      setStep("setup");
+    } catch (err) { setError(loginErrorMessage(err) || "Usajili haukukamilika."); }
+    finally { setBusy(false); }
+  }
+  async function doBusinessSetup(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError("");
+    try {
+      await completeBusinessSetup({ business_name: business.trim(), phone: phone.trim() });
       onDone();
-    } catch (err) {
-      setError((err as Error).message || "Usajili haukukamilika.");
-    } finally { setBusy(false); }
+    } catch (err) { setError(loginErrorMessage(err) || "Taarifa za biashara hazijahifadhiwa."); }
+    finally { setBusy(false); }
   }
 
   return (
@@ -87,38 +85,51 @@ export default function Login({ onDone }: { onDone: () => void }) {
       <header className="lg-hero"><h1 className="sr-only">AdyBajaj</h1><p className="sr-only">Simamia magari yako, mapato, madeni, matengenezo na timu yako kwa sehemu moja.</p></header>
       <main className="lg-card">
         <span className="lg-avatar" aria-hidden="true"><PersonIcon /></span>
-        <h2 className="lg-title">{mode === "login" ? "Karibu AdyBajaj" : "Tengeneza akaunti"}</h2>
-        <p className="lg-sub">{mode === "login" ? "Ingia kwenye akaunti yako ili kuendelea" : "Jisajili kama mmiliki wa biashara"}</p>
-
-        <div className="lg-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "on" : ""} onClick={() => switchMode("login")}><TabUsers /><span>Ingia</span></button>
-          <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "on" : ""} onClick={() => switchMode("register")}><TabChart /><span>Jisajili</span></button>
-        </div>
-
-        {mode === "login" ? (
-          <form onSubmit={doLogin} className="lg-form">
-            <label className="lg-field"><span className="lg-input"><MailIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Email au jina la mtumiaji" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
-            <PasswordInput label="Nenosiri" value={password} onChange={setPassword} autoComplete="current-password" />
-            {error && <p className="lg-error" role="alert">{error}</p>}
-            <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inaingia..." : "Ingia"}</span>{!busy && <ArrowRight />}</button>
-            <p className="lg-switch">Huna akaunti?{" "}<button type="button" className="lg-link" onClick={() => switchMode("register")}>Jisajili sasa</button></p>
-          </form>
+        {step === "setup" ? (
+          <>
+            <h2 className="lg-title">Taarifa za biashara</h2>
+            <p className="lg-sub">Akaunti yako imefunguliwa. Kamilisha taarifa hizi ili kuanza kutumia AdyBajaji.</p>
+            <form onSubmit={doBusinessSetup} className="lg-form">
+              <p className="lg-note">Hatua hii ni tofauti na kufungua akaunti. Taarifa zako zitahifadhiwa kwenye wasifu wa biashara yako.</p>
+              <label className="lg-field"><span className="lg-input"><UserIcon /><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Jina la biashara" aria-label="Jina la biashara" autoComplete="organization" required /></span></label>
+              <label className="lg-field"><span className="lg-input"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Namba ya simu ya biashara" aria-label="Namba ya simu ya biashara" inputMode="tel" autoComplete="tel" required /></span></label>
+              {error && <p className="lg-error" role="alert">{error}</p>}
+              <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inahifadhi..." : "Hifadhi na Endelea"}</span>{!busy && <ArrowRight />}</button>
+            </form>
+          </>
         ) : (
-          <form onSubmit={doRegister} className="lg-form">
-            <p className="lg-note">Utakuwa Owner wa biashara yako, na unaweza kuongeza magari, mameneja na madereva.</p>
-            <label className="lg-field"><span className="lg-input"><UserIcon /><input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Jina kamili" aria-label="Jina kamili" autoComplete="name" required /></span></label>
-            <label className="lg-field"><span className="lg-input"><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Jina la biashara (mfano: Ady Bajaj Transport)" aria-label="Jina la biashara" required /></span></label>
-            <label className="lg-field"><span className="lg-input"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Namba ya simu" aria-label="Namba ya simu" inputMode="tel" autoComplete="tel" required /></span></label>
-            <label className="lg-field"><span className="lg-input"><MailIcon /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email" autoComplete="email" autoCapitalize="none" required /></span></label>
-            <PasswordInput label="Nenosiri (herufi 6 au zaidi)" value={rPassword} onChange={setRPassword} autoComplete="new-password" minLength={6} />
-            <PasswordInput label="Thibitisha nenosiri" value={rConfirm} onChange={setRConfirm} autoComplete="new-password" minLength={6} />
-            {error && <p className="lg-error" role="alert">{error}</p>}
-            <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inasajili..." : "Tengeneza Akaunti"}</span>{!busy && <ArrowRight />}</button>
-            <p className="lg-switch">Una akaunti?{" "}<button type="button" className="lg-link" onClick={() => switchMode("login")}>Ingia hapa</button></p>
-          </form>
+          <>
+            <h2 className="lg-title">{mode === "login" ? "Karibu AdyBajaji" : "Fungua akaunti"}</h2>
+            <p className="lg-sub">{mode === "login" ? "Ingia kwenye akaunti yako ili kuendelea" : "Unda akaunti yako kwanza. Taarifa za biashara utajaza hatua inayofuata."}</p>
+            <div className="lg-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "on" : ""} onClick={() => switchMode("login")}><TabUsers /><span>Ingia</span></button>
+              <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "on" : ""} onClick={() => switchMode("register")}><TabChart /><span>Jisajili</span></button>
+            </div>
+            {mode === "login" ? (
+              <form onSubmit={doLogin} className="lg-form">
+                <label className="lg-field"><span className="lg-input"><MailIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Email au jina la mtumiaji" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
+                <PasswordInput label="Nenosiri" value={password} onChange={setPassword} autoComplete="current-password" />
+                {error && <p className="lg-error" role="alert">{error}</p>}
+                <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inaingia..." : "Ingia"}</span>{!busy && <ArrowRight />}</button>
+                <p className="lg-switch">Huna akaunti? <button type="button" className="lg-link" onClick={() => switchMode("register")}>Jisajili sasa</button></p>
+              </form>
+            ) : (
+              <form onSubmit={doRegister} className="lg-form">
+                <p className="lg-note">Hatua hii inafungua akaunti tu. Hutajaza taarifa za biashara hapa.</p>
+                <label className="lg-field"><span className="lg-input"><UserIcon /><input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Jina kamili" aria-label="Jina kamili" autoComplete="name" required /></span></label>
+                <label className="lg-field"><span className="lg-input"><MailIcon /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email" autoComplete="email" autoCapitalize="none" required /></span></label>
+                <PasswordInput label="Nenosiri (herufi 6 au zaidi)" value={rPassword} onChange={setRPassword} autoComplete="new-password" minLength={6} />
+                <PasswordInput label="Thibitisha nenosiri" value={rConfirm} onChange={setRConfirm} autoComplete="new-password" minLength={6} />
+                {error && <p className="lg-error" role="alert">{error}</p>}
+                <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inafungua akaunti..." : "Fungua Akaunti"}</span>{!busy && <ArrowRight />}</button>
+                <p className="lg-switch">Una akaunti? <button type="button" className="lg-link" onClick={() => switchMode("login")}>Ingia hapa</button></p>
+              </form>
+            )}
+            <div className="lg-or"><span>AU ENDELEA KWA GOOGLE</span></div>
+            <GoogleSignInButton onCredential={handleGoogle} />
+            {busy && <p className="lg-note" role="status">Tafadhali subiri...</p>}
+          </>
         )}
-
-        <GoogleSignInButton onCredential={handleGoogle} />
       </main>
       <footer className="lg-footer"><h2 className="sr-only">Ripoti za mapato, usalama wa juu, usimamizi wa timu, msaada mara moja</h2></footer>
     </div>
