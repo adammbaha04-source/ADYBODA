@@ -18,6 +18,9 @@ SECRET_KEY = _secret_key
 
 ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h]
 
+# Google Sign-In: Client ID ya Web application (sawa na VITE_GOOGLE_CLIENT_ID kwenye frontend).
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+
 INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
