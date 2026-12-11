@@ -257,28 +257,24 @@ export const listChallenges = (status: string, vehicle: string) => { const q = [
 export const createChallenge = (vehicle: number, title: string, description: string) => request<Challenge>("/challenges/", { method: "POST", body: JSON.stringify({ vehicle, title, description }) });
 export const solveChallenge = (id: number) => request<Challenge>(`/challenges/${id}/solve/`, { method: "POST" });
 
-export async function registerOwner(body: { full_name: string; business_name: string; phone: string; email: string; password: string; }): Promise<void> {
+export async function registerOwner(body: { full_name: string; email: string; password: string; }): Promise<void> {
   const data = await request<{ token: string }>("/auth/register/", { method: "POST", body: JSON.stringify(body) });
   localStorage.setItem(TOKEN_KEY, data.token);
 }
 
+export async function completeBusinessSetup(body: { business_name: string; phone: string; }): Promise<void> {
+  await request<MeProfile>("/me/", { method: "PATCH", body: JSON.stringify(body) });
+}
+
 // ---- Google sign-in ----
-// Inatuma ID token kutoka Google kwenda backend, inapokea token ya DRF ya kawaida.
-export async function loginWithGoogle(
-  idToken: string,
-  onboarding?: { business_name: string; phone: string },
-): Promise<void> {
-  const data = await request<{ token?: string; needs_onboarding?: boolean }>("/auth/google/", {
+// Returns true when this is a newly created Owner account that needs business setup.
+export async function loginWithGoogle(idToken: string): Promise<boolean> {
+  const data = await request<{ token: string; needs_onboarding?: boolean }>("/auth/google/", {
     method: "POST",
-    body: JSON.stringify({ id_token: idToken, ...onboarding }),
+    body: JSON.stringify({ id_token: idToken }),
   });
-  if (data.needs_onboarding || !data.token) {
-    throw new ApiError(
-      "Akaunti hii ya Google bado haijasajiliwa. Chagua Jisajili, jaza jina la biashara na simu, kisha tumia Google.",
-      400,
-    );
-  }
   localStorage.setItem(TOKEN_KEY, data.token);
+  return Boolean(data.needs_onboarding);
 }
 
 export interface WeekPlan { week_number: number; start: string; end: string; active_days: number[]; manual_target: number | null; auto_target: number; target: number; lost_days: number; in_income_period: boolean; note?: string; }
