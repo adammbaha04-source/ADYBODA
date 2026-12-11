@@ -300,3 +300,27 @@
     font-size: 15px;
   }
 }
+
+
+/* Separator between email/password and Google account creation. */
+.lg-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 12px;
+  color: #7c8fb3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.lg-or::before, .lg-or::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #d8e1ef;
+}
+.lg-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
