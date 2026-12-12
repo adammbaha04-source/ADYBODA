@@ -154,7 +154,7 @@ export default function KPIView({ data, period }: Props) {
             </select>
           </label>
           <label>
-            Thamani ya lengo
+            Thamani ya lengo {result.metrics.find((metric) => metric.code === selectedKpi)?.unit === "currency" ? "(TSh)" : result.metrics.find((metric) => metric.code === selectedKpi)?.unit === "percent" ? "(%)" : ""}
             <input type="number" min="0" step="0.01" value={targetValue} onChange={(event) => setTargetValue(event.target.value)} placeholder="Mfano: 95" required />
           </label>
           <label>
