@@ -26,3 +26,12 @@
 .kpi-footnote{margin:0;padding:11px 13px;border-radius:11px;background:#f1f5f9;color:#64748b;font-size:11px;line-height:1.55}
 @media(max-width:640px){.kpi-intro{padding:15px}.kpi-intro h2{font-size:19px}.kpi-summary{grid-template-columns:1fr 1fr}.kpi-summary>div:last-child{grid-column:1/-1}.kpi-grid{grid-template-columns:1fr}.kpi-card{padding:14px}.kpi-value{font-size:28px}}
 @media print{.kpi-card,.kpi-summary>div{break-inside:avoid;box-shadow:none}}
+
+.kpi-category{display:flex;flex-direction:column;gap:10px}
+.kpi-category>h3{margin:8px 0 0;font-size:15px;font-weight:900;color:var(--text,#172b4d)}
+.kpi-insufficient,.kpi-not_started{border-left-color:#94a3b8}
+.kpi-insufficient .kpi-value,.kpi-not_started .kpi-value{color:#64748b;font-size:21px;letter-spacing:0}
+.kpi-insufficient .kpi-status,.kpi-not_started .kpi-status{background:#f1f5f9;color:#475569}
+.kpi-loading,.kpi-error{margin:0;padding:12px 14px;border-radius:11px;font-size:13px;font-weight:700}
+.kpi-loading{background:#eff6ff;color:#1d4ed8}
+.kpi-error{background:#fef2f2;color:#b91c1c}
