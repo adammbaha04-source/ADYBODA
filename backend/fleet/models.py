@@ -58,7 +58,8 @@ class DriverPeriod(models.Model):
 
 class Return(models.Model):
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="returns")
-    driver_period = models.ForeignKey(DriverPeriod, null=True, blank=True, on_delete=models.PROTECT, related_name="returns")
+    driver_period = models.ForeignKey(DriverPeriod, null=True, blank=True, on_delete=models.SET_NULL, related_name="returns")
+    driver_name_snapshot = models.CharField(max_length=80, blank=True, default="")
     day = models.DateField()
     amount = models.PositiveIntegerField()
     is_excess = models.BooleanField(default=False)
