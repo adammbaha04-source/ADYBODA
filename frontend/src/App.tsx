@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Dashboard from "./Dashboard";
 import Login from "./Login";
+import SplashScreen from "./SplashScreen";
 import { clearToken, getMe, getToken } from "./api";
 
 // Muda wa kutoka yenyewe bila kutumia app (dakika 5)
@@ -19,6 +20,7 @@ function expired(): boolean {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
   const [loggedIn, setLoggedIn] = useState(() => {
     if (getToken() === null) return false;
     if (expired()) { clearToken(); return false; }
@@ -26,6 +28,11 @@ export default function App() {
   });
   const lastWrite = useRef(0);
   const [onboardingRequired, setOnboardingRequired] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSplash(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!loggedIn) { setOnboardingRequired(false); return; }
@@ -75,6 +82,7 @@ export default function App() {
     };
   }, [loggedIn, logout]);
 
+  if (showSplash) return <SplashScreen />;
   if (!loggedIn) return <Login onDone={() => setLoggedIn(true)} />;
   if (onboardingRequired === null) return <div className="app-loading">Inapakia akaunti...</div>;
   if (onboardingRequired) return <Login initialStep="setup" onDone={() => setOnboardingRequired(false)} />;
