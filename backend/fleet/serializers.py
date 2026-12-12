@@ -84,9 +84,9 @@ class VehicleSerializer(serializers.ModelSerializer):
 class ReturnSerializer(serializers.ModelSerializer):
     class Meta:
         model = Return
-        fields = ["id", "vehicle", "driver_period", "day", "amount", "is_excess", "confirmed_at",
+        fields = ["id", "vehicle", "driver_period", "driver_name_snapshot", "day", "amount", "is_excess", "confirmed_at",
                   "record_month", "week_number", "period_start", "period_end", "note"]
-        read_only_fields = ["vehicle", "driver_period", "confirmed_at"]
+        read_only_fields = ["vehicle", "driver_period", "driver_name_snapshot", "confirmed_at"]
 
     def validate(self, data):
         week = data.get("week_number")
