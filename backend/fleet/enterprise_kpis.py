@@ -120,7 +120,7 @@ def _scheduled_dates(vehicle, start, end):
             day = max(start, week.start)
             last = min(end, week.end)
             while day <= last:
-                if day.weekday() in active:
+                if day.weekday() in active and (not cfg.income_start or day >= cfg.income_start) and (not cfg.income_end or day <= cfg.income_end):
                     scheduled.add(day)
                 day += timedelta(days=1)
     return scheduled
@@ -250,18 +250,20 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
             return None
         return len(affected) / denominator * 100 if denominator else None
 
-    downtime_rate = downtime_rate_for(sdate, edate, td)
-    previous_downtime_rate = downtime_rate_for(psdate, pedate, pd)
+    scheduled_days_current = sum(len(_scheduled_dates(vehicle, sdate, edate)) for vehicle in vehicle_rows)
+    scheduled_days_previous = sum(len(_scheduled_dates(vehicle, psdate, pedate)) for vehicle in vehicle_rows)
+    downtime_rate = downtime_rate_for(sdate, edate, scheduled_days_current)
+    previous_downtime_rate = downtime_rate_for(psdate, pedate, scheduled_days_previous)
     if downtime_rate is not None:
         metrics["vehicle_availability"] = _metric(
             "vehicle_availability", 100 - downtime_rate,
             100 - previous_downtime_rate if previous_downtime_rate is not None else None,
-            available=td > 0, reason="Hakuna siku za kazi zilizopangwa za kupimia availability.",
+            available=scheduled_days_current > 0, reason="Hakuna siku za kazi zilizopangwa za kupimia availability.",
             formula="(Siku za kazi zilizopangwa − siku za kazi zilizoathiriwa na downtime) ÷ siku zilizopangwa × 100."
         )
         metrics["downtime_rate"] = _metric(
             "downtime_rate", downtime_rate, previous_downtime_rate, direction="lower",
-            available=td > 0, reason="Hakuna denominator ya siku za kazi zilizopangwa.",
+            available=scheduled_days_current > 0, reason="Hakuna denominator ya siku za kazi zilizopangwa.",
             formula="Siku za kazi zilizoathiriwa na downtime ÷ siku za kazi zilizopangwa × 100."
         )
     else:
