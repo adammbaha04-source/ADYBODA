@@ -882,6 +882,11 @@ class OwnerManagerOnlyPermission(BasePermission):
         return bool(request.user and request.user.is_authenticated and role_of(request.user) in ("owner", "manager"))
 
 
+class OwnerOnlyPermission(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and role_of(request.user) == "owner")
+
+
 class DowntimeEventViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
     serializer_class = DowntimeEventSerializer
     permission_classes = [OwnerManagerOnlyPermission]
@@ -921,6 +926,7 @@ class DriverReliabilityEventViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
     serializer_class = DriverReliabilityEventSerializer
     permission_classes = [OwnerManagerOnlyPermission]
     manager_can_write = True
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
         qs = DriverReliabilityEvent.objects.filter(
@@ -965,41 +971,30 @@ class DriverReliabilityEventViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
 
 class KPISettingViewSet(viewsets.ModelViewSet):
     serializer_class = KPISettingSerializer
-    permission_classes = [ScopedPermission]
-    manager_can_write = False
+    permission_classes = [OwnerOnlyPermission]
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
         return KPISetting.objects.filter(owner=self.request.user)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         code = serializer.validated_data["kpi_code"]
         start = serializer.validated_data["effective_from"]
         end = serializer.validated_data.get("effective_to")
-        qs = KPISetting.objects.filter(owner=self.request.user, kpi_code=code)
-        if end is None and qs.filter(effective_from__gte=start).exists():
-            raise ValidationError({"effective_from": "Kipindi cha lengo kinaingiliana na lengo jingine."})
-        if end is not None and qs.filter(effective_from__lte=end).filter(
-            Q(effective_to__isnull=True) | Q(effective_to__gte=start)
-        ).exists():
-            raise ValidationError({"effective_from": "Kipindi cha lengo kinaingiliana na lengo jingine."})
+        qs = KPISetting.objects.select_for_update().filter(owner=self.request.user, kpi_code=code)
+        if qs.filter(effective_from__gte=start).exists():
+            raise ValidationError({"effective_from": "Tarehe hii ipo kabla au ndani ya lengo jingine lililowekwa."})
         previous = qs.filter(effective_from__lt=start, effective_to__isnull=True).order_by("-effective_from").first()
         if previous:
             previous.effective_to = start - _dt.timedelta(days=1)
             previous.save(update_fields=["effective_to"])
-        serializer.save(owner=self.request.user)
-
-    def perform_update(self, serializer):
-        code = serializer.validated_data.get("kpi_code", serializer.instance.kpi_code)
-        start = serializer.validated_data.get("effective_from", serializer.instance.effective_from)
-        end = serializer.validated_data.get("effective_to", serializer.instance.effective_to)
-        qs = KPISetting.objects.filter(owner=self.request.user, kpi_code=code).exclude(pk=serializer.instance.pk)
-        if end is None and qs.filter(effective_from__gte=start).exists():
-            raise ValidationError({"effective_from": "Kipindi cha lengo kinaingiliana na lengo jingine."})
-        if end is not None and qs.filter(effective_from__lte=end).filter(
+        overlap = qs.filter(effective_from__lte=end or _dt.date.max).filter(
             Q(effective_to__isnull=True) | Q(effective_to__gte=start)
-        ).exists():
+        )
+        if overlap.exists():
             raise ValidationError({"effective_from": "Kipindi cha lengo kinaingiliana na lengo jingine."})
-        serializer.save()
+        serializer.save(owner=self.request.user)
 
 
 # ---------------------------------------------------------------- health check (cron-job.org)
