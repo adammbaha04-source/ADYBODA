@@ -248,7 +248,7 @@ export const listTeam = () => request<TeamMember[]>("/team/");
 export const createTeamMember = (body: { username: string; password: string; role: "manager" | "driver"; phone: string; vehicles: number[]; }) => request("/team/", { method: "POST", body: JSON.stringify(body) });
 export const deleteTeamMember = (id: number) => request<void>(`/team/${id}/`, { method: "DELETE" });
 
-export interface MeProfile { username: string; email: string; role: string; business_owner: string; full_name: string; business_name: string; phone: string; avatar: string; theme: "light" | "dark"; background: string; accent: string; vehicles: { id: number; name: string }[]; }
+export interface MeProfile { username: string; email: string; role: string; business_owner: string; full_name: string; business_name: string; phone: string; onboarding_complete: boolean; avatar: string; theme: "light" | "dark"; background: string; accent: string; vehicles: { id: number; name: string }[]; }
 export const getMe = () => request<MeProfile>("/me/");
 export const patchMe = (data: Partial<Pick<MeProfile, "full_name" | "phone" | "email" | "avatar" | "theme" | "background" | "accent">>) => request<MeProfile>("/me/", { method: "PATCH", body: JSON.stringify(data) });
 
