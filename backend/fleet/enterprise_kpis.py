@@ -335,9 +335,9 @@ def _collection_metrics(current, previous, prior, owner, start, end):
         ),
         "revenue_per_vehicle": _metric(
             "revenue_per_vehicle",
-            collected / sum(1 for row in current.get("vehicles", []) if float(row.get("working_days") or 0) > 0) if any(float(row.get("working_days") or 0) > 0 for row in current.get("vehicles", [])) else None,
-            prev_collected / sum(1 for row in previous.get("vehicles", []) if float(row.get("working_days") or 0) > 0) if any(float(row.get("working_days") or 0) > 0 for row in previous.get("vehicles", [])) else None,
-            "currency", "higher", available=any(float(row.get("working_days") or 0) > 0 for row in current.get("vehicles", [])),
+            collected / sum(1 for row in current.get("vehicles", []) if float(row.get("target") or 0) > 0) if any(float(row.get("target") or 0) > 0 for row in current.get("vehicles", [])) else None,
+            prev_collected / sum(1 for row in previous.get("vehicles", []) if float(row.get("target") or 0) > 0) if any(float(row.get("target") or 0) > 0 for row in previous.get("vehicles", [])) else None,
+            "currency", "higher", available=any(float(row.get("target") or 0) > 0 for row in current.get("vehicles", [])),
             reason="Hakuna chombo kilichofanya kazi katika kipindi hiki.",
             formula="Makusanyo ya kipindi ÷ idadi ya vyombo kwenye ripoti."
         ),
