@@ -392,7 +392,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             Q(week_number__isnull=False, record_month__gte=report["from"], record_month__lte=report["to"])
             | Q(week_number__isnull=True, day__range=(period_start, period_end))
         )
-        unlinked = returns.filter(driver_period__isnull=True).count()
+        unlinked = returns.filter(Q(driver_period__isnull=True) | Q(driver_period__driver_name="")).count()
         driver_expected = 0.0
         driver_collected = 0
         driver_days = 0
