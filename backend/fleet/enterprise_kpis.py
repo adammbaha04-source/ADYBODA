@@ -378,9 +378,10 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     if vehicle_id:
         vehicles = vehicles.filter(pk=vehicle_id)
     vehicle_rows = list(vehicles)
-    has_reliability_history = DriverReliabilityEvent.objects.filter(
+    first_reliability_event = DriverReliabilityEvent.objects.filter(
         driver_period__vehicle__in=vehicles, status="confirmed"
-    ).exists()
+    ).order_by("created_at").first()
+    reliability_tracking_started = first_reliability_event.created_at.date() if first_reliability_event else None
 
     def driver_period_stats(report):
         period_start, period_end = _month_start(report["from"]), _month_end(report["to"])
@@ -428,6 +429,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             "expected": driver_expected, "collected": driver_collected,
             "driver_days": driver_days, "unlinked": unlinked,
             "confirmed_events": confirmed_events,
+            "reliability_tracking_started": reliability_tracking_started,
             "turnover": ended_periods / average_drivers * 100 if average_drivers else None,
         }
 
@@ -457,7 +459,8 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
         current_stats["confirmed_events"] / current_stats["driver_days"] * 100 if current_stats["driver_days"] else None,
         previous_stats["confirmed_events"] / previous_stats["driver_days"] * 100 if previous_stats["driver_days"] else None,
         direction="lower",
-        available=current_stats["driver_days"] > 0 and has_reliability_history,
+        available=(current_stats["driver_days"] > 0 and current_stats["reliability_tracking_started"] is not None
+                   and _month_start(start) >= current_stats["reliability_tracking_started"]),
         reason="Hakuna historia ya matukio yaliyothibitishwa ya kutosha. Rekodi sifuri haimaanishi moja kwa moja hakuna tukio.",
         formula="Matukio yaliyothibitishwa ÷ siku za kazi za madereva × 100 (matukio kwa siku 100 za kazi)."
     )
