@@ -218,6 +218,8 @@ class UserProfile(models.Model):
     full_name = models.CharField(max_length=120, blank=True)
     business_name = models.CharField(max_length=120, blank=True)
     phone = models.CharField(max_length=20, blank=True)
+    # Existing accounts remain complete; only newly registered owners opt into onboarding.
+    onboarding_complete = models.BooleanField(default=True)
     avatar = models.TextField(blank=True)            # small image as a data URL (max ~200 KB, checked in the API)
     theme = models.CharField(max_length=10, choices=THEMES, default="light")
     background = models.CharField(max_length=20, choices=BACKGROUNDS, default="adybajaj")
