@@ -14,6 +14,8 @@ from fleet.models import (
     MaintenanceSchedule, Return, Vehicle,
 )
 from fleet.reports import build_report
+from fleet.engine import in_income_window, month_weeks, months_between, resolve_week, week_span
+from fleet.services import build_config
 
 
 KPI_CATALOG = [
@@ -42,9 +44,9 @@ KPI_CATALOG = [
     ("revenue_per_vehicle", "Revenue & Collection", "Revenue per Vehicle", "currency", "higher",
      "Makusanyo kwa wastani wa kila chombo kilichojumuishwa kwenye ripoti."),
     ("debt_collection_efficiency", "Revenue & Collection", "Debt Collection Efficiency", "percent", "higher",
-     "Malipo ya deni la upungufu dhidi ya deni la mwanzo pamoja na deni jipya."),
+     "Malipo ya deni kwenye debt engine dhidi ya deni la mwanzo pamoja na deni jipya."),
     ("outstanding_debt_ratio", "Revenue & Collection", "Outstanding Debt Ratio", "percent", "lower",
-     "Deni la rejesho lililobaki dhidi ya lengo la kipindi."),
+     "Deni linaloonekana kwenye debt engine dhidi ya lengo la kipindi."),
     ("debt_aging", "Revenue & Collection", "Debt Aging", "not_started", "lower",
      "Mgawanyo wa madeni ya dereva kwa umri wake bado haujahifadhiwa kihistoria."),
     ("driver_target_achievement", "Driver Performance", "Driver Target Achievement", "percent", "higher",
@@ -102,16 +104,30 @@ def _previous_range(start, end):
     return previous_start, previous_end
 
 
-def _scheduled_weekdays(vehicle, start, end):
-    days = sorted(vehicle.active_days) if vehicle.active_days else list(range(vehicle.working_days_count))
-    count = 0
-    current = start
-    while current <= end:
-        if current.weekday() in days and (not vehicle.income_start or current >= vehicle.income_start) and (not vehicle.income_end or current <= vehicle.income_end):
-            count += 1
-        current += timedelta(days=1)
-    return count
+def _scheduled_dates(vehicle, start, end):
+    """Configured active weekdays, respecting per-week active-day overrides."""
+    cfg = build_config(vehicle)
+    scheduled = set()
+    first_month = f"{start.year:04d}-{start.month:02d}"
+    last_month = f"{end.year:04d}-{end.month:02d}"
+    for month in months_between(first_month, last_month):
+        year, number = map(int, month.split("-"))
+        for base_week in month_weeks(year, number, vehicle.working_days_count, vehicle.include_week5):
+            week = week_span(cfg, month, base_week)
+            if not in_income_window(cfg, week):
+                continue
+            active, _, _, _ = resolve_week(cfg, month, week.number, 0)
+            day = max(start, week.start)
+            last = min(end, week.end)
+            while day <= last:
+                if day.weekday() in active:
+                    scheduled.add(day)
+                day += timedelta(days=1)
+    return scheduled
 
+
+def _scheduled_weekdays(vehicle, start, end):
+    return len(_scheduled_dates(vehicle, start, end))
 
 def _metric(code, value=None, previous=None, unit="percent", direction="higher",
             available=True, not_started=False, reason="", formula="", impact="", action=""):
@@ -183,8 +199,8 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     previous_actual = sum(float(v or 0) for v in previous.get("budget_actuals", {}).get("business", {}).values())
     metrics["budget_variance"] = _metric(
         "budget_variance", business_actual - business_budget, previous_actual - previous_budget if previous_budget > 0 else None, "currency", "lower_abs",
-        available=business_budget > 0,
-        reason="Hakuna bajeti ya biashara iliyowekwa kwa kipindi hiki au data ya bajeti haitoshi.",
+        available=business_budget > 0 and current.get("budget_comparison_available", False),
+        reason="Weka bajeti ya biashara. Ulinganisho wa bajeti ya biashara unapatikana kwenye ripoti ya fleet nzima, si ripoti ya chombo kimoja.",
         formula="Matumizi halisi yaliyolipwa − bajeti ya biashara. Chanya = umevuka bajeti; hasi = chini ya bajeti.",
         impact="Huonyesha kama matumizi yaliyolipwa yamezidi kiwango kilichopangwa.",
         action="Weka bajeti ya biashara kwa kipindi husika na linganisha matumizi."
@@ -228,12 +244,8 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
             vehicle = next((v for v in vehicle_rows if v.id == event.vehicle_id), None)
             if not vehicle:
                 continue
-            active_days = sorted(vehicle.active_days) if vehicle.active_days else list(range(vehicle.working_days_count))
-            current_day = first
-            while current_day <= last:
-                if current_day.weekday() in active_days:
-                    affected.add((vehicle.id, current_day))
-                current_day += timedelta(days=1)
+            for scheduled_day in _scheduled_dates(vehicle, first, last):
+                affected.add((vehicle.id, scheduled_day))
         if not rows and not known_tracking:
             return None
         return len(affected) / denominator * 100 if denominator else None
@@ -348,7 +360,10 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
         periods = list(DriverPeriod.objects.filter(vehicle__in=vehicles).filter(
             Q(to_date__isnull=True) | Q(to_date__gte=period_start)
         ).filter(from_date__lte=period_end).select_related("vehicle"))
-        returns = Return.objects.filter(vehicle__in=vehicles, day__range=(period_start, period_end))
+        returns = Return.objects.filter(vehicle__in=vehicles).filter(
+            Q(week_number__isnull=False, record_month__gte=report["from"], record_month__lte=report["to"])
+            | Q(week_number__isnull=True, day__range=(period_start, period_end))
+        )
         unlinked = returns.filter(driver_period__isnull=True).count()
         driver_expected = 0.0
         driver_collected = 0
