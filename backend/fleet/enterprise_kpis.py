@@ -324,42 +324,70 @@ def _collection_metrics(current, previous, owner, start, end):
     return metrics
 
 
-def _driver_metrics(current, owner, start, end, vehicle_id):
-    sdate, edate = _month_start(start), _month_end(end)
+def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     vehicles = Vehicle.objects.filter(owner=owner)
     if vehicle_id:
         vehicles = vehicles.filter(pk=vehicle_id)
     vehicle_rows = list(vehicles)
-    periods = list(DriverPeriod.objects.filter(vehicle__in=vehicles).filter(
-        Q(to_date__isnull=True) | Q(to_date__gte=sdate)
-    ).filter(from_date__lte=edate).select_related("vehicle"))
-    returns = Return.objects.filter(vehicle__in=vehicles, day__range=(sdate, edate))
-    unlinked = returns.filter(driver_period__isnull=True).count()
-    driver_expected = 0.0
-    driver_collected = 0
-    driver_days = 0
-    vehicle_report = {row["id"]: row for row in current.get("vehicles", [])}
-    scheduled_by_vehicle = {
-        vehicle.id: _scheduled_weekdays(vehicle, sdate, edate)
-        for vehicle in vehicle_rows
-    }
-    for period in periods:
-        if not period.driver_name:
-            continue
-        first = max(sdate, period.from_date)
-        last = min(edate, period.to_date or edate)
-        scheduled = _scheduled_weekdays(period.vehicle, first, last)
-        driver_days += scheduled
-        vehicle_target = float(vehicle_report.get(period.vehicle_id, {}).get("target") or 0)
-        vehicle_scheduled = scheduled_by_vehicle.get(period.vehicle_id, 0)
-        if vehicle_scheduled:
-            driver_expected += vehicle_target * scheduled / vehicle_scheduled
-        driver_collected += returns.filter(driver_period=period).aggregate(v=Sum("amount"))["v"] or 0
+    has_reliability_history = DriverReliabilityEvent.objects.filter(
+        driver_period__vehicle__in=vehicles, status="confirmed"
+    ).exists()
+
+    def driver_period_stats(report):
+        period_start, period_end = _month_start(report["from"]), _month_end(report["to"])
+        periods = list(DriverPeriod.objects.filter(vehicle__in=vehicles).filter(
+            Q(to_date__isnull=True) | Q(to_date__gte=period_start)
+        ).filter(from_date__lte=period_end).select_related("vehicle"))
+        returns = Return.objects.filter(vehicle__in=vehicles, day__range=(period_start, period_end))
+        unlinked = returns.filter(driver_period__isnull=True).count()
+        driver_expected = 0.0
+        driver_collected = 0
+        driver_days = 0
+        vehicle_report = {row["id"]: row for row in report.get("vehicles", [])}
+        scheduled_by_vehicle = {
+            vehicle.id: _scheduled_weekdays(vehicle, period_start, period_end)
+            for vehicle in vehicle_rows
+        }
+        for period in periods:
+            if not period.driver_name:
+                continue
+            first = max(period_start, period.from_date)
+            last = min(period_end, period.to_date or period_end)
+            scheduled = _scheduled_weekdays(period.vehicle, first, last)
+            driver_days += scheduled
+            vehicle_target = float(vehicle_report.get(period.vehicle_id, {}).get("target") or 0)
+            vehicle_scheduled = scheduled_by_vehicle.get(period.vehicle_id, 0)
+            if vehicle_scheduled:
+                driver_expected += vehicle_target * scheduled / vehicle_scheduled
+            driver_collected += returns.filter(driver_period=period).aggregate(v=Sum("amount"))["v"] or 0
+
+        confirmed_events = DriverReliabilityEvent.objects.filter(
+            driver_period__vehicle__in=vehicles,
+            event_date__range=(period_start, period_end),
+            status="confirmed",
+        ).count()
+        ended_periods = sum(
+            1 for period in periods
+            if period.to_date and period_start <= period.to_date <= period_end and period.driver_name
+        )
+        calendar_days = max(1, (period_end - period_start).days + 1)
+        average_drivers = driver_days / calendar_days
+        return {
+            "expected": driver_expected, "collected": driver_collected,
+            "driver_days": driver_days, "unlinked": unlinked,
+            "confirmed_events": confirmed_events,
+            "turnover": ended_periods / average_drivers * 100 if average_drivers else None,
+        }
+
+    current_stats = driver_period_stats(current)
+    previous_stats = driver_period_stats(previous)
     metrics = {}
     metrics["driver_target_achievement"] = _metric(
-        "driver_target_achievement", driver_collected / driver_expected * 100 if driver_expected else None,
-        None, available=driver_expected > 0 and unlinked == 0,
-        reason=("Baadhi ya marejesho hayajahusishwa na historia ya dereva." if unlinked else "Hakuna siku za kazi za madereva wenye malengo kwenye kipindi hiki."),
+        "driver_target_achievement",
+        current_stats["collected"] / current_stats["expected"] * 100 if current_stats["expected"] else None,
+        previous_stats["collected"] / previous_stats["expected"] * 100 if previous_stats["expected"] else None,
+        available=current_stats["expected"] > 0 and current_stats["unlinked"] == 0,
+        reason=("Baadhi ya marejesho hayajahusishwa na historia ya dereva." if current_stats["unlinked"] else "Hakuna siku za kazi za madereva wenye malengo kwenye kipindi hiki."),
         formula="Makusanyo yaliyohusishwa na dereva ÷ lengo la chombo lililogawiwa kwa uwiano wa siku za kazi za kipindi cha dereva × 100."
     )
     metrics["driver_collection_compliance"] = _metric(
@@ -372,31 +400,23 @@ def _driver_metrics(current, owner, start, end, vehicle_id):
         reason="Return.day ni tarehe ya rekodi, na confirmed_at ni uthibitisho; hakuna due timestamp na received timestamp za kupima kuchelewa.",
         formula="Rejesho zilizochelewa ÷ rejesho zote zilizotakiwa × 100."
     )
-
-    confirmed_events = DriverReliabilityEvent.objects.filter(
-        driver_period__vehicle__in=vehicles, event_date__range=(sdate, edate), status="confirmed"
-    ).count()
-    has_reliability_history = DriverReliabilityEvent.objects.filter(
-        driver_period__vehicle__in=vehicles, status="confirmed"
-    ).exists()
     metrics["driver_reliability"] = _metric(
-        "driver_reliability", confirmed_events / driver_days * 100 if driver_days else None,
-        None, available=driver_days > 0 and has_reliability_history,
+        "driver_reliability",
+        current_stats["confirmed_events"] / current_stats["driver_days"] * 100 if current_stats["driver_days"] else None,
+        previous_stats["confirmed_events"] / previous_stats["driver_days"] * 100 if previous_stats["driver_days"] else None,
+        direction="lower",
+        available=current_stats["driver_days"] > 0 and has_reliability_history,
         reason="Hakuna historia ya matukio yaliyothibitishwa ya kutosha. Rekodi sifuri haimaanishi moja kwa moja hakuna tukio.",
         formula="Matukio yaliyothibitishwa ÷ siku za kazi za madereva × 100 (matukio kwa siku 100 za kazi)."
     )
-
-    completed_periods = [p for p in periods if p.to_date and sdate <= p.to_date <= edate and p.driver_name]
-    total_calendar_days = max(1, (edate - sdate).days + 1)
-    average_drivers = driver_days / total_calendar_days
     metrics["driver_turnover_rate"] = _metric(
-        "driver_turnover_rate", len(completed_periods) / average_drivers * 100 if average_drivers else None,
-        None, available=bool(completed_periods) and average_drivers > 0,
-        reason="Historia ya mabadiliko ya madereva bado haitoshi kupima turnover.",
+        "driver_turnover_rate", current_stats["turnover"], previous_stats["turnover"],
+        direction="lower",
+        available=current_stats["turnover"] is not None and current_stats["turnover"] > 0,
+        reason="Historia ya mabadiliko ya madereva bado haitoshi kupima turnover; hakuna kipindi cha dereva kilichofungwa.",
         formula="Vipindi vya madereva vilivyomalizika ÷ wastani wa madereva waliokuwa kazini × 100."
     )
     return metrics
-
 
 def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     previous_start, previous_end = _previous_range(start, end)
@@ -407,7 +427,7 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     metrics.update(_financial_metrics(current, previous, owner, start, end))
     metrics.update(_fleet_metrics(current, previous, owner, start, end, vehicle_id))
     metrics.update(_collection_metrics(current, previous, owner, start, end))
-    metrics.update(_driver_metrics(current, owner, start, end, vehicle_id))
+    metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))
 
     period_end = _month_end(end)
     for code, category, title, unit, direction, meaning in KPI_CATALOG:
