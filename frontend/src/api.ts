@@ -257,7 +257,7 @@ export const listChallenges = (status: string, vehicle: string) => { const q = [
 export const createChallenge = (vehicle: number, title: string, description: string) => request<Challenge>("/challenges/", { method: "POST", body: JSON.stringify({ vehicle, title, description }) });
 export const solveChallenge = (id: number) => request<Challenge>(`/challenges/${id}/solve/`, { method: "POST" });
 
-export async function registerOwner(body: { full_name: string; email: string; password: string; }): Promise<void> {
+export async function registerOwner(body: { full_name: string; business_name: string; phone: string; username: string; password: string; }): Promise<void> {
   const data = await request<{ token: string }>("/auth/register/", { method: "POST", body: JSON.stringify(body) });
   localStorage.setItem(TOKEN_KEY, data.token);
 }
