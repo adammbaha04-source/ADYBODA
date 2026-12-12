@@ -21,6 +21,9 @@ router.register("personal-expenses", views.PersonalExpenseViewSet, basename="per
 router.register("challenges", views.ChallengeViewSet, basename="challenge")
 router.register("personal-debts", PersonalDebtViewSet, basename="personal-debt")
 router.register("maintenance", MaintenanceScheduleViewSet, basename="maintenance")
+router.register("downtime", views.DowntimeEventViewSet, basename="downtime")
+router.register("driver-reliability-events", views.DriverReliabilityEventViewSet, basename="driver-reliability-event")
+router.register("kpi-settings", views.KPISettingViewSet, basename="kpi-setting")
 
 urlpatterns = router.urls + [
     path("budgets/", views.BudgetPlanView.as_view()),
