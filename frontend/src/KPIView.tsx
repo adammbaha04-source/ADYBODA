@@ -12,6 +12,13 @@ const formatValue = (metric: EnterpriseKPIMetric) => {
   return "Haijaanza";
 };
 
+const formatPreviousValue = (metric: EnterpriseKPIMetric) => {
+  if (metric.previous_value === null) return "Hakuna data ya kipindi kilichopita";
+  if (metric.unit === "currency") return tsh(metric.previous_value);
+  if (metric.unit === "percent") return `${metric.previous_value.toFixed(1)}%`;
+  return "Haijapimwa";
+};
+
 const formatDelta = (metric: EnterpriseKPIMetric) => {
   if (metric.change === null) return "Hakuna ulinganisho wa kipindi kilichopita";
   const sign = metric.change > 0 ? "+" : "";
@@ -39,7 +46,7 @@ function MetricCard({ metric }: { metric: EnterpriseKPIMetric }) {
       <p className="kpi-meaning">{metric.meaning}</p>
       {metric.data_status === "available" ? (
         <div className="kpi-explain">
-          <p><b>Ulinganisho:</b> {formatDelta(metric)}</p>
+          <p><b>Kipindi kilichopita:</b> {formatPreviousValue(metric)} · <b>Mabadiliko:</b> {formatDelta(metric)}</p>
           {metric.target !== null && (
             <p><b>Lengo la biashara:</b> {metric.unit === "currency" ? tsh(metric.target) : `${metric.target.toFixed(1)}%`}
               {metric.target_gap !== null && <> · <b>Pengo:</b> {metric.target_gap > 0 ? "+" : ""}{metric.unit === "currency" ? tsh(metric.target_gap) : `${metric.target_gap.toFixed(1)} pointi`}</>}
