@@ -5,9 +5,6 @@ from django.conf import settings
 from django.db import migrations, models
 
 
-import datetime
-
-
 def backfill_driver_periods(apps, schema_editor):
     DriverPeriod = apps.get_model("fleet", "DriverPeriod")
     Return = apps.get_model("fleet", "Return")
@@ -28,7 +25,8 @@ def backfill_driver_periods(apps, schema_editor):
             ]
             if matches:
                 record.driver_period_id = matches[-1].id
-                record.save(update_fields=["driver_period"])
+                record.driver_name_snapshot = matches[-1].driver_name
+                record.save(update_fields=["driver_period", "driver_name_snapshot"])
 
 
 class Migration(migrations.Migration):
@@ -49,10 +47,15 @@ class Migration(migrations.Migration):
             field=models.ForeignKey(
                 blank=True,
                 null=True,
-                on_delete=django.db.models.deletion.PROTECT,
+                on_delete=django.db.models.deletion.SET_NULL,
                 related_name="returns",
                 to="fleet.driverperiod",
             ),
+        ),
+        migrations.AddField(
+            model_name="return",
+            name="driver_name_snapshot",
+            field=models.CharField(blank=True, default="", max_length=80),
         ),
         migrations.RunPython(
             code=backfill_driver_periods,
