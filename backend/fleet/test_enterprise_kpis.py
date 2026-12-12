@@ -154,7 +154,10 @@ class EnterpriseKPISummaryTests(APITestCase):
         metrics = {row["code"]: row for row in response.data["metrics"]}
         self.assertEqual(metrics["operating_cash_flow"]["data_status"], "not_started")
         self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "not_started")
-        self.assertEqual(metrics["collection_rate"]["data_status"], "insufficient")
+        # The existing debt engine treats an unrecorded expected return as a shortfall;
+        # with a valid positive target, zero recorded collections is therefore a real 0% result.
+        self.assertEqual(metrics["collection_rate"]["data_status"], "available")
+        self.assertEqual(metrics["collection_rate"]["value"], 0.0)
 
     def test_collection_rate_uses_existing_return_and_effective_target(self):
         Return.objects.create(
