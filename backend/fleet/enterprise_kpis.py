@@ -140,7 +140,7 @@ def _value(report, key):
     return float(report.get("totals", {}).get(key) or 0)
 
 
-def _financial_metrics(current, previous, owner, start, end):
+def _financial_metrics(current, previous, prior, owner, start, end):
     t = current["totals"]
     p = previous["totals"]
     collected = float(t.get("collected") or 0)
@@ -150,9 +150,11 @@ def _financial_metrics(current, previous, owner, start, end):
     prev_surplus = prev_collected - float(p.get("expenses") or 0)
 
     metrics = {}
+    prior_collected = float(prior["totals"].get("collected") or 0)
     metrics["revenue_growth"] = _metric(
         "revenue_growth", ((collected - prev_collected) / prev_collected * 100) if prev_collected else None,
-        None, "percent", "higher", available=prev_collected > 0,
+        ((prev_collected - prior_collected) / prior_collected * 100) if prior_collected else None,
+        "percent", "higher", available=prev_collected > 0,
         reason="Kipindi kilichopita hakina makusanyo chanya ya kulinganisha.",
         formula="(Makusanyo ya sasa − makusanyo ya kipindi kilichopita) ÷ makusanyo ya kipindi kilichopita × 100."
     )
@@ -176,8 +178,11 @@ def _financial_metrics(current, previous, owner, start, end):
     plans = current.get("budget_plans") or []
     business_budget = sum(float(row["amount"]) for row in plans if row.get("scope") == "business")
     business_actual = sum(float(v or 0) for v in current.get("budget_actuals", {}).get("business", {}).values())
+    previous_plans = previous.get("budget_plans") or []
+    previous_budget = sum(float(row["amount"]) for row in previous_plans if row.get("scope") == "business")
+    previous_actual = sum(float(v or 0) for v in previous.get("budget_actuals", {}).get("business", {}).values())
     metrics["budget_variance"] = _metric(
-        "budget_variance", business_actual - business_budget, None, "currency", "lower_abs",
+        "budget_variance", business_actual - business_budget, previous_actual - previous_budget if previous_budget > 0 else None, "currency", "lower_abs",
         available=business_budget > 0,
         reason="Hakuna bajeti ya biashara iliyowekwa kwa kipindi hiki au data ya bajeti haitoshi.",
         formula="Matumizi halisi yaliyolipwa − bajeti ya biashara. Chanya = umevuka bajeti; hasi = chini ya bajeti.",
@@ -280,7 +285,7 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
     return metrics
 
 
-def _collection_metrics(current, previous, owner, start, end):
+def _collection_metrics(current, previous, prior, owner, start, end):
     t, p = current["totals"], previous["totals"]
     collected, target = float(t.get("collected") or 0), float(t.get("target") or 0)
     prev_collected, prev_target = float(p.get("collected") or 0), float(p.get("target") or 0)
@@ -303,9 +308,14 @@ def _collection_metrics(current, previous, owner, start, end):
     new_debt = float(t.get("new_debt") or 0)
     debt_payments = float(t.get("debt_payments") or 0)
     debt_base = opening_debt + new_debt
+    previous_opening_debt = float(prior["totals"].get("outstanding") or 0)
+    previous_new_debt = float(p.get("new_debt") or 0)
+    previous_payments = float(p.get("debt_payments") or 0)
+    previous_debt_base = previous_opening_debt + previous_new_debt
     metrics["debt_collection_efficiency"] = _metric(
         "debt_collection_efficiency", debt_payments / debt_base * 100 if debt_base else None,
-        None, available=debt_base > 0,
+        previous_payments / previous_debt_base * 100 if previous_debt_base else None,
+        available=debt_base > 0,
         reason="Hakuna deni la mwanzo au deni jipya la kupimia marejesho katika kipindi hiki.",
         formula="Malipo ya deni la rejesho ÷ (deni la mwanzo + deni jipya) × 100."
     )
@@ -420,13 +430,15 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
 
 def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     previous_start, previous_end = _previous_range(start, end)
+    prior_start, prior_end = _previous_range(previous_start, previous_end)
     current = build_report(owner, start, end, vehicle_id)
     previous = build_report(owner, previous_start, previous_end, vehicle_id)
+    prior = build_report(owner, prior_start, prior_end, vehicle_id)
 
     metrics = {}
-    metrics.update(_financial_metrics(current, previous, owner, start, end))
+    metrics.update(_financial_metrics(current, previous, prior, owner, start, end))
     metrics.update(_fleet_metrics(current, previous, owner, start, end, vehicle_id))
-    metrics.update(_collection_metrics(current, previous, owner, start, end))
+    metrics.update(_collection_metrics(current, previous, prior, owner, start, end))
     metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))
 
     period_end = _month_end(end)
