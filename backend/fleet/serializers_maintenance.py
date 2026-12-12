@@ -8,7 +8,7 @@ class MaintenanceScheduleSerializer(serializers.ModelSerializer):
     class Meta:
         model = MaintenanceSchedule
         fields = [
-            "id", "vehicle", "vehicle_name", "title", "category", "scheduled_date",
+            "id", "vehicle", "vehicle_name", "title", "category", "maintenance_type", "scheduled_date",
             "repeat_type", "repeat_interval", "estimated_cost", "actual_cost",
             "mechanic", "notes", "status", "completed_date", "service_record", "created_at", "updated_at",
         ]
