@@ -43,25 +43,26 @@ function MetricCard({ metric }: { metric: Metric }) {
 export default function KPIView({ data, previous, period }: Props) {
   const t = data.totals;
   const p = previous?.totals;
-  const expenses = t.expenses + t.personal;
-  const margin = ratio(t.profit, t.collected);
+  const operatingSurplus = t.collected - t.expenses;
+  const margin = ratio(operatingSurplus, t.collected);
   const collection = ratio(t.collected, t.target);
-  const expenseRatio = ratio(expenses, t.collected);
+  const expenseRatio = ratio(t.expenses, t.collected);
   const lostTargetRatio = ratio(t.lost_amount, t.theoretical_target);
   const utilization = ratio(t.working_days, t.theoretical_days);
   const outstandingRatio = ratio(t.outstanding, t.target);
   const revenueGrowth = p && p.collected > 0 ? ((t.collected - p.collected) / p.collected) * 100 : null;
-  const profitGrowth = p && p.profit !== 0 ? ((t.profit - p.profit) / Math.abs(p.profit)) * 100 : null;
+  const previousOperatingSurplus = p ? p.collected - p.expenses : null;
+  const profitGrowth = previousOperatingSurplus !== null && previousOperatingSurplus > 0 ? ((operatingSurplus - previousOperatingSurplus) / previousOperatingSurplus) * 100 : null;
   const metrics: Metric[] = [
     {
-      title: "Net Profit Margin · Uwiano wa faida halisi",
+      title: "Operating Surplus Margin · Uwiano wa ziada ya uendeshaji",
       value: percent(margin),
       status: margin >= 25 ? "good" : margin >= 10 ? "watch" : "poor",
       statusLabel: margin >= 25 ? "Nzuri" : margin >= 10 ? "Inahitaji uangalizi" : "Inahitaji hatua",
-      meaning: `Kwa kila TSh 100 ya mapato yaliyokusanywa, biashara imebakiwa na takribani TSh ${Math.max(0, margin).toFixed(1)} za faida halisi.`,
-      impact: margin > 0 ? "Biashara inazalisha faida katika kipindi hiki." : "Gharama na hasara zilizohesabiwa zimefikia au kuzidi mapato.",
-      action: margin >= 25 ? "Endelea kudhibiti gharama na kulinda kiwango hiki cha faida." : "Kagua gharama za vyombo, matumizi binafsi na siku zilizopotea.",
-      detail: "Hesabu: faida halisi ÷ mapato × 100. Viwango vya rangi ni mwongozo wa ndani, si wastani rasmi wa sekta."
+      meaning: `Kwa kila TSh 100 ya mapato yaliyokusanywa, takribani TSh ${margin.toFixed(1)} zinabaki baada ya gharama za biashara zilizorekodiwa.`,
+      impact: margin > 0 ? "Mapato yamezidi gharama za biashara zilizorekodiwa. Hiki ni kipimo cha uendeshaji kabla ya matumizi binafsi, kodi na riba." : "Gharama za biashara zilizorekodiwa zimefikia au kuzidi mapato; shughuli zinaweza kuwa zinaendesha kwa hasara.",
+      action: margin >= 25 ? "Endelea kudhibiti gharama za biashara na kulinda ziada hii." : "Kagua service, matairi, bima, gharama nyingine na uwezo wa kuongeza makusanyo.",
+      detail: "Hesabu: (makusanyo − gharama za biashara zilizorekodiwa) ÷ makusanyo × 100. Matumizi binafsi, kodi na riba hazijajumuishwa. Viwango vya rangi ni mwongozo wa ndani."
     },
     {
       title: "Collection Rate · Kiwango cha makusanyo",
@@ -78,10 +79,10 @@ export default function KPIView({ data, previous, period }: Props) {
       value: percent(expenseRatio),
       status: statusFor(expenseRatio, 50, 65, false),
       statusLabel: expenseRatio <= 50 ? "Udhibiti mzuri" : expenseRatio <= 65 ? "Inahitaji uangalizi" : "Gharama ni kubwa",
-      meaning: `Kila TSh 100 ya mapato, takribani TSh ${expenseRatio.toFixed(1)} zimetumika kwenye gharama zilizojumuishwa.`,
+      meaning: `Kila TSh 100 ya mapato, takribani TSh ${expenseRatio.toFixed(1)} zimetumika kulipia gharama za biashara zilizorekodiwa.`,
       impact: "Uwiano mkubwa wa gharama unapunguza sehemu ya mapato inayobaki kama faida.",
       action: expenseRatio <= 50 ? "Endelea kufuatilia gharama bila kupunguza ubora wa huduma." : "Kagua matumizi ya service, matairi, bima na matumizi mengine.",
-      detail: "Hesabu: gharama za chombo pamoja na matumizi binafsi yaliyojumuishwa ÷ mapato × 100."
+      detail: "Hesabu: gharama za biashara zilizorekodiwa ÷ makusanyo × 100. Matumizi binafsi ya mmiliki hayajajumuishwa."
     },
     {
       title: "Vehicle Utilization · Matumizi ya vyombo",
@@ -127,9 +128,9 @@ export default function KPIView({ data, previous, period }: Props) {
       value: profitGrowth === null ? "—" : `${profitGrowth >= 0 ? "+" : ""}${percent(profitGrowth)}`,
       status: profitGrowth === null ? "neutral" : profitGrowth >= 0 ? "good" : "poor",
       statusLabel: profitGrowth === null ? "Taarifa hazitoshi" : profitGrowth >= 0 ? "Imeongezeka" : "Imepungua",
-      meaning: profitGrowth === null ? "Hakuna faida ya kipindi kilichopita inayofaa kwa ulinganisho wa ukuaji." : `Faida ${profitGrowth >= 0 ? "imeongezeka" : "imepungua"} kwa ${Math.abs(profitGrowth).toFixed(1)}% dhidi ya kipindi kilichopita.`,
-      impact: profitGrowth === null ? "Ukuaji wa faida hauwezi kuhesabiwa kwa usahihi kwa data iliyopo." : `Faida ya sasa ni ${tsh(t.profit)}; kipindi kilichopita ilikuwa ${tsh(p?.profit ?? 0)}.`,
-      action: profitGrowth === null ? "Endelea kurekodi mapato na gharama kwa vipindi vinavyolinganishwa." : profitGrowth >= 0 ? "Linda vyanzo vya faida na dhibiti gharama." : "Chunguza kama gharama zimeongezeka au mapato yameshuka."
+      meaning: profitGrowth === null ? "Hakuna ziada chanya ya uendeshaji katika kipindi kilichopita inayofaa kwa ulinganisho wa ukuaji." : `Ziada ya uendeshaji ${profitGrowth >= 0 ? "imeongezeka" : "imepungua"} kwa ${Math.abs(profitGrowth).toFixed(1)}% dhidi ya kipindi kilichopita.`,
+      impact: profitGrowth === null ? "Ukuaji hauwezi kuthibitishwa kwa sababu kipindi kilichopita hakikuwa na ziada chanya ya uendeshaji." : `Ziada ya sasa ni ${tsh(operatingSurplus)}; kipindi kilichopita ilikuwa ${tsh(previousOperatingSurplus ?? 0)}.`,
+      action: profitGrowth === null ? "Linganisha vipindi vyenye ziada chanya na rekodi kamili za mapato na gharama." : profitGrowth >= 0 ? "Linda vyanzo vya mapato na dhibiti gharama." : "Chunguza kama gharama zimeongezeka au makusanyo yameshuka."
     }
   ];
 
@@ -145,13 +146,13 @@ export default function KPIView({ data, previous, period }: Props) {
       </header>
       <div className="kpi-summary">
         <div><span>Mapato</span><b>{tsh(t.collected)}</b></div>
-        <div><span>Faida / Hasara</span><b className={t.profit >= 0 ? "positive" : "negative"}>{tsh(t.profit)}</b></div>
+        <div><span>Ziada ya uendeshaji</span><b className={operatingSurplus >= 0 ? "positive" : "negative"}>{tsh(operatingSurplus)}</b></div>
         <div><span>Vyombo vilivyo kwenye ripoti</span><b>{data.vehicles.length}</b></div>
       </div>
       <div className="kpi-grid">
         {metrics.map((metric) => <MetricCard key={metric.title} metric={metric} />)}
       </div>
-      <p className="kpi-footnote">Tathmini za rangi ni mwongozo wa ndani wa AdyBajaj. KPI zinazohitaji taarifa ambazo hazipo hazikadiriwi; zitaonyesha “Taarifa hazitoshi”. Hakikisha matumizi binafsi yametenganishwa na gharama za biashara unapochambua faida ya kampuni.</p>
+      <p className="kpi-footnote">“Ziada ya uendeshaji” hapa ni makusanyo pungufu ya gharama za biashara zilizorekodiwa; si faida halisi ya mwisho ya kihasibu. Haijumuishi matumizi binafsi, kodi, riba wala uchakavu. Tathmini za rangi ni mwongozo wa ndani, si wastani rasmi wa sekta. KPI zisizo na data ya kutosha hazikadiriwi.</p>
     </section>
   );
 }
