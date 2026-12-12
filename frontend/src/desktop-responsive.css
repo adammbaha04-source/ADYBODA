@@ -1,0 +1,67 @@
+/* Desktop layout enhancement. Mobile layout intentionally remains unchanged. */
+@media (min-width: 768px) {
+  .wrap {
+    width: min(100%, 1200px);
+    max-width: 1200px;
+    padding: 22px 24px 36px;
+  }
+  .card { padding: 20px; }
+  .grid { gap: 16px; }
+  .scroll { max-width: 100%; }
+}
+
+@media (min-width: 1100px) {
+  :root { --desktop-sidebar-width: 264px; }
+
+  /* Keep the existing drawer as a permanent desktop navigation rail. */
+  .drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--desktop-sidebar-width);
+    max-width: none;
+    transform: none;
+    z-index: 700;
+    border-right: 1px solid rgba(255,255,255,.1);
+    box-shadow: 8px 0 28px rgba(15,23,42,.16);
+  }
+  .drawer.open { transform: none; }
+  .drawer nav { padding: 18px 12px; }
+  .drawer .item { padding: 12px 14px; font-size: 14px; border-radius: 12px; }
+  .drawer-head { min-height: 92px; padding: 22px 18px; }
+  .logout-btn { margin: 14px; }
+
+  .backdrop { display: none !important; }
+
+  /* Header and content start after the permanent sidebar. */
+  .ab {
+    width: calc(100% - var(--desktop-sidebar-width));
+    margin-left: var(--desktop-sidebar-width);
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 72px;
+    padding: 10px 30px;
+    border-radius: 0;
+  }
+  .ab-menu { display: none !important; }
+  .ab-title { text-align: left; justify-self: start; font-size: 20px; }
+  .ab-actions { gap: 14px; }
+
+  .wrap {
+    width: calc(100% - var(--desktop-sidebar-width));
+    max-width: none;
+    margin: 0 0 0 var(--desktop-sidebar-width);
+    padding: 26px 30px 44px;
+  }
+
+  /* Use available desktop width for dashboards, cards and data tables. */
+  .grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; }
+  .card { margin-top: 18px; }
+  .vcard { padding: 22px; }
+  .pb { max-width: 760px; }
+  .ab-notify-panel { position: absolute; top: 58px; right: 0; }
+}
+
+@media (min-width: 1440px) {
+  .wrap { padding-left: 40px; padding-right: 40px; }
+  .ab { padding-left: 40px; padding-right: 40px; }
+  .grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+}
