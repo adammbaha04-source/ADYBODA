@@ -209,35 +209,42 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
     )
 
     sdate, edate = _month_start(start), _month_end(end)
-    downtime_qs = DowntimeEvent.objects.filter(vehicle__in=vehicles, started_at__date__lte=edate).filter(
-        Q(ended_at__isnull=True) | Q(ended_at__date__gte=sdate)
-    )
-    event_rows = list(downtime_qs)
+    psdate, pedate = _month_start(previous["from"]), _month_end(previous["to"])
     known_tracking = DowntimeEvent.objects.filter(vehicle__in=vehicles).exists()
-    affected = set()
-    for event in event_rows:
-        first = max(sdate, event.started_at.date())
-        last = min(edate, event.ended_at.date() if event.ended_at else edate)
-        vehicle = next((v for v in vehicle_rows if v.id == event.vehicle_id), None)
-        if not vehicle:
-            continue
-        current_day = first
-        while current_day <= last:
-            if current_day.weekday() in (sorted(vehicle.active_days) if vehicle.active_days else list(range(vehicle.working_days_count))):
-                affected.add((vehicle.id, current_day))
-            current_day += timedelta(days=1)
-    if event_rows or known_tracking:
-        # Report theoretical_days is the configured scheduled-day denominator across selected vehicles.
-        downtime_days = len(affected)
-        downtime_rate = downtime_days / td * 100 if td else None
+
+    def downtime_rate_for(period_start, period_end, denominator):
+        rows = list(DowntimeEvent.objects.filter(
+            vehicle__in=vehicles, started_at__date__lte=period_end
+        ).filter(Q(ended_at__isnull=True) | Q(ended_at__date__gte=period_start)))
+        affected = set()
+        for event in rows:
+            first = max(period_start, event.started_at.date())
+            last = min(period_end, event.ended_at.date() if event.ended_at else period_end)
+            vehicle = next((v for v in vehicle_rows if v.id == event.vehicle_id), None)
+            if not vehicle:
+                continue
+            active_days = sorted(vehicle.active_days) if vehicle.active_days else list(range(vehicle.working_days_count))
+            current_day = first
+            while current_day <= last:
+                if current_day.weekday() in active_days:
+                    affected.add((vehicle.id, current_day))
+                current_day += timedelta(days=1)
+        if not rows and not known_tracking:
+            return None
+        return len(affected) / denominator * 100 if denominator else None
+
+    downtime_rate = downtime_rate_for(sdate, edate, td)
+    previous_downtime_rate = downtime_rate_for(psdate, pedate, pd)
+    if downtime_rate is not None:
         metrics["vehicle_availability"] = _metric(
-            "vehicle_availability", 100 - downtime_rate if downtime_rate is not None else None,
-            None, available=td > 0, reason="Hakuna siku za kazi zilizopangwa za kupimia availability.",
+            "vehicle_availability", 100 - downtime_rate,
+            100 - previous_downtime_rate if previous_downtime_rate is not None else None,
+            available=td > 0, reason="Hakuna siku za kazi zilizopangwa za kupimia availability.",
             formula="(Siku za kazi zilizopangwa − siku za kazi zilizoathiriwa na downtime) ÷ siku zilizopangwa × 100."
         )
         metrics["downtime_rate"] = _metric(
-            "downtime_rate", downtime_rate, None, direction="lower", available=downtime_rate is not None,
-            reason="Hakuna denominator ya siku za kazi zilizopangwa.",
+            "downtime_rate", downtime_rate, previous_downtime_rate, direction="lower",
+            available=td > 0, reason="Hakuna denominator ya siku za kazi zilizopangwa.",
             formula="Siku za kazi zilizoathiriwa na downtime ÷ siku za kazi zilizopangwa × 100."
         )
     else:
@@ -254,15 +261,20 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
         formula="(Gharama za service + matairi) ÷ idadi ya vyombo."
     )
 
-    due_end = min(edate, date.today())
-    schedules = MaintenanceSchedule.objects.filter(vehicle__in=vehicles, maintenance_type="preventive",
-        scheduled_date__range=(sdate, due_end)).exclude(status="cancelled")
-    due = schedules.count()
-    completed = schedules.filter(status="completed", completed_date__range=(sdate, due_end)).count()
+    def preventive_compliance(period_start, period_end):
+        due_end = min(period_end, date.today())
+        schedules = MaintenanceSchedule.objects.filter(vehicle__in=vehicles, maintenance_type="preventive",
+            scheduled_date__range=(period_start, due_end)).exclude(status="cancelled")
+        due = schedules.count()
+        completed = schedules.filter(status="completed", completed_date__range=(period_start, due_end)).count()
+        return (completed / due * 100 if due else None)
+
+    preventive_current = preventive_compliance(sdate, edate)
+    preventive_previous = preventive_compliance(psdate, pedate)
     metrics["preventive_maintenance_compliance"] = _metric(
-        "preventive_maintenance_compliance", completed / due * 100 if due else None,
-        None, available=due > 0,
-        reason="Hakuna preventive maintenance iliyopangwa katika kipindi hiki.",
+        "preventive_maintenance_compliance", preventive_current,
+        preventive_previous, available=preventive_current is not None,
+        reason="Hakuna preventive maintenance iliyopangwa na kufikia tarehe ya kutekelezwa katika kipindi hiki.",
         formula="Preventive maintenance zilizokamilika ÷ ratiba zisizofutwa zilizotakiwa × 100."
     )
     return metrics
