@@ -31,7 +31,7 @@ export default function App() {
     if (!loggedIn) { setOnboardingRequired(false); return; }
     let active = true;
     getMe().then((profile) => {
-      if (active) setOnboardingRequired(profile.role === "owner" && (!profile.business_name?.trim() || !profile.phone?.trim()));
+      if (active) setOnboardingRequired(profile.role === "owner" && profile.onboarding_complete === false);
     }).catch(() => { if (active) setOnboardingRequired(false); });
     return () => { active = false; };
   }, [loggedIn]);
