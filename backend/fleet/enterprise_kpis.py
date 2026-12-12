@@ -468,8 +468,9 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
                              direction=direction, reason=meaning)
         metric.update({"category": category, "title": title, "meaning": metric.get("meaning") or meaning})
         if metric["data_status"] == "available":
+            period_start = _month_start(start)
             setting = KPISetting.objects.filter(
-                owner=owner, kpi_code=code, effective_from__lte=period_end
+                owner=owner, kpi_code=code, effective_from__lte=period_start
             ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=period_end)).order_by("-effective_from").first()
             if setting:
                 target = float(setting.target_value)
