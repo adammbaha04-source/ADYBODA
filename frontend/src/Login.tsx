@@ -6,7 +6,6 @@ import "./login.css";
 function Icon({ children }: { children: ReactNode }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
 }
-const MailIcon = () => (<Icon><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></Icon>);
 const UserIcon = () => (<Icon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></Icon>);
 const LockIcon = () => (<Icon><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Icon>);
 const EyeIcon = () => (<Icon><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></Icon>);
@@ -109,7 +108,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
             </div>
             {mode === "login" ? (
               <form onSubmit={doLogin} className="lg-form">
-                <label className="lg-field"><span className="lg-input"><UserIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
+                <label className="lg-field"><span className="lg-input"><UserIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username (au email kwa akaunti za zamani)" aria-label="Username" autoComplete="username" autoCapitalize="none" required /></span></label>
                 <PasswordInput label="Nenosiri" value={password} onChange={setPassword} autoComplete="current-password" />
                 {error && <p className="lg-error" role="alert">{error}</p>}
                 <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inaingia..." : "Ingia"}</span>{!busy && <ArrowRight />}</button>
