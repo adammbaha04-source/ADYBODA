@@ -323,9 +323,14 @@ def _driver_metrics(current, owner, start, end, vehicle_id):
     ).filter(from_date__lte=edate).select_related("vehicle"))
     returns = Return.objects.filter(vehicle__in=vehicles, day__range=(sdate, edate))
     unlinked = returns.filter(driver_period__isnull=True).count()
-    driver_expected = 0
+    driver_expected = 0.0
     driver_collected = 0
     driver_days = 0
+    vehicle_report = {row["id"]: row for row in current.get("vehicles", [])}
+    scheduled_by_vehicle = {
+        vehicle.id: _scheduled_weekdays(vehicle, sdate, edate)
+        for vehicle in vehicle_rows
+    }
     for period in periods:
         if not period.driver_name:
             continue
@@ -333,14 +338,17 @@ def _driver_metrics(current, owner, start, end, vehicle_id):
         last = min(edate, period.to_date or edate)
         scheduled = _scheduled_weekdays(period.vehicle, first, last)
         driver_days += scheduled
-        driver_expected += scheduled * period.vehicle.daily_target
+        vehicle_target = float(vehicle_report.get(period.vehicle_id, {}).get("target") or 0)
+        vehicle_scheduled = scheduled_by_vehicle.get(period.vehicle_id, 0)
+        if vehicle_scheduled:
+            driver_expected += vehicle_target * scheduled / vehicle_scheduled
         driver_collected += returns.filter(driver_period=period).aggregate(v=Sum("amount"))["v"] or 0
     metrics = {}
     metrics["driver_target_achievement"] = _metric(
         "driver_target_achievement", driver_collected / driver_expected * 100 if driver_expected else None,
         None, available=driver_expected > 0 and unlinked == 0,
         reason=("Baadhi ya marejesho hayajahusishwa na historia ya dereva." if unlinked else "Hakuna siku za kazi za madereva wenye malengo kwenye kipindi hiki."),
-        formula="Makusanyo yaliyohusishwa na madereva ÷ (siku za kazi za dereva × target ya kila siku) × 100."
+        formula="Makusanyo yaliyohusishwa na dereva ÷ lengo la chombo lililogawiwa kwa uwiano wa siku za kazi za kipindi cha dereva × 100."
     )
     metrics["driver_collection_compliance"] = _metric(
         "driver_collection_compliance", available=False, not_started=True,
