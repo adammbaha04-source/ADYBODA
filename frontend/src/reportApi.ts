@@ -120,3 +120,13 @@ export const getEnterpriseKPIs = (from: string, to: string, vehicleId: number | 
   const vehicle = vehicleId ? `&vehicle=${vehicleId}` : "";
   return request<EnterpriseKPIResponse>(`/kpis/summary/?from=${from}&to=${to}${vehicle}`);
 };
+
+export const createEnterpriseKPITarget = (kpiCode: string, targetValue: string, effectiveFrom: string) =>
+  request("/kpi-settings/", {
+    method: "POST",
+    body: JSON.stringify({
+      kpi_code: kpiCode,
+      target_value: targetValue,
+      effective_from: effectiveFrom,
+    }),
+  });
