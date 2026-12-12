@@ -253,7 +253,8 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
         reason="Hakuna rekodi za rejesho za kila siku za kutosha kuthibitisha siku ambazo chombo kilifanya kazi.",
         formula="Siku za kazi zenye rekodi ya rejesho ÷ siku za kazi zilizopangwa × 100."
     )
-    known_tracking = DowntimeEvent.objects.filter(vehicle__in=vehicles).exists()
+    first_tracking_event = DowntimeEvent.objects.filter(vehicle__in=vehicles).order_by("created_at").first()
+    tracking_started = first_tracking_event.created_at.date() if first_tracking_event else None
 
     def downtime_rate_for(period_start, period_end, denominator):
         rows = list(DowntimeEvent.objects.filter(
@@ -268,7 +269,7 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
                 continue
             for scheduled_day in _scheduled_dates(vehicle, first, last):
                 affected.add((vehicle.id, scheduled_day))
-        if not rows and not known_tracking:
+        if tracking_started is None or period_start < tracking_started:
             return None
         return len(affected) / denominator * 100 if denominator else None
 
