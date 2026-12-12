@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import GraphsView from "./GraphsView";
+import KPIView from "./KPIView";
 import { monthLabel, tsh } from "./format";
 import { getBudgets, type BudgetPlan } from "./api";
 import { downloadReportPdf, getInsights, getReportV3, type ReportV3 } from "./reportApi";
@@ -16,7 +17,7 @@ import "./reports-v2.css";
 import "./reports-v3.css";
 
 type Kind = "month" | "q1" | "q2" | "q3" | "q4" | "year" | "custom";
-type ViewTab = "report" | "graphs";
+type ViewTab = "report" | "graphs" | "kpi";
 type VKind = "boda" | "bajaj";
 type Zone = { to: number; color: string };
 
@@ -425,6 +426,7 @@ export default function ReportsPage({
       <div className="v2-tabs no-print">
         <button className={"v2-tab" + (activeTab === "report" ? " on" : "")} onClick={() => setActiveTab("report")}>📄 Ripoti</button>
         <button className={"v2-tab" + (activeTab === "graphs" ? " on" : "")} onClick={() => setActiveTab("graphs")}>📊 Grafu</button>
+        <button className={"v2-tab" + (activeTab === "kpi" ? " on" : "")} onClick={() => setActiveTab("kpi")}>🎯 KPI</button>
       </div>
 
       <section className="v2-controls no-print">
