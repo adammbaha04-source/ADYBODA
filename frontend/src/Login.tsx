@@ -25,6 +25,7 @@ function PasswordInput({ label, value, onChange, autoComplete, minLength }: { la
     </span></label>
   );
 }
+function isStrongPassword(value: string): boolean { return value.length >= 8 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value); }
 function loginErrorMessage(err: unknown): string {
   if (isNetworkError(err)) return (err as Error).message;
   if (err instanceof ApiError && err.status >= 500) return "Seva haipatikani kwa sasa. Jaribu tena baadaye.";
@@ -41,7 +42,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
   const [fullName, setFullName] = useState("");
   const [business, setBusiness] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [rUsername, setRUsername] = useState("");
   const [rPassword, setRPassword] = useState("");
   const [rConfirm, setRConfirm] = useState("");
 
@@ -63,11 +64,12 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
   }
   async function doRegister(e: FormEvent) {
     e.preventDefault();
-    if (rPassword !== rConfirm) { setError("Nenosiri mbili hazifanani."); return; }
+    if (!isStrongPassword(rPassword)) { setError("Password dhaifu. Tumia angalau herufi 8, herufi kubwa na ndogo, namba na alama maalumu."); return; }
+    if (rPassword !== rConfirm) { setError("Password na Confirm Password hazifanani."); return; }
     setBusy(true); setError("");
     try {
-      await registerOwner({ full_name: fullName.trim(), email: email.trim(), password: rPassword });
-      setStep("setup");
+      await registerOwner({ full_name: fullName.trim(), business_name: business.trim(), phone: phone.trim(), username: rUsername.trim(), password: rPassword });
+      onDone();
     } catch (err) { setError(loginErrorMessage(err) || "Usajili haukukamilika."); }
     finally { setBusy(false); }
   }
@@ -107,7 +109,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
             </div>
             {mode === "login" ? (
               <form onSubmit={doLogin} className="lg-form">
-                <label className="lg-field"><span className="lg-input"><MailIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Email au jina la mtumiaji" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
+                <label className="lg-field"><span className="lg-input"><MailIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
                 <PasswordInput label="Nenosiri" value={password} onChange={setPassword} autoComplete="current-password" />
                 {error && <p className="lg-error" role="alert">{error}</p>}
                 <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inaingia..." : "Ingia"}</span>{!busy && <ArrowRight />}</button>
@@ -115,11 +117,19 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
               </form>
             ) : (
               <form onSubmit={doRegister} className="lg-form">
-                <p className="lg-note">Hatua hii inafungua akaunti tu. Hutajaza taarifa za biashara hapa.</p>
                 <label className="lg-field"><span className="lg-input"><UserIcon /><input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Jina kamili" aria-label="Jina kamili" autoComplete="name" required /></span></label>
-                <label className="lg-field"><span className="lg-input"><MailIcon /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email" autoComplete="email" autoCapitalize="none" required /></span></label>
-                <PasswordInput label="Nenosiri (herufi 6 au zaidi)" value={rPassword} onChange={setRPassword} autoComplete="new-password" minLength={6} />
-                <PasswordInput label="Thibitisha nenosiri" value={rConfirm} onChange={setRConfirm} autoComplete="new-password" minLength={6} />
+                <label className="lg-field"><span className="lg-input"><UserIcon /><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Jina la kampuni" aria-label="Jina la kampuni" autoComplete="organization" required /></span></label>
+                <label className="lg-field"><span className="lg-input"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Namba ya simu" aria-label="Namba ya simu" inputMode="tel" autoComplete="tel" maxLength={20} required /></span></label>
+                <label className="lg-field"><span className="lg-input"><UserIcon /><input value={rUsername} onChange={(e) => setRUsername(e.target.value)} placeholder="Username (mfano: adam2026)" aria-label="Username" autoComplete="username" autoCapitalize="none" minLength={3} maxLength={30} required /></span></label>
+                <PasswordInput label="Password (angalau herufi 8)" value={rPassword} onChange={setRPassword} autoComplete="new-password" minLength={8} />
+                <div className="lg-password-rules" aria-live="polite">
+                  <span className={rPassword.length >= 8 ? "ok" : ""}>✓ Herufi 8 au zaidi</span>
+                  <span className={/[A-Z]/.test(rPassword) ? "ok" : ""}>✓ Herufi kubwa (A–Z)</span>
+                  <span className={/[a-z]/.test(rPassword) ? "ok" : ""}>✓ Herufi ndogo (a–z)</span>
+                  <span className={/[0-9]/.test(rPassword) ? "ok" : ""}>✓ Namba (0–9)</span>
+                  <span className={/[^A-Za-z0-9]/.test(rPassword) ? "ok" : ""}>✓ Alama maalumu (!@#$)</span>
+                </div>
+                <PasswordInput label="Confirm Password" value={rConfirm} onChange={setRConfirm} autoComplete="new-password" minLength={8} />
                 {error && <p className="lg-error" role="alert">{error}</p>}
                 <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inafungua akaunti..." : "Fungua Akaunti"}</span>{!busy && <ArrowRight />}</button>
                 <p className="lg-switch">Una akaunti? <button type="button" className="lg-link" onClick={() => switchMode("login")}>Ingia hapa</button></p>
