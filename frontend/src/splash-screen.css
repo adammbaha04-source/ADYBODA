@@ -1,0 +1,139 @@
+.ady-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  color: #102b35;
+  background: linear-gradient(155deg, #faffff 0%, #f0fbfa 56%, #dff5f3 100%);
+  font-family: inherit;
+}
+.ady-splash-glow {
+  position: absolute;
+  z-index: -1;
+  width: min(110vw, 720px);
+  aspect-ratio: 1;
+  top: -48%;
+  right: -38%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20,184,176,.18), rgba(20,184,176,0) 68%);
+}
+.ady-splash-scene {
+  position: relative;
+  width: min(94vw, 560px);
+  height: clamp(190px, 43vw, 260px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ady-splash-road {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: 17%;
+  height: 3px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #8fcac6 18%, #8fcac6 82%, transparent);
+}
+.ady-splash-road span {
+  position: absolute;
+  inset: -5px 0 auto;
+  height: 13px;
+  background: linear-gradient(90deg, transparent, rgba(18,170,165,.13), transparent);
+}
+.ady-splash-bike {
+  width: min(100%, 520px);
+  height: auto;
+  overflow: visible;
+  transform: translateX(-120%);
+  animation: ady-bike-arrive 1.65s cubic-bezier(.2,.75,.25,1) .12s forwards;
+}
+.ady-bike-motion {
+  transform-origin: 260px 130px;
+  animation: ady-bike-bounce .28s ease-in-out 6;
+}
+.ady-splash-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 5px;
+  opacity: 0;
+  transform: translateY(14px);
+  animation: ady-brand-show .55s ease-out 1.35s forwards;
+}
+.ady-splash-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 7px;
+  border-radius: 14px;
+  color: white;
+  background: linear-gradient(145deg, #12b8b0, #087b83);
+  box-shadow: 0 8px 22px rgba(8,123,131,.22);
+  font-size: 27px;
+  font-weight: 900;
+  font-style: italic;
+}
+.ady-splash-name {
+  color: #142b36;
+  font-size: clamp(32px, 8vw, 43px);
+  font-weight: 850;
+  letter-spacing: -2px;
+  line-height: 1;
+}
+.ady-splash-name span { color: #0b9e9d; }
+.ady-splash-brand p {
+  margin: 9px 0 0;
+  color: #536d73;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+.ady-splash-loader {
+  position: absolute;
+  bottom: max(42px, env(safe-area-inset-bottom));
+  width: 112px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #cde8e6;
+}
+.ady-splash-loader span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: #0ba6a3;
+  animation: ady-loading 1.2s ease-in-out infinite;
+}
+@keyframes ady-bike-arrive {
+  0% { transform: translateX(-120%); }
+  72% { transform: translateX(5%); }
+  88% { transform: translateX(-2%); }
+  100% { transform: translateX(0); }
+}
+@keyframes ady-bike-bounce {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -2px; }
+}
+@keyframes ady-brand-show {
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ady-loading {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ady-splash-bike, .ady-bike-motion, .ady-splash-brand, .ady-splash-loader span {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+  }
+  .ady-splash-bike { transform: none; }
+  .ady-splash-brand { opacity: 1; transform: none; }
+}
