@@ -254,10 +254,11 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
         formula="(Gharama za service + matairi) ÷ idadi ya vyombo."
     )
 
+    due_end = min(edate, date.today())
     schedules = MaintenanceSchedule.objects.filter(vehicle__in=vehicles, maintenance_type="preventive",
-        scheduled_date__range=(sdate, edate)).exclude(status="cancelled")
+        scheduled_date__range=(sdate, due_end)).exclude(status="cancelled")
     due = schedules.count()
-    completed = schedules.filter(status="completed", completed_date__isnull=False).count()
+    completed = schedules.filter(status="completed", completed_date__range=(sdate, due_end)).count()
     metrics["preventive_maintenance_compliance"] = _metric(
         "preventive_maintenance_compliance", completed / due * 100 if due else None,
         None, available=due > 0,
@@ -359,10 +360,10 @@ def _driver_metrics(current, owner, start, end, vehicle_id):
         driver_period__vehicle__in=vehicles, status="confirmed"
     ).exists()
     metrics["driver_reliability"] = _metric(
-        "driver_reliability", confirmed_events / driver_days * 10000 if driver_days else None,
+        "driver_reliability", confirmed_events / driver_days * 100 if driver_days else None,
         None, available=driver_days > 0 and has_reliability_history,
         reason="Hakuna historia ya matukio yaliyothibitishwa ya kutosha. Rekodi sifuri haimaanishi moja kwa moja hakuna tukio.",
-        formula="Matukio yaliyothibitishwa ÷ siku za kazi za madereva × 10,000 (matukio kwa siku 100 za kazi)."
+        formula="Matukio yaliyothibitishwa ÷ siku za kazi za madereva × 100 (matukio kwa siku 100 za kazi)."
     )
 
     completed_periods = [p for p in periods if p.to_date and sdate <= p.to_date <= edate and p.driver_name]
