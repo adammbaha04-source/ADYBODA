@@ -136,3 +136,54 @@ class EnterpriseKPIDataFoundationTests(APITestCase):
         self.assertEqual(second.status_code, 201)
         previous = KPISetting.objects.get(pk=first.data["id"])
         self.assertEqual(previous.effective_to, date(2026, 1, 31))
+
+
+class EnterpriseKPISummaryTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("kpi_owner", password="test-password")
+        self.vehicle = Vehicle.objects.create(
+            owner=self.owner, name="KPI-01", daily_target=16000, working_days_count=6
+        )
+        self.client.force_authenticate(self.owner)
+
+    def test_summary_returns_all_thirty_and_marks_unavailable_data(self):
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total"], 30)
+        self.assertEqual(len(response.data["metrics"]), 30)
+        metrics = {row["code"]: row for row in response.data["metrics"]}
+        self.assertEqual(metrics["operating_cash_flow"]["data_status"], "not_started")
+        self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "not_started")
+        self.assertEqual(metrics["collection_rate"]["data_status"], "insufficient")
+
+    def test_collection_rate_uses_existing_return_and_effective_target(self):
+        Return.objects.create(
+            vehicle=self.vehicle, day=date(2026, 2, 2), amount=16000
+        )
+        KPISetting.objects.create(
+            owner=self.owner, kpi_code="collection_rate", target_value="90.00",
+            effective_from=date(2026, 2, 1)
+        )
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        self.assertEqual(response.status_code, 200)
+        metric = next(row for row in response.data["metrics"] if row["code"] == "collection_rate")
+        self.assertEqual(metric["data_status"], "available")
+        self.assertEqual(metric["target"], 90.0)
+        self.assertIsNotNone(metric["value"])
+
+    def test_kpi_summary_rejects_non_owner_and_foreign_vehicle(self):
+        manager = User.objects.create_user("kpi_manager", password="test-password")
+        Membership.objects.create(user=manager, business_owner=self.owner, role="manager")
+        self.client.force_authenticate(manager)
+        forbidden = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        self.assertEqual(forbidden.status_code, 403)
+
+        other = User.objects.create_user("kpi_foreign", password="test-password")
+        foreign_vehicle = Vehicle.objects.create(
+            owner=other, name="FOREIGN-KPI", daily_target=16000, working_days_count=6
+        )
+        self.client.force_authenticate(self.owner)
+        hidden = self.client.get(
+            f"/api/kpis/summary/?from=2026-02&to=2026-02&vehicle={foreign_vehicle.id}"
+        )
+        self.assertEqual(hidden.status_code, 404)
