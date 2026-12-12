@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import GraphsView from "./GraphsView";
 import KPIView from "./KPIView";
+import KPIErrorBoundary from "./KPIErrorBoundary";
 import { monthLabel, tsh } from "./format";
 import { getBudgets, type BudgetPlan } from "./api";
 import { downloadReportPdf, getInsights, getReportV3, type ReportV3 } from "./reportApi";
@@ -836,8 +837,23 @@ export default function ReportsPage({
         <GraphsView data={data} expCats={expCats} period={periodText} />
       )}
 
-      {data && activeTab === "kpi" && (
-        <KPIView data={data} previous={prev} period={periodText} />
+      {activeTab === "kpi" && (
+        data?.totals ? (
+          <KPIErrorBoundary>
+            <KPIView data={data} previous={prev} period={periodText} />
+          </KPIErrorBoundary>
+        ) : (
+          <section className="kpi-view" role="status">
+            <header className="kpi-intro">
+              <div>
+                <span className="kpi-eyebrow">ADYBAJAJI BUSINESS INTELLIGENCE</span>
+                <h2>KPI Performance Center</h2>
+                <p>Inasubiri taarifa za ripoti za kipindi cha {periodText}.</p>
+              </div>
+            </header>
+            <p className="kpi-footnote">{loading ? "Inapakia taarifa za KPI..." : error || "Hakuna taarifa za ripoti zilizopatikana kwa kipindi hiki. Hakikisha kipindi ulichochagua kina data."}</p>
+          </section>
+        )
       )}
     </div>
   );
