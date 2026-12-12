@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
@@ -24,6 +25,8 @@ class EnterpriseKPIView(APIView):
         if not _MONTH.match(start) or not _MONTH.match(end) or start > end:
             return Response({"detail": "Tumia from=YYYY-MM na to=YYYY-MM kwa mpangilio sahihi."}, status=400)
         try:
+            date.fromisoformat(start + "-01")
+            date.fromisoformat(end + "-01")
             if len(months_between(start, end)) > 36:
                 return Response({"detail": "Chagua kipindi kisichozidi miezi 36."}, status=400)
         except (ValueError, TypeError):
