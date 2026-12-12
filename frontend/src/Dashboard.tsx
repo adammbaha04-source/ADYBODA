@@ -23,6 +23,7 @@ import NotificationBell from "./NotificationBell";
 import ModernUX from "./ModernUX";
 import PeriodBar from "./PeriodBar"; // <-- upau MMOJA wa mwezi/wiki
 import "./appbar.css"; // <-- muonekano mpya wa upau wa juu (menyu + picha)
+import "./desktop-responsive.css"; // Desktop layout; phone layout remains unchanged
 import type { Vehicle } from "./types";
 
 // Pages that do not use the month/period bar.
