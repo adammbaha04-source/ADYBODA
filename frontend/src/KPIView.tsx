@@ -15,8 +15,16 @@ const formatValue = (metric: EnterpriseKPIMetric) => {
 const formatDelta = (metric: EnterpriseKPIMetric) => {
   if (metric.change === null) return "Hakuna ulinganisho wa kipindi kilichopita";
   const sign = metric.change > 0 ? "+" : "";
-  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita`;
-  if (metric.unit === "currency") return `${sign}${tsh(metric.change)} dhidi ya kipindi kilichopita`;
+  const improved = metric.direction === "higher"
+    ? metric.change > 0
+    : metric.direction === "lower"
+      ? metric.change < 0
+      : metric.direction === "lower_abs"
+        ? metric.value !== null && metric.previous_value !== null && Math.abs(metric.value) < Math.abs(metric.previous_value)
+        : null;
+  const trend = improved === null ? "" : improved ? " · Mwelekeo mzuri" : metric.change === 0 ? " · Hakuna mabadiliko" : " · Mwelekeo unahitaji uangalizi";
+  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita${trend}`;
+  if (metric.unit === "currency") return `${sign}${tsh(metric.change)} dhidi ya kipindi kilichopita${trend}`;
   return "Mabadiliko hayajapimwa";
 };
 
