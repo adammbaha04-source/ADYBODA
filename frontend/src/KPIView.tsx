@@ -112,7 +112,7 @@ export default function KPIView({ data, period }: Props) {
       .catch((reason: Error) => { if (!ignore) setError(reason.message || "Imeshindikana kupakia KPI."); })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [data.from, data.to, data.vehicle_id]);
+  }, [data]);
 
   const grouped = useMemo(() => {
     const groups = new Map<string, EnterpriseKPIMetric[]>();
