@@ -18,6 +18,15 @@ class ProfileAndChallengeTests(APITestCase):
         self.drv = Membership.objects.create(user=self.drv_u, business_owner=self.owner, role="driver")
         self.drv.vehicles.set([self.v])
 
+    def test_existing_owner_does_not_require_onboarding_even_if_profile_phone_is_blank(self):
+        from fleet.models import UserProfile
+        UserProfile.objects.create(user=self.owner, business_name="Biashara ya zamani")
+        self.client.force_authenticate(self.owner)
+        response = self.client.get("/api/me/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["onboarding_complete"])
+        self.assertEqual(response.data["business_name"], "Biashara ya zamani")
+
     def test_driver_reports_and_sees_resolved_after_owner_solves(self):
         self.client.force_authenticate(self.drv_u)
         r = self.client.post("/api/challenges/", {"vehicle": self.v.id, "title": "Breki", "description": "Breki mbovu"}, format="json")
