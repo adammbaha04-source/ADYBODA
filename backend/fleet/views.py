@@ -640,6 +640,7 @@ class MeView(APIView):
             "full_name": p.full_name,
             "business_name": p.business_name,
             "phone": p.phone or (m.phone if m else ""),
+            "onboarding_complete": p.onboarding_complete if m is None else True,
             "avatar": p.avatar,
             "theme": p.theme,
             "background": p.background,
@@ -699,6 +700,9 @@ class MeView(APIView):
             if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(d["accent"])):
                 return Response({"accent": "Rangi lazima iwe kama #f97316."}, status=400)
             p.accent = d["accent"]
+        # Mark onboarding complete only after both required business details are present.
+        if m is None and p.business_name.strip() and p.phone.strip():
+            p.onboarding_complete = True
         p.save()
         return Response(self._payload(request.user))
 
@@ -759,7 +763,7 @@ def register_owner(request):
     try:
         with transaction.atomic():
             user = get_user_model().objects.create_user(username=email, email=email, password=str(d["password"]))
-            UserProfile.objects.create(user=user, full_name=str(d["full_name"])[:120])
+            UserProfile.objects.create(user=user, full_name=str(d["full_name"])[:120], onboarding_complete=False)
             token, _ = Token.objects.get_or_create(user=user)
     except IntegrityError:
         return Response({"detail": "Email hii imeshasajiliwa."}, status=409)
@@ -817,7 +821,7 @@ def google_owner_auth(request):
             if full_name:
                 user.first_name = full_name[:150]
                 user.save(update_fields=["first_name"])
-            UserProfile.objects.create(user=user, full_name=full_name)
+            UserProfile.objects.create(user=user, full_name=full_name, onboarding_complete=False)
             GoogleIdentity.objects.create(user=user, google_sub=google_sub, email=email)
             token, _ = Token.objects.get_or_create(user=user)
     except IntegrityError:
