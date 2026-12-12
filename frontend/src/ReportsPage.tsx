@@ -835,6 +835,10 @@ export default function ReportsPage({
       {data && activeTab === "graphs" && (
         <GraphsView data={data} expCats={expCats} period={periodText} />
       )}
+
+      {data && activeTab === "kpi" && (
+        <KPIView data={data} previous={prev} period={periodText} />
+      )}
     </div>
   );
 }
