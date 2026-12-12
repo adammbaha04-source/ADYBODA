@@ -158,6 +158,8 @@ class EnterpriseKPISummaryTests(APITestCase):
         # with a valid positive target, zero recorded collections is therefore a real 0% result.
         self.assertEqual(metrics["collection_rate"]["data_status"], "available")
         self.assertEqual(metrics["collection_rate"]["value"], 0.0)
+        self.assertEqual(metrics["vehicle_utilization"]["data_status"], "insufficient")
+        self.assertEqual(metrics["maintenance_cost_per_vehicle"]["data_status"], "insufficient")
 
     def test_collection_rate_uses_existing_return_and_effective_target(self):
         Return.objects.create(
