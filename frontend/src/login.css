@@ -324,3 +324,9 @@
   justify-content: center;
   min-height: 44px;
 }
+
+
+/* Strong-password guidance on Owner registration. */
+.lg-password-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: -8px; color: #9a6470; font-size: 12px; }
+.lg-password-rules span.ok { color: #15803d; font-weight: 700; }
+@media (max-width: 360px) { .lg-password-rules { grid-template-columns: 1fr; } }
