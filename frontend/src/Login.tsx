@@ -109,7 +109,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
             </div>
             {mode === "login" ? (
               <form onSubmit={doLogin} className="lg-form">
-                <label className="lg-field"><span className="lg-input"><MailIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
+                <label className="lg-field"><span className="lg-input"><UserIcon /><input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" aria-label="Email au jina la mtumiaji" autoComplete="username" autoCapitalize="none" required /></span></label>
                 <PasswordInput label="Nenosiri" value={password} onChange={setPassword} autoComplete="current-password" />
                 {error && <p className="lg-error" role="alert">{error}</p>}
                 <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inaingia..." : "Ingia"}</span>{!busy && <ArrowRight />}</button>
@@ -131,7 +131,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
                 </div>
                 <PasswordInput label="Confirm Password" value={rConfirm} onChange={setRConfirm} autoComplete="new-password" minLength={8} />
                 {error && <p className="lg-error" role="alert">{error}</p>}
-                <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inafungua akaunti..." : "Fungua Akaunti"}</span>{!busy && <ArrowRight />}</button>
+                <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inajisajili..." : "Jisajili"}</span>{!busy && <ArrowRight />}</button>
                 <p className="lg-switch">Una akaunti? <button type="button" className="lg-link" onClick={() => switchMode("login")}>Ingia hapa</button></p>
               </form>
             )}
