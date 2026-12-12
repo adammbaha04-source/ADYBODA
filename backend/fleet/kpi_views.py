@@ -10,7 +10,7 @@ from fleet.engine import months_between
 from fleet.enterprise_kpis import build_enterprise_kpis
 
 
-_MONTH = re.compile(r"^\\d{4}-\\d{2}$")
+_MONTH = re.compile(r"^\d{4}-\d{2}$")
 
 
 class EnterpriseKPIView(APIView):
