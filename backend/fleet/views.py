@@ -304,12 +304,14 @@ class ReturnViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
         day = serializer.validated_data["day"]
-        serializer.save(vehicle=vehicle, driver_period=self._driver_period_for(vehicle, day))
+        period = self._driver_period_for(vehicle, day)
+        serializer.save(vehicle=vehicle, driver_period=period, driver_name_snapshot=period.driver_name if period else "")
 
     def perform_update(self, serializer):
         vehicle = serializer.instance.vehicle
         day = serializer.validated_data.get("day", serializer.instance.day)
-        serializer.save(driver_period=self._driver_period_for(vehicle, day))
+        period = self._driver_period_for(vehicle, day)
+        serializer.save(driver_period=period, driver_name_snapshot=period.driver_name if period else "")
 
 
 class LostDaysViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
