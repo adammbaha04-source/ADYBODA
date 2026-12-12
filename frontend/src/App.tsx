@@ -30,7 +30,7 @@ export default function App() {
   const [onboardingRequired, setOnboardingRequired] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowSplash(false), 2600);
+    const timer = window.setTimeout(() => setShowSplash(false), 3000);
     return () => window.clearTimeout(timer);
   }, []);
 
