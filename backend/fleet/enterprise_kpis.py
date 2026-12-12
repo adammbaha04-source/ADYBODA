@@ -219,7 +219,8 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
     if vehicle_id:
         vehicles = vehicles.filter(pk=vehicle_id)
     vehicle_rows = list(vehicles)
-    n = len(vehicle_rows)
+    current_vehicle_count = sum(1 for row in current.get("vehicles", []) if float(row.get("working_days") or 0) > 0)
+    previous_vehicle_count = sum(1 for row in previous.get("vehicles", []) if float(row.get("working_days") or 0) > 0)
     metrics = {}
     td, pd = float(t.get("theoretical_days") or 0), float(p.get("theoretical_days") or 0)
     wd, pwd = float(t.get("working_days") or 0), float(p.get("working_days") or 0)
@@ -274,9 +275,9 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
     maintenance_cost = float(t.get("service") or 0) + float(t.get("tyres") or 0)
     prev_maintenance_cost = float(p.get("service") or 0) + float(p.get("tyres") or 0)
     metrics["maintenance_cost_per_vehicle"] = _metric(
-        "maintenance_cost_per_vehicle", maintenance_cost / n if n else None,
-        prev_maintenance_cost / n if n else None, "currency", "lower",
-        available=n > 0, reason="Hakuna chombo kilichojumuishwa kwenye ripoti.",
+        "maintenance_cost_per_vehicle", maintenance_cost / current_vehicle_count if current_vehicle_count else None,
+        prev_maintenance_cost / previous_vehicle_count if previous_vehicle_count else None, "currency", "lower",
+        available=current_vehicle_count > 0, reason="Hakuna chombo kilichofanya kazi katika kipindi hiki.",
         formula="(Gharama za service + matairi) ÷ idadi ya vyombo."
     )
 
@@ -311,10 +312,11 @@ def _collection_metrics(current, previous, prior, owner, start, end):
             formula="Makusanyo halisi ÷ lengo la mfumo × 100."
         ),
         "revenue_per_vehicle": _metric(
-            "revenue_per_vehicle", collected / max(1, len(current.get("vehicles") or [])),
-            prev_collected / max(1, len(previous.get("vehicles") or [])),
-            "currency", "higher", available=bool(current.get("vehicles")),
-            reason="Hakuna chombo kwenye ripoti.",
+            "revenue_per_vehicle",
+            collected / sum(1 for row in current.get("vehicles", []) if float(row.get("working_days") or 0) > 0) if any(float(row.get("working_days") or 0) > 0 for row in current.get("vehicles", [])) else None,
+            prev_collected / sum(1 for row in previous.get("vehicles", []) if float(row.get("working_days") or 0) > 0) if any(float(row.get("working_days") or 0) > 0 for row in previous.get("vehicles", [])) else None,
+            "currency", "higher", available=any(float(row.get("working_days") or 0) > 0 for row in current.get("vehicles", [])),
+            reason="Hakuna chombo kilichofanya kazi katika kipindi hiki.",
             formula="Makusanyo ya kipindi ÷ idadi ya vyombo kwenye ripoti."
         ),
     }
