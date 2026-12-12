@@ -58,7 +58,9 @@ class EnterpriseKPIDataFoundationTests(APITestCase):
         self.assertEqual(old_return.status_code, 201)
         self.assertEqual(new_return.status_code, 201)
         self.assertEqual(Return.objects.get(pk=old_return.data["id"]).driver_period_id, first.data["id"])
+        self.assertEqual(Return.objects.get(pk=old_return.data["id"]).driver_name_snapshot, "Juma")
         self.assertEqual(Return.objects.get(pk=new_return.data["id"]).driver_period_id, second.data["id"])
+        self.assertEqual(Return.objects.get(pk=new_return.data["id"]).driver_name_snapshot, "Asha")
 
     def test_downtime_is_scoped_and_overlapping_periods_are_rejected(self):
         payload = {
