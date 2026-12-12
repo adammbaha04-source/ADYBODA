@@ -1,7 +1,34 @@
 # Generated for Enterprise KPI Phase 1 data foundation.
+import datetime
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
+
+
+import datetime
+
+
+def backfill_driver_periods(apps, schema_editor):
+    DriverPeriod = apps.get_model("fleet", "DriverPeriod")
+    Return = apps.get_model("fleet", "Return")
+    vehicle_ids = DriverPeriod.objects.values_list("vehicle_id", flat=True).distinct()
+    for vehicle_id in vehicle_ids:
+        periods = list(DriverPeriod.objects.filter(vehicle_id=vehicle_id).order_by("from_date", "id"))
+        for index, period in enumerate(periods):
+            if index + 1 < len(periods):
+                next_start = periods[index + 1].from_date
+                inferred_end = next_start - datetime.timedelta(days=1)
+                if period.to_date is None or period.to_date >= next_start:
+                    period.to_date = inferred_end
+                    period.save(update_fields=["to_date"])
+        for record in Return.objects.filter(vehicle_id=vehicle_id, driver_period__isnull=True):
+            matches = [
+                p for p in periods
+                if p.from_date <= record.day and (p.to_date is None or p.to_date >= record.day)
+            ]
+            if matches:
+                record.driver_period_id = matches[-1].id
+                record.save(update_fields=["driver_period"])
 
 
 class Migration(migrations.Migration):
@@ -26,6 +53,10 @@ class Migration(migrations.Migration):
                 related_name="returns",
                 to="fleet.driverperiod",
             ),
+        ),
+        migrations.RunPython(
+            code=lambda apps, schema_editor: backfill_driver_periods(apps),
+            reverse_code=migrations.RunPython.noop,
         ),
         migrations.AddField(
             model_name="maintenanceschedule",
