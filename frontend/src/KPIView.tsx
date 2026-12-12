@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { tsh } from "./format";
-import { getEnterpriseKPIs, type EnterpriseKPIResponse, type EnterpriseKPIMetric, type ReportV3 } from "./reportApi";
+import { createEnterpriseKPITarget, getEnterpriseKPIs, type EnterpriseKPIResponse, type EnterpriseKPIMetric, type ReportV3 } from "./reportApi";
 import "./kpi-view.css";
 
 type Props = { data: ReportV3; previous: ReportV3 | null; period: string };
@@ -71,6 +71,37 @@ export default function KPIView({ data, period }: Props) {
   const [result, setResult] = useState<EnterpriseKPIResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedKpi, setSelectedKpi] = useState("");
+  const [targetValue, setTargetValue] = useState("");
+  const [effectiveFrom, setEffectiveFrom] = useState(`${data.from}-01`);
+  const [savingTarget, setSavingTarget] = useState(false);
+  const [targetMessage, setTargetMessage] = useState("");
+
+  useEffect(() => {
+    setEffectiveFrom(`${data.from}-01`);
+  }, [data.from]);
+
+  useEffect(() => {
+    if (result?.metrics.length && !selectedKpi) setSelectedKpi(result.metrics[0].code);
+  }, [result, selectedKpi]);
+
+  const saveTarget = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedKpi || !targetValue.trim() || !effectiveFrom) return;
+    setSavingTarget(true);
+    setTargetMessage("");
+    try {
+      await createEnterpriseKPITarget(selectedKpi, targetValue, effectiveFrom);
+      const refreshed = await getEnterpriseKPIs(data.from, data.to, data.vehicle_id);
+      setResult(refreshed);
+      setTargetMessage("Lengo limehifadhiwa. Historia ya lengo la awali imehifadhiwa.");
+      setTargetValue("");
+    } catch (reason) {
+      setTargetMessage((reason as Error).message || "Imeshindikana kuhifadhi lengo.");
+    } finally {
+      setSavingTarget(false);
+    }
+  };
 
   useEffect(() => {
     let ignore = false;
@@ -110,6 +141,32 @@ export default function KPIView({ data, period }: Props) {
         <div><span>Ziada ya uendeshaji</span><b className={operatingSurplus >= 0 ? "positive" : "negative"}>{tsh(operatingSurplus)}</b></div>
         <div><span>KPI zinazopimika</span><b>{result ? `${result.available} / ${result.total}` : "—"}</b></div>
       </div>
+      {result && (
+        <form className="kpi-target-form" onSubmit={saveTarget}>
+          <div className="kpi-target-heading">
+            <b>Malengo ya biashara</b>
+            <small>Weka kiwango unachotaka kufikia. Tarehe ya kuanza huhifadhi historia ya malengo.</small>
+          </div>
+          <label>
+            KPI
+            <select value={selectedKpi} onChange={(event) => setSelectedKpi(event.target.value)} required>
+              {result.metrics.map((metric) => <option key={metric.code} value={metric.code}>{metric.title}</option>)}
+            </select>
+          </label>
+          <label>
+            Thamani ya lengo
+            <input type="number" min="0" step="0.01" value={targetValue} onChange={(event) => setTargetValue(event.target.value)} placeholder="Mfano: 95" required />
+          </label>
+          <label>
+            Lengo lianze tarehe
+            <input type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} required />
+          </label>
+          <button type="submit" disabled={savingTarget || !selectedKpi || !targetValue.trim()}>
+            {savingTarget ? "Inahifadhi..." : "Hifadhi lengo"}
+          </button>
+          {targetMessage && <p className="kpi-target-message" role="status">{targetMessage}</p>}
+        </form>
+      )}
       {loading && <p className="kpi-loading" role="status">Inahesabu Enterprise KPIs...</p>}
       {error && <p className="kpi-error" role="alert">{error}</p>}
       {result && (
