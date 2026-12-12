@@ -749,25 +749,40 @@ class ChallengeViewSet(viewsets.ModelViewSet):
 @permission_classes([AllowAny])
 @throttle_classes([RegisterThrottle])
 def register_owner(request):
-    """Owner self-registration: creates the owner account and returns a login token."""
+    """Owner self-registration with business details and strong username credentials."""
     d = request.data
-    required = ["full_name", "email", "password"]
-    missing = [k for k in required if not str(d.get(k, "")).strip()]
-    if missing:
-        return Response({"detail": "Jaza jina kamili, email na nenosiri."}, status=400)
-    email = str(d["email"]).strip().lower()
-    if len(str(d["password"])) < MIN_PASSWORD_LEN:
-        return Response({"detail": "Nenosiri lazima liwe na herufi 6 au zaidi."}, status=400)
-    if get_user_model().objects.filter(username__iexact=email).exists() or get_user_model().objects.filter(email__iexact=email).exists():
-        return Response({"detail": "Email hii imeshasajiliwa."}, status=400)
+    full_name = str(d.get("full_name") or "").strip()
+    business_name = str(d.get("business_name") or "").strip()
+    phone = str(d.get("phone") or "").strip()
+    username = str(d.get("username") or "").strip().lower()
+    password = str(d.get("password") or "")
+
+    if not all([full_name, business_name, phone, username, password]):
+        return Response({"detail": "Jaza jina kamili, jina la kampuni, namba ya simu, username na password."}, status=400)
+    if len(full_name) > 120 or len(business_name) > 120 or len(phone) > 20:
+        return Response({"detail": "Baadhi ya taarifa zimezidi urefu unaoruhusiwa."}, status=400)
+    if not re.fullmatch(r"[a-z0-9_.-]{3,30}", username):
+        return Response({"detail": "Username iwe na herufi ndogo, namba, nukta, _ au -; urefu herufi 3 hadi 30."}, status=400)
+    if len(password) < 8 or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password) or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9]", password):
+        return Response({"detail": "Password dhaifu. Tumia angalau herufi 8, herufi kubwa na ndogo, namba na alama maalumu."}, status=400)
+
+    User = get_user_model()
+    if User.objects.filter(username__iexact=username).exists():
+        return Response({"detail": "Username hii tayari imetumika. Chagua nyingine."}, status=409)
     try:
         with transaction.atomic():
-            user = get_user_model().objects.create_user(username=email, email=email, password=str(d["password"]))
-            UserProfile.objects.create(user=user, full_name=str(d["full_name"])[:120], onboarding_complete=False)
+            user = User.objects.create_user(username=username, email="", password=password)
+            UserProfile.objects.create(
+                user=user,
+                full_name=full_name,
+                business_name=business_name,
+                phone=phone,
+                onboarding_complete=True,
+            )
             token, _ = Token.objects.get_or_create(user=user)
     except IntegrityError:
-        return Response({"detail": "Email hii imeshasajiliwa."}, status=409)
-    return Response({"token": token.key, "username": user.username, "needs_onboarding": True}, status=201)
+        return Response({"detail": "Username hii tayari imetumika. Chagua nyingine."}, status=409)
+    return Response({"token": token.key, "username": user.username, "needs_onboarding": False}, status=201)
 
 
 
