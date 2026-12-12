@@ -11,7 +11,7 @@ from django.db.models import Q, Sum
 
 from fleet.models import (
     DowntimeEvent, DriverPeriod, DriverReliabilityEvent, KPISetting,
-    MaintenanceSchedule, Return, Vehicle,
+    MaintenanceSchedule, Return, ServiceRecord, TyreRecord, Vehicle,
 )
 from fleet.reports import build_report
 from fleet.engine import in_income_window, month_weeks, months_between, resolve_week, week_span
@@ -219,19 +219,40 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
     if vehicle_id:
         vehicles = vehicles.filter(pk=vehicle_id)
     vehicle_rows = list(vehicles)
-    current_vehicle_count = sum(1 for row in current.get("vehicles", []) if float(row.get("working_days") or 0) > 0)
-    previous_vehicle_count = sum(1 for row in previous.get("vehicles", []) if float(row.get("working_days") or 0) > 0)
+    current_vehicle_count = sum(1 for row in current.get("vehicles", []) if float(row.get("target") or 0) > 0)
+    previous_vehicle_count = sum(1 for row in previous.get("vehicles", []) if float(row.get("target") or 0) > 0)
     metrics = {}
-    td, pd = float(t.get("theoretical_days") or 0), float(p.get("theoretical_days") or 0)
-    wd, pwd = float(t.get("working_days") or 0), float(p.get("working_days") or 0)
-    metrics["vehicle_utilization"] = _metric(
-        "vehicle_utilization", wd / td * 100 if td else None, pwd / pd * 100 if pd else None,
-        available=td > 0, reason="Hakuna siku za kazi zilizopangwa kwenye kipindi hiki.",
-        formula="Siku za kazi zilizotumika ÷ siku za kazi zilizopangwa × 100."
-    )
 
     sdate, edate = _month_start(start), _month_end(end)
     psdate, pedate = _month_start(previous["from"]), _month_end(previous["to"])
+
+    def recorded_workdays(report, period_start, period_end):
+        scheduled = {
+            vehicle.id: _scheduled_dates(vehicle, period_start, period_end)
+            for vehicle in vehicle_rows
+        }
+        denominator = sum(len(days) for days in scheduled.values())
+        returns = Return.objects.filter(vehicle__in=vehicles).filter(
+            Q(week_number__isnull=False, record_month__gte=report["from"], record_month__lte=report["to"])
+            | Q(week_number__isnull=True, day__range=(period_start, period_end))
+        )
+        rows = list(returns.only("vehicle_id", "day"))
+        worked = {
+            (row.vehicle_id, row.day) for row in rows
+            if row.day in scheduled.get(row.vehicle_id, set())
+        }
+        return len(worked), denominator, bool(rows)
+
+    current_workdays, current_scheduled_days, has_current_returns = recorded_workdays(current, sdate, edate)
+    previous_workdays, previous_scheduled_days, has_previous_returns = recorded_workdays(previous, psdate, pedate)
+    metrics["vehicle_utilization"] = _metric(
+        "vehicle_utilization",
+        current_workdays / current_scheduled_days * 100 if current_scheduled_days else None,
+        previous_workdays / previous_scheduled_days * 100 if previous_scheduled_days else None,
+        available=current_scheduled_days > 0 and has_current_returns,
+        reason="Hakuna rekodi za rejesho za kila siku za kutosha kuthibitisha siku ambazo chombo kilifanya kazi.",
+        formula="Siku za kazi zenye rekodi ya rejesho ÷ siku za kazi zilizopangwa × 100."
+    )
     known_tracking = DowntimeEvent.objects.filter(vehicle__in=vehicles).exists()
 
     def downtime_rate_for(period_start, period_end, denominator):
@@ -274,11 +295,12 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
 
     maintenance_cost = float(t.get("service") or 0) + float(t.get("tyres") or 0)
     prev_maintenance_cost = float(p.get("service") or 0) + float(p.get("tyres") or 0)
+    maintenance_history = ServiceRecord.objects.filter(vehicle__in=vehicles).exists() or TyreRecord.objects.filter(vehicle__in=vehicles).exists()
     metrics["maintenance_cost_per_vehicle"] = _metric(
         "maintenance_cost_per_vehicle", maintenance_cost / current_vehicle_count if current_vehicle_count else None,
         prev_maintenance_cost / previous_vehicle_count if previous_vehicle_count else None, "currency", "lower",
-        available=current_vehicle_count > 0, reason="Hakuna chombo kilichofanya kazi katika kipindi hiki.",
-        formula="(Gharama za service + matairi) ÷ idadi ya vyombo."
+        available=current_vehicle_count > 0 and maintenance_history, reason="Hakuna historia ya gharama za service au matairi ya kuthibitisha kipimo hiki.",
+        formula="(Gharama za service + matairi) ÷ idadi ya vyombo vyenye lengo kwenye kipindi."
     )
 
     def preventive_compliance(period_start, period_end):
