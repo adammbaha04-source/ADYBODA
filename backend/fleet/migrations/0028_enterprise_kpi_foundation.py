@@ -55,7 +55,7 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunPython(
-            code=lambda apps, schema_editor: backfill_driver_periods(apps),
+            code=backfill_driver_periods,
             reverse_code=migrations.RunPython.noop,
         ),
         migrations.AddField(
