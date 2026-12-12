@@ -41,7 +41,7 @@ from fleet.services import build_config, vehicle_debt, debt_summary, serialize_e
 MAX_AVATAR_CHARS = 200_000
 THEME_VALUES = {"light", "dark"}
 BG_VALUES = {"adybajaj", "ocean", "emerald", "sunset", "violet"}
-MIN_PASSWORD_LEN = 8
+MIN_PASSWORD_LEN = 6
 # Picha za kawaida pekee. SVG inaweza kubeba script, kwa hiyo inakataliwa.
 _SAFE_IMAGE = re.compile(r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$")
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
@@ -763,7 +763,7 @@ def register_owner(request):
         return Response({"detail": "Baadhi ya taarifa zimezidi urefu unaoruhusiwa."}, status=400)
     if not re.fullmatch(r"[a-z0-9_.-]{3,30}", username):
         return Response({"detail": "Username iwe na herufi ndogo, namba, nukta, _ au -; urefu herufi 3 hadi 30."}, status=400)
-    if len(password) < MIN_PASSWORD_LEN or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password) or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9]", password):
+    if len(password) < 8 or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password) or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9]", password):
         return Response({"detail": "Password dhaifu. Tumia angalau herufi 8, herufi kubwa na ndogo, namba na alama maalumu."}, status=400)
 
     User = get_user_model()
