@@ -501,7 +501,7 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
             if setting:
                 target = float(setting.target_value)
                 value = metric["value"]
-                gap = value - target
+                gap = abs(value) - target if direction == "lower_abs" else value - target
                 metric["target"] = target
                 metric["target_gap"] = round(gap, 2)
                 metric["status"] = "good" if (abs(value) <= target if direction == "lower_abs" else (value >= target if direction == "higher" else value <= target)) else "watch" if (
@@ -517,5 +517,5 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
         "from": start, "to": end, "previous_from": previous_start, "previous_to": previous_end,
         "vehicle_id": vehicle_id, "total": len(ordered), "available": sum(1 for x in ordered if x["data_status"] == "available"),
         "metrics": ordered,
-        "note": "Benchmark ya awali ni kipindi kilichotangulia chenye urefu sawa. Malengo ni ya mmiliki; hakuna wastani wa sekta uliobuniwa.",
+        "note": "Benchmark ni kipindi kilichotangulia chenye urefu sawa. Malengo ni ya mmiliki; hakuna wastani wa sekta uliobuniwa. Karibu na lengo humaanisha matokeo yako ndani ya 10% ya lengo. Kwa Budget Variance, pengo hupimwa kwa ukubwa wa tofauti bila kujali alama ya plus/minus.",
     }
