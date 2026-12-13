@@ -79,8 +79,8 @@ class FinancialPositionSummaryView(APIView):
         total_assets = fixed_assets + cash if cash is not None else None
         equity = total_assets - total_liabilities if total_assets is not None else None
         current_assets = cash
-        current_ratio = round(current_assets / current, 2) if current_assets is not None and current > 0 else None
-        working_capital = current_assets - current if current_assets is not None else None
+        current_ratio = round(current_assets / current, 2) if current_assets is not None and current > 0 and unknown_maturity == 0 else None
+        working_capital = current_assets - current if current_assets is not None and unknown_maturity == 0 else None
         debt_to_asset = round(total_liabilities / total_assets * 100, 2) if total_assets is not None and total_assets > 0 else None
 
         limitations = []
