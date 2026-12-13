@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createAsset, deleteAsset, listAssets, listVehicles, updateAsset, type AssetPayload } from "./api";
 import type { AssetRecord, Vehicle } from "./types";
 import "./assets-page.css";
@@ -55,7 +55,7 @@ export default function AssetsPage() {
     setMethod(a.depreciation_method); setMessage("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  async function save(e: React.FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault(); setError(""); setMessage("");
     if (!name.trim() || !date || Number(cost) <= 0 || Number(residual) < 0 || Number(residual) > Number(cost)) {
       setError("Kagua jina, tarehe na thamani za mali. Gharama lazima iwe zaidi ya sifuri na residual isiizidi gharama.");
