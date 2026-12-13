@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 
 from fleet.models import (
-    DowntimeEvent, DriverPeriod, DriverReliabilityEvent, KPISetting,
+    AssetRecord, DowntimeEvent, DriverPeriod, DriverReliabilityEvent, FinancialPositionSnapshot, KPISetting,
     MaintenanceSchedule, Return, ServiceRecord, TyreRecord, Vehicle,
 )
 from fleet.reports import build_report
