@@ -22,6 +22,11 @@ from fleet.personal_debts import PersonalDebt
 # Snapshot ya salio la fedha inakubaliwa ikiwa ndani ya siku hizi kabla ya tarehe ya kipimo.
 CASH_SNAPSHOT_MAX_AGE_DAYS = 92
 
+# Rejesho la kila wiki linakamilika Alhamisi ya wiki inayofuata (siku 10 baada ya Jumatatu ya wiki hiyo).
+WEEKLY_DUE_OFFSET_DAYS = 10
+# Rejesho la kila mwezi linakamilika siku 4 baada ya mwisho wa mwezi.
+MONTHLY_DUE_OFFSET_DAYS = 4
+
 
 KPI_CATALOG = [
     ("revenue_growth", "Financial Performance", "Revenue Growth", "percent", "higher",
@@ -33,7 +38,7 @@ KPI_CATALOG = [
     ("budget_variance", "Financial Performance", "Budget Variance", "currency", "lower_abs",
      "Tofauti ya matumizi halisi yaliyolipwa dhidi ya bajeti ya biashara."),
     ("operating_cash_flow", "Financial Performance", "Operating Cash Flow", "currency", "higher",
-     "Mtiririko rasmi wa fedha hauwezi kuthibitishwa bila salio la mwanzo na uainishaji kamili wa fedha."),
+     "Makusanyo yaliyorekodiwa pungufu ya matumizi yaliyolipwa na malipo ya madeni, kwa kipindi husika."),
     ("vehicle_utilization", "Fleet Performance", "Vehicle Utilization", "percent", "higher",
      "Siku za kazi zilizotumika dhidi ya siku za kazi zilizopangwa."),
     ("vehicle_availability", "Fleet Performance", "Vehicle Availability", "percent", "higher",
@@ -58,8 +63,8 @@ KPI_CATALOG = [
      "Makusanyo ya madereva dhidi ya malengo yao ya siku za kazi walizokuwa kwenye chombo."),
     ("driver_collection_compliance", "Driver Performance", "Driver Collection Compliance", "percent", "higher",
      "Marejesho yaliyothibitishwa dhidi ya marejesho yote yaliyorekodiwa."),
-    ("late_payment_rate", "Driver Performance", "Late Payment Rate", "not_started", "lower",
-     "Inahitaji tarehe/muda wa rejesho lililotakiwa na muda halisi wa kupokelewa."),
+    ("late_payment_rate", "Driver Performance", "Late Payment Rate", "percent", "lower",
+     "Marejesho yaliyochelewa dhidi ya yaliyofikia tarehe ya kulipa: Alhamisi ya wiki inayofuata kwa wiki, mwezi + siku 4 kwa wanaorejesha kwa mwezi."),
     ("driver_reliability", "Driver Performance", "Driver Reliability", "percent", "lower",
      "Matukio yaliyothibitishwa kwa kila siku 100 za kazi za madereva."),
     ("driver_turnover_rate", "Driver Performance", "Driver Turnover Rate", "percent", "lower",
@@ -76,8 +81,8 @@ KPI_CATALOG = [
      "Malipo yaliyofanyika dhidi ya jumla ya madeni yaliyoingia."),
     ("return_on_assets", "Strategic Growth", "Return on Assets (ROA)", "percent", "higher",
      "Ziada ya uendeshaji ya kipindi dhidi ya wastani wa jumla ya mali. Ni proxy, si faida halisi ya kihasibu."),
-    ("return_on_investment", "Strategic Growth", "Return on Investment (ROI)", "not_started", "higher",
-     "Inahitaji rekodi za uwekezaji wa mmiliki na faida inayohusishwa nao."),
+    ("return_on_investment", "Strategic Growth", "Return on Investment (ROI)", "percent", "higher",
+     "Faida ya kipindi (profit) dhidi ya thamani ya sokoni ya magari yote, ambayo ndiyo mtaji mkuu wa biashara."),
     ("return_on_capital_employed", "Strategic Growth", "Return on Capital Employed (ROCE)", "percent", "higher",
      "Ziada ya uendeshaji dhidi ya mtaji ulioajiriwa (jumla ya mali pungufu ya madeni ya muda mfupi)."),
     ("asset_growth_rate", "Strategic Growth", "Asset Growth Rate", "percent", "higher",
@@ -171,6 +176,7 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     p = previous["totals"]
     collected = float(t.get("collected") or 0)
     expenses = float(t.get("expenses") or 0)
+    debt_paid = float(t.get("debt_payments") or 0)
     prev_collected = float(p.get("collected") or 0)
     surplus = collected - expenses
     prev_surplus = prev_collected - float(p.get("expenses") or 0)
@@ -215,10 +221,18 @@ def _financial_metrics(current, previous, prior, owner, start, end):
         impact="Huonyesha kama matumizi yaliyolipwa yamezidi kiwango kilichopangwa.",
         action="Weka bajeti ya biashara kwa kipindi husika na linganisha matumizi."
     )
+
+    # Mtiririko wa fedha wa uendeshaji: makusanyo − matumizi yaliyolipwa − malipo ya madeni.
+    ocf = collected - expenses - debt_paid
+    prev_debt_paid = float(p.get("debt_payments") or 0)
+    prev_ocf = prev_collected - float(p.get("expenses") or 0) - prev_debt_paid
     metrics["operating_cash_flow"] = _metric(
-        "operating_cash_flow", available=False, not_started=True, unit="currency",
-        reason="Taarifa za sasa hazina salio la mwanzo/mwisho na uainishaji kamili wa cash flow. Hatutaita makusanyo pungufu ya matumizi yote kuwa operating cash flow rasmi.",
-        formula="Inahitaji cash receipts, operating cash payments na reconciliation ya salio.",
+        "operating_cash_flow", ocf, prev_ocf, "currency", "higher",
+        available=collected > 0 or expenses > 0 or debt_paid > 0,
+        reason="Hakuna makusanyo, matumizi au malipo ya madeni yaliyorekodiwa kwenye kipindi hiki.",
+        formula="Makusanyo − matumizi yaliyolipwa − malipo ya madeni.",
+        impact="Hupima fedha iliyobaki kutoka uendeshaji baada ya kulipa madeni, kwa kutumia rekodi za mfumo.",
+        action="Hakikisha makusanyo, matumizi na malipo ya madeni yamerekodiwa kwa wakati."
     )
     return metrics
 
@@ -378,6 +392,39 @@ def _collection_metrics(current, previous, prior, owner, start, end):
     return metrics
 
 
+def _return_due_date(row):
+    """Tarehe ya mwisho ya kulipa rejesho hili. None kama haiwezi kuamuliwa."""
+    if row.week_number is None:
+        if not row.record_month:
+            return None
+        return _month_end(row.record_month) + timedelta(days=MONTHLY_DUE_OFFSET_DAYS)
+    monday = row.day - timedelta(days=row.day.weekday())
+    return monday + timedelta(days=WEEKLY_DUE_OFFSET_DAYS)
+
+
+def _late_payment_rate(owner, vehicle_id, period_start, period_end):
+    """Asilimia ya marejesho yaliyochelewa kati ya yale ambayo tarehe yake ya kulipa imefika."""
+    vehicles = Vehicle.objects.filter(owner=owner)
+    if vehicle_id:
+        vehicles = vehicles.filter(pk=vehicle_id)
+    today = date.today()
+    returns = Return.objects.filter(vehicle__in=vehicles, day__range=(period_start, period_end)).only(
+        "day", "week_number", "record_month", "confirmed_at"
+    )
+    due_total = 0
+    late = 0
+    for row in returns:
+        due = _return_due_date(row)
+        if due is None or due > today:
+            continue
+        due_total += 1
+        confirmed = row.confirmed_at.date() if row.confirmed_at else None
+        # Haijathibitishwa tarehe ikifika: imechelewa. Imethibitishwa baada ya tarehe: imechelewa.
+        if confirmed is None or confirmed > due:
+            late += 1
+    return late / due_total * 100 if due_total else None
+
+
 def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     vehicles = Vehicle.objects.filter(owner=owner)
     if vehicle_id:
@@ -465,11 +512,6 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
         formula="Marejesho yaliyothibitishwa (confirmed_at) ÷ marejesho yote yaliyorekodiwa × 100.",
         impact="Hupima kama marejesho yaliyorekodiwa yamethibitishwa na msimamizi.",
         action="Thibitisha marejesho yaliyorekodiwa ili kipimo kiwe sahihi."
-    )
-    metrics["late_payment_rate"] = _metric(
-        "late_payment_rate", available=False, not_started=True,
-        reason="Return.day ni tarehe ya rekodi, na confirmed_at ni uthibitisho; hakuna due timestamp na received timestamp za kupima kuchelewa.",
-        formula="Rejesho zilizochelewa ÷ rejesho zote zilizotakiwa × 100."
     )
     metrics["driver_reliability"] = _metric(
         "driver_reliability",
@@ -668,6 +710,23 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
         impact="Proxy: hutumia ziada ya uendeshaji badala ya EBIT ya kihasibu.",
         action="Punguza madeni ya muda mfupi au ongeza mali yenye tija."
     )
+
+    # ROI: faida ya kipindi (profit) dhidi ya mtaji mkuu, unaowakilishwa na thamani ya sokoni ya magari.
+    vehicle_qs = Vehicle.objects.filter(owner=owner)
+    if vehicle_id:
+        vehicle_qs = vehicle_qs.filter(pk=vehicle_id)
+    market_values = [vehicle.market_value for vehicle in vehicle_qs]
+    capital = sum(market_values) if market_values and all(v and v > 0 for v in market_values) else None
+    roi = _value(current, "profit") / capital * 100 if capital else None
+    roi_prev = _value(previous, "profit") / capital * 100 if capital else None
+    result["return_on_investment"] = _metric(
+        "return_on_investment", roi, roi_prev, "percent", "higher",
+        available=roi is not None,
+        reason="Weka thamani ya sokoni (market_value) kwa kila chombo ili kupata mtaji mkuu wa biashara.",
+        formula="Faida ya kipindi (profit) ÷ thamani ya sokoni ya magari yote × 100. Kipindi kilichotangulia kinatumia mtaji ule ule.",
+        impact="Hupima faida inayobaki kama asilimia ya thamani halisi ya magari yaliyo kwenye biashara.",
+        action="Jaza thamani ya sokoni kwa kila gari."
+    )
     return result
 
 
@@ -717,6 +776,16 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     metrics.update(_fleet_metrics(current, previous, owner, start, end, vehicle_id))
     metrics.update(_collection_metrics(current, previous, prior, owner, start, end))
     metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))
+    late = _late_payment_rate(owner, vehicle_id, _month_start(start), _month_end(end))
+    late_prev = _late_payment_rate(owner, vehicle_id, _month_start(previous_start), _month_end(previous_end))
+    metrics["late_payment_rate"] = _metric(
+        "late_payment_rate", late, late_prev, "percent", "lower",
+        available=late is not None,
+        reason="Hakuna rejesho lililofikia tarehe ya kulipa kwenye kipindi hiki.",
+        formula="Marejesho yaliyochelewa ÷ marejesho yaliyofikia tarehe ya kulipa × 100. Tarehe: Alhamisi ya wiki inayofuata kwa wiki; mwezi + siku 4 kwa wanaorejesha kwa mwezi.",
+        impact="Hupima jinsi madereva wanavyokabidhi marejesho kwa wakati.",
+        action="Kumbusha madereva tarehe ya mwisho ya kulipa."
+    )
     metrics.update(_debt_kpis(owner, _month_end(end), _month_end(previous_end)))
     metrics.update(_position_and_strategic_kpis(
         owner, _month_end(end), _month_end(previous_end), _month_end(prior_end),
