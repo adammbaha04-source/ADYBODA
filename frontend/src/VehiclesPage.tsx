@@ -5,6 +5,7 @@ import DriverSection from "./DriverSection";
 import FleetCard, { FleetCardSkeleton } from "./FleetCard";
 import { shortDate, todayYMD, tsh } from "./format";
 import type { DebtEntry, DebtSummary, LostDays, Vehicle } from "./types";
+import AppDialog from "./AppDialog";
 
 // Vehicle types. The owner types the amount per day and the working days per week.
 export const PRESETS = [
@@ -233,12 +234,9 @@ export function VehicleCard(props: {
       )}
 
       {canManage && editing && (
-        <EditVehicleInline
-          vehicle={vehicle}
-          onSaved={() => { setEditing(false); onUpdated(); }}
-          onClose={() => setEditing(false)}
-          onRefresh={onUpdated}
-        />
+        <AppDialog title={`Hariri gari · ${vehicle.name}`} onClose={() => setEditing(false)} size="large">
+          <EditVehicleInline vehicle={vehicle} onSaved={() => { setEditing(false); onUpdated(); }} onClose={() => setEditing(false)} onRefresh={onUpdated} />
+        </AppDialog>
       )}
 
       {s && period.mode === "week" && (
@@ -291,11 +289,12 @@ export default function VehiclesPage(props: {
 
   return (
     <>
-      {props.canManage && (adding ? (
-        <AddVehicleForm onSaved={() => { setAdding(false); props.onAdded(); }} onCancel={() => setAdding(false)} />
-      ) : (
-        <button className="btn-add" onClick={() => setAdding(true)}>+ Ongeza Gari</button>
-      ))}
+      {props.canManage && !adding && <button className="btn-add" onClick={() => setAdding(true)}>+ Ongeza Gari</button>}
+      {props.canManage && adding && (
+        <AppDialog title="Ongeza Gari" onClose={() => setAdding(false)} size="large">
+          <AddVehicleForm onSaved={() => { setAdding(false); props.onAdded(); }} onCancel={() => setAdding(false)} />
+        </AppDialog>
+      )}
       {props.vehicles.length === 0 && !adding && <p className="card">Hakuna gari bado. Bonyeza + Ongeza Gari.</p>}
       {props.vehicles.map((v, i) => (
         <VehicleCard

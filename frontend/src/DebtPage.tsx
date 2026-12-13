@@ -9,6 +9,7 @@ import iconDays from "./assets/icon-days.png";
 import iconProfit from "./assets/icon-profit.png";
 import iconExpenses from "./assets/icon-expenses.png";
 import MadeniYanguPage from "./MadeniYanguPage";
+import AppDialog from "./AppDialog";
 import "./DebtPage.css";
 
 type DriverAccount = { username: string; full_name: string; phone: string; avatar: string };
@@ -206,6 +207,7 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
   // Limits saved in this session, so the card updates right away
   const [limitOverride, setLimitOverride] = useState<Record<number, number | null>>({});
   const [limitInput, setLimitInput] = useState("");
+  const [limitDialogVehicle, setLimitDialogVehicle] = useState<VehicleX | null>(null);
 
   const [formMode, setFormMode] = useState<Mode | null>(null);
   const [fVehicle, setFVehicle] = useState("");
@@ -264,6 +266,7 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
       setNotice("Limit saved");
       setError("");
       setLimitInput("");
+      setLimitDialogVehicle(null);
     } catch (e) {
       setNotice("");
       setError((e as Error).message);
@@ -408,6 +411,7 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
 
 
       {formMode && (
+        <AppDialog title={formMode === "debt" ? "Ongeza Deni" : "Rekodi Malipo"} onClose={() => setFormMode(null)}>
         <form className="dm-form" onSubmit={submit}>
           <h3>{formMode === "debt" ? "Add Debt" : "Record Payment"}</h3>
           <label>
@@ -443,6 +447,18 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
             <button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
           </div>
         </form>
+        </AppDialog>
+      )}
+
+      {limitDialogVehicle && (
+        <AppDialog title={`Kikomo cha deni · ${limitDialogVehicle.name}`} onClose={() => setLimitDialogVehicle(null)} size="small">
+          <form className="dm-limit-form" onSubmit={(e: FormEvent) => { e.preventDefault(); void saveLimit(limitDialogVehicle); }}>
+            <label>Kikomo cha deni kwa mwezi (TSh)
+              <input type="number" inputMode="numeric" min={1} placeholder="Weka kiasi cha kikomo" value={limitInput} onChange={(e) => setLimitInput(e.target.value)} required />
+            </label>
+            <button type="submit">Hifadhi kikomo</button>
+          </form>
+        </AppDialog>
       )}
 
       {tab === "drivers" && visible.length > 0 && (
@@ -674,21 +690,9 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
                   </div>
 
                   {canEditLimit && (
-                    <form
-                      className="dm-limit-form"
-                      onSubmit={(e: FormEvent) => { e.preventDefault(); saveLimit(r.vehicle); }}
-                    >
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        placeholder={hasLimit ? "Change limit (TSh)" : "Set limit (TSh)"}
-                        value={limitInput}
-                        onChange={(e) => setLimitInput(e.target.value)}
-                        required
-                      />
-                      <button type="submit">Set limit</button>
-                    </form>
+                    <button type="button" className="dm-btn" onClick={() => {
+                      setLimitInput(""); setLimitDialogVehicle(r.vehicle); clearMessages();
+                    }}>{hasLimit ? "Badili kikomo" : "Weka kikomo"}</button>
                   )}
 
                   <button

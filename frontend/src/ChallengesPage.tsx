@@ -3,6 +3,7 @@ import { createChallenge, listChallenges, solveChallenge, type Challenge } from 
 import type { Role } from "./roles";
 import type { Vehicle } from "./types";
 import "./ChallengesPage.css";
+import AppDialog from "./AppDialog";
 
 type Tab = "ALL" | "open" | "resolved";
 
@@ -99,6 +100,7 @@ export default function ChallengesPage({ vehicles, role }: { vehicles: Vehicle[]
       )}
 
       {canReport && showForm && (
+        <AppDialog title="Wasilisha Changamoto" onClose={() => setShowForm(false)}>
         <form className="cp-form" onSubmit={submit}>
           <label>Gari
             <select value={cVehicle} onChange={(e) => setCVehicle(e.target.value)} required>
@@ -113,6 +115,7 @@ export default function ChallengesPage({ vehicles, role }: { vehicles: Vehicle[]
           </label>
           <button type="submit" disabled={!cVehicle || sending}>{sending ? "Inatuma..." : "Tuma Changamoto"}</button>
         </form>
+        </AppDialog>
       )}
 
       <section className="cp-panel">

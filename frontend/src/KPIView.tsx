@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { tsh } from "./format";
 import { createEnterpriseKPITarget, getEnterpriseKPIs, type EnterpriseKPIResponse, type EnterpriseKPIMetric, type ReportV3 } from "./reportApi";
 import "./kpi-view.css";
+import AppDialog from "./AppDialog";
 
 type Props = { data: ReportV3; previous: ReportV3 | null; period: string };
 type DataView = "performance" | "readiness";
@@ -147,6 +148,7 @@ export default function KPIView({ data, period }: Props) {
   const [savingTarget, setSavingTarget] = useState(false);
   const [targetMessage, setTargetMessage] = useState("");
   const [activeView, setActiveView] = useState<DataView>("performance");
+  const [targetDialogOpen, setTargetDialogOpen] = useState(false);
 
   useEffect(() => {
     setEffectiveFrom(`${data.from}-01`);
@@ -217,6 +219,10 @@ export default function KPIView({ data, period }: Props) {
         <button type="button" role="tab" aria-selected={activeView === "readiness"} className={activeView === "readiness" ? "active" : ""} onClick={() => setActiveView("readiness")}>Utayari wa Data</button>
       </div>
       {result && activeView === "performance" && (
+        <button type="button" className="kpi-target-open" onClick={() => setTargetDialogOpen(true)}>Weka / Badili Lengo la KPI</button>
+      )}
+      {result && activeView === "performance" && targetDialogOpen && (
+        <AppDialog title="Malengo ya biashara" onClose={() => setTargetDialogOpen(false)}>
         <form className="kpi-target-form" onSubmit={saveTarget}>
           <div className="kpi-target-heading">
             <b>Malengo ya biashara</b>
@@ -241,6 +247,7 @@ export default function KPIView({ data, period }: Props) {
           </button>
           {targetMessage && <p className="kpi-target-message" role="status">{targetMessage}</p>}
         </form>
+        </AppDialog>
       )}
       {loading && <p className="kpi-loading" role="status">Inahesabu Enterprise KPIs...</p>}
       {error && <p className="kpi-error" role="alert">{error}</p>}

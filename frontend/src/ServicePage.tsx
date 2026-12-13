@@ -4,6 +4,7 @@ import { monthLabel, todayYMD, tsh } from "./format";
 import { Bar, Pie, type Slice } from "./Charts";
 import type { ServiceRecord, Vehicle } from "./types";
 import FleetTools from "./FleetTools";
+import AppDialog from "./AppDialog";
 
 type Row = ServiceRecord & { vehicleId: number; vehicleName: string };
 
@@ -146,7 +147,7 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
       </section>
 
       {adding && (
-        <section className="card form-card">
+        <AppDialog title="Ongeza Service" onClose={() => setAdding(false)} size="large">
           <form onSubmit={submit}>
             <h3>Ongeza Service</h3>
             <label>Chagua Chombo
@@ -176,7 +177,7 @@ export default function ServicePage({ vehicles, month }: { vehicles: Vehicle[]; 
             <button type="submit">Hifadhi</button>
             <button type="button" className="ghost" onClick={() => setAdding(false)}>Sitisha</button>
           </form>
-        </section>
+        </AppDialog>
       )}
 
       <section className="card">

@@ -229,6 +229,7 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     metrics["operating_cash_flow"] = _metric(
         "operating_cash_flow", ocf, prev_ocf, "currency", "higher",
         available=collected > 0 or expenses > 0 or debt_paid > 0,
+        not_started=not (collected > 0 or expenses > 0 or debt_paid > 0),
         reason="Hakuna makusanyo, matumizi au malipo ya madeni yaliyorekodiwa kwenye kipindi hiki.",
         formula="Makusanyo − matumizi yaliyolipwa − malipo ya madeni.",
         impact="Hupima fedha iliyobaki kutoka uendeshaji baada ya kulipa madeni, kwa kutumia rekodi za mfumo.",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { getMe, patchMe, type MeProfile } from "./api";
 import { fileToAvatar } from "./theme";
 import { useFeedback } from "./feedback";
+import AppDialog from "./AppDialog";
 
 const ROLE_LABEL: Record<string, string> = { owner: "Owner", manager: "Manager", driver: "Driver" };
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -107,10 +108,12 @@ export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) =
 
           <div className="profile-title">
             {editing === "name" ? (
-              <form className="inline-edit" onSubmit={saveField}>
-                <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Jina lako" />
-                <InlineActions busy={busy} onCancel={() => setEditing(null)} />
-              </form>
+              <AppDialog title="Hariri jina" onClose={() => setEditing(null)} size="small">
+                <form className="inline-edit" onSubmit={saveField}>
+                  <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Jina lako" />
+                  <InlineActions busy={busy} onCancel={() => setEditing(null)} />
+                </form>
+              </AppDialog>
             ) : (
               <h2 className="profile-name">
                 {me.full_name || me.username}
@@ -129,12 +132,14 @@ export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) =
           <div className="contact-row" key={r.field}>
             <div className="contact-label">{r.label}</div>
             {editing === r.field ? (
-              <form className="inline-edit" onSubmit={saveField}>
-                <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
-                  inputMode={r.field === "phone" ? "tel" : "email"}
-                  placeholder={r.field === "phone" ? "0712345678" : "jina@mfano.com"} />
-                <InlineActions busy={busy} onCancel={() => setEditing(null)} />
-              </form>
+              <AppDialog title={`Hariri ${r.label.toLowerCase()}`} onClose={() => setEditing(null)} size="small">
+                <form className="inline-edit" onSubmit={saveField}>
+                  <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
+                    inputMode={r.field === "phone" ? "tel" : "email"}
+                    placeholder={r.field === "phone" ? "0712345678" : "jina@mfano.com"} />
+                  <InlineActions busy={busy} onCancel={() => setEditing(null)} />
+                </form>
+              </AppDialog>
             ) : (
               <div className="contact-value">
                 <span>{r.value || "Haijawekwa"}</span>

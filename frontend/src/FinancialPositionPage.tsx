@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { request } from "./api";
 import { tsh } from "./format";
 import "./financial-position.css";
+import AppDialog from "./AppDialog";
 
 type Snapshot = { id: number; as_of_date: string; cash_balance: number; note: string };
 type Summary = {
@@ -27,6 +28,7 @@ export default function FinancialPositionPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [cashDialogOpen, setCashDialogOpen] = useState(false);
 
   async function refresh() {
     setLoading(true); setError("");
@@ -59,6 +61,7 @@ export default function FinancialPositionPage() {
         await request("/financial-position/", { method: "POST", body: JSON.stringify({ as_of_date: date, cash_balance: Number(cash), note }) });
       }
       setMessage("Salio limehifadhiwa.");
+      setCashDialogOpen(false);
       await refresh();
     } catch (e) { setError((e as Error).message || "Imeshindikana kuhifadhi salio."); }
     finally { setSaving(false); }
@@ -67,16 +70,20 @@ export default function FinancialPositionPage() {
   return <main className="financial-position-page">
     <header className="fp-heading"><div><span className="fp-eyebrow">ADYBAJAJI • FINANCIAL POSITION</span><h1>Hali ya Fedha na Mali</h1>
       <p>Angalia mali, madeni na mtaji wa biashara kwa tarehe uliyochagua.</p></div></header>
+    <button type="button" className="fp-action" onClick={() => setCashDialogOpen(true)}>+ Rekodi / Hariri salio la fedha</button>
+    {cashDialogOpen && <AppDialog title="Rekodi salio la fedha" onClose={() => setCashDialogOpen(false)}>
     <section className="fp-form-card">
-      <div><h2>Rekodi salio la fedha</h2><p>Weka jumla ya fedha zote za biashara kwa pamoja: cash, benki na mobile money.</p></div>
+      <div><p>Weka jumla ya fedha zote za biashara kwa pamoja: cash, benki na mobile money.</p></div>
       <form onSubmit={save} className="fp-form">
         <label>Tarehe<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
         <label>Salio lote (TSh)<input type="number" min="0" step="1" value={cash} onChange={e => setCash(e.target.value)} placeholder="Mfano 2500000" required /></label>
         <label className="fp-note">Maelezo (si lazima)<input value={note} onChange={e => setNote(e.target.value)} maxLength={300} placeholder="Maelezo ya salio" /></label>
         <button type="submit" disabled={saving}>{saving ? "Inahifadhi..." : "Hifadhi salio"}</button>
       </form>
-      {error && <p className="fp-error">{error}</p>}{message && <p className="fp-success">{message}</p>}
+      {error && <p className="fp-error">{error}</p>}
     </section>
+    </AppDialog>}
+    {message && <p className="fp-success">{message}</p>}
     <section className="fp-summary">
       <div className="fp-section-head"><div><h2>Muhtasari wa Financial Position</h2><p>Tarehe: {date}</p></div><button type="button" onClick={() => void refresh()}>Onyesha upya</button></div>
       {loading ? <p>Inapakia taarifa...</p> : summary && <>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createAsset, deleteAsset, listAssets, listVehicles, updateAsset, type AssetPayload } from "./api";
 import type { AssetRecord, Vehicle } from "./types";
 import "./assets-page.css";
+import AppDialog from "./AppDialog";
 
 const money = (value: number) => new Intl.NumberFormat("sw-TZ", { style: "currency", currency: "TZS", maximumFractionDigits: 0 }).format(value || 0);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -17,6 +18,7 @@ export default function AssetsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<AssetRecord["category"]>("vehicle");
   const [vehicle, setVehicle] = useState("");
@@ -45,15 +47,17 @@ export default function AssetsPage() {
   }), { cost: 0, book: 0, count: 0 }), [assets]);
 
   function reset() {
-    setEditing(null); setName(""); setCategory("vehicle"); setVehicle(""); setAssetCode("");
+    setEditing(null); setFormOpen(false); setName(""); setCategory("vehicle"); setVehicle(""); setAssetCode("");
     setDate(today()); setCost(""); setResidual("0"); setLife("60"); setMethod("straight_line");
+  }
+  function startNew() {
+    reset(); setError(""); setMessage(""); setFormOpen(true);
   }
   function startEdit(a: AssetRecord) {
     setEditing(a.id); setName(a.name); setCategory(a.category); setVehicle(a.vehicle ? String(a.vehicle) : "");
     setAssetCode(a.asset_code); setDate(a.acquisition_date); setCost(String(a.acquisition_cost));
     setResidual(String(a.residual_value)); setLife(a.useful_life_months ? String(a.useful_life_months) : "");
-    setMethod(a.depreciation_method); setMessage("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setMethod(a.depreciation_method); setMessage(""); setFormOpen(true);
   }
   async function save(e: FormEvent) {
     e.preventDefault(); setError(""); setMessage("");
@@ -104,8 +108,10 @@ export default function AssetsPage() {
       <article><span>Gharama ya ununuzi</span><strong>{money(totals.cost)}</strong><small>Jumla ya mali hai</small></article>
       <article><span>Book value</span><strong>{money(totals.book)}</strong><small>Baada ya depreciation</small></article>
     </section>
+    <button type="button" className="assets-primary" onClick={startNew}>+ Sajili mali mpya</button>
+    {formOpen && <AppDialog title={editing ? "Hariri mali" : "Sajili mali mpya"} onClose={reset} size="large">
     <section className="assets-form-card">
-      <div className="assets-section-title"><div><h2>{editing ? "Hariri mali" : "Sajili mali mpya"}</h2><p>Weka thamani halisi ya ununuzi; usitumie makadirio yasiyothibitishwa.</p></div>
+      <div className="assets-section-title"><div><p>Weka thamani halisi ya ununuzi; usitumie makadirio yasiyothibitishwa.</p></div>
         {editing && <button type="button" className="assets-quiet" onClick={reset}>Ghairi kuhariri</button>}</div>
       <form className="assets-form" onSubmit={save}>
         <label>Jina la mali<input value={name} onChange={e => setName(e.target.value)} placeholder="Mf. Bajaj TVS, Generator" required maxLength={120}/></label>
@@ -125,6 +131,7 @@ export default function AssetsPage() {
       {error && <p className="assets-error" role="alert">{error}</p>}
       {message && <p className="assets-message" role="status">{message}</p>}
     </section>
+    </AppDialog>}
     <section className="assets-list-card">
       <div className="assets-section-title"><div><h2>Mali zilizosajiliwa</h2><p>Book value huhesabiwa kwa straight-line depreciation kulingana na tarehe ya ununuzi.</p></div></div>
       {loading ? <p>Inapakia mali...</p> : assets.length === 0 ? <p className="assets-empty">Bado hakuna mali iliyosajiliwa. Anza kwa kuongeza chombo au mali nyingine hapo juu.</p> :
