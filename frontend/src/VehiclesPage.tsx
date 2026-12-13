@@ -33,6 +33,13 @@ function weekRowOf(entries: DebtEntry[], week: number) {
 export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
   const [name, setName] = useState("");
   const [type, setType] = useState("Bajaj");
+  const [colour, setColour] = useState("");
+  const [engineNumber, setEngineNumber] = useState("");
+  const [marketValue, setMarketValue] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState(todayYMD());
+  const [purchasePrice, setPurchasePrice] = useState("");
+  const [residualValue, setResidualValue] = useState("0");
+  const [usefulLife, setUsefulLife] = useState("60");
   const preset = PRESETS.find((p) => p.key === type) ?? PRESETS[0];
   const [amount, setAmount] = useState(String(preset.daily));
   const [days, setDays] = useState(String(preset.days));
@@ -55,7 +62,17 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
     if (!d || d < 1 || d > 7) { setError("Siku za kazi kwa wiki ziwe kati ya 1 na 7."); return; }
     setBusy(true); setError("");
     try {
-      const v = await createVehicle(name.trim().toUpperCase(), Number(amount), d, type);
+      if (!purchaseDate || Number(purchasePrice) <= 0 || Number(residualValue) < 0 || Number(residualValue) > Number(purchasePrice) || Number(usefulLife) <= 0) {
+        setError("Kagua tarehe ya ununuzi, bei, residual value na muda wa matumizi.");
+        setBusy(false); return;
+      }
+      const v = await createVehicle(name.trim().toUpperCase(), Number(amount), d, type, {
+        colour: colour.trim(), engine_number: engineNumber.trim(),
+        market_value: marketValue.trim() ? Number(marketValue) : null,
+        acquisition_date: purchaseDate, acquisition_cost: Number(purchasePrice),
+        residual_value: Number(residualValue), useful_life_months: Number(usefulLife),
+        depreciation_method: "straight_line",
+      });
       if (driverName.trim()) await changeDriver(v.id, driverName.trim(), driverPhone.trim(), startDate);
       onSaved();
     } catch (err) { setError((err as Error).message); }
@@ -77,6 +94,13 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
       </div>
       <label>Kiasi kwa siku (TSh) *<input type="number" inputMode="numeric" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
       <label>Siku za kufanya kazi kwa wiki *<input type="number" inputMode="numeric" min={1} max={7} value={days} onChange={(e) => setDays(e.target.value)} required /></label>
+      <label>Rangi ya chombo<input value={colour} onChange={(e) => setColour(e.target.value)} placeholder="Mfano: Njano" /></label>
+      <label>Namba ya Engine<input value={engineNumber} onChange={(e) => setEngineNumber(e.target.value)} placeholder="Namba iliyo kwenye engine" /></label>
+      <label>Tarehe ya kununua chombo *<input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} required /></label>
+      <label>Bei ya kununulia (TSh) *<input type="number" inputMode="numeric" min={1} value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} required /></label>
+      <label>Thamani ya sasa sokoni (TSh)<input type="number" inputMode="numeric" min={0} value={marketValue} onChange={(e) => setMarketValue(e.target.value)} placeholder="Hiari; makadirio ya sasa" /></label>
+      <label>Thamani ya mwisho baada ya uchakavu (TSh)<input type="number" inputMode="numeric" min={0} value={residualValue} onChange={(e) => setResidualValue(e.target.value)} required /></label>
+      <label>Muda wa matumizi (miezi) *<input type="number" min={1} value={usefulLife} onChange={(e) => setUsefulLife(e.target.value)} required /></label>
       <p className="week-preview">Target ya wiki: {tsh(weekly)}</p>
       <label>Jina la dereva (si lazima)<input value={driverName} onChange={(e) => setDriverName(e.target.value)} placeholder="Jina kamili" /></label>
       <label>Simu ya dereva (si lazima)<input value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} inputMode="tel" placeholder="0712345678" /></label>
@@ -97,6 +121,9 @@ function EditVehicleInline({
 }: { vehicle: Vehicle; onSaved: () => void; onClose: () => void; onRefresh: () => void }) {
   const [name, setName] = useState(vehicle.name);
   const [type, setType] = useState(vehicle.vehicle_type);
+  const [colour, setColour] = useState(vehicle.colour ?? "");
+  const [engineNumber, setEngineNumber] = useState(vehicle.engine_number ?? "");
+  const [marketValue, setMarketValue] = useState(vehicle.market_value == null ? "" : String(vehicle.market_value));
   const [amount, setAmount] = useState(String(vehicle.daily_target));
   const [days, setDays] = useState(String(vehicle.working_days_count));
   const [error, setError] = useState("");
@@ -108,6 +135,8 @@ function EditVehicleInline({
     try {
       await updateVehicle(vehicle.id, {
         name: name.trim().toUpperCase(), vehicle_type: type,
+        colour: colour.trim(), engine_number: engineNumber.trim(),
+        market_value: marketValue.trim() ? Number(marketValue) : null,
         daily_target: Number(amount), working_days_count: Number(days),
       });
       onSaved();
@@ -119,6 +148,9 @@ function EditVehicleInline({
     <div className="vehicle-edit" onClick={(e) => e.stopPropagation()}>
       <form className="inline-edit" onSubmit={save}>
         <label>Namba ya gari<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+        <label>Rangi ya chombo<input value={colour} onChange={(e) => setColour(e.target.value)} placeholder="Mfano: Njano" /></label>
+        <label>Namba ya Engine<input value={engineNumber} onChange={(e) => setEngineNumber(e.target.value)} /></label>
+        <label>Thamani ya sasa sokoni (TSh)<input type="number" min={0} value={marketValue} onChange={(e) => setMarketValue(e.target.value)} /></label>
         <div className="type-pick">
           {PRESETS.map((p) => (
             <label key={p.key} className={type === p.key ? "on" : ""}>
