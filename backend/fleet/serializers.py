@@ -31,7 +31,7 @@ class VehicleSerializer(serializers.ModelSerializer):
     acquisition_cost = serializers.IntegerField(write_only=True, required=False, min_value=1)
     residual_value = serializers.IntegerField(write_only=True, required=False, min_value=0)
     useful_life_months = serializers.IntegerField(write_only=True, required=False, allow_null=True, min_value=1)
-    depreciation_method = serializers.ChoiceField(write_only=True, choices=AssetRecord.DEPRECIATION_METHODS, required=False, default="straight_line")
+    depreciation_method = serializers.ChoiceField(write_only=True, choices=AssetRecord.DEPRECIATION_METHODS, required=False)
 
     class Meta:
         model = Vehicle
@@ -98,8 +98,12 @@ class VehicleSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         has_date = "acquisition_date" in attrs
         has_cost = "acquisition_cost" in attrs
-        if has_date != has_cost:
-            raise serializers.ValidationError({"acquisition_cost": "Weka tarehe ya kununua na bei ya kununulia kwa pamoja."})
+        has_asset_detail = any(key in attrs for key in (
+            "acquisition_date", "acquisition_cost", "residual_value",
+            "useful_life_months", "depreciation_method"
+        ))
+        if has_date != has_cost or (has_asset_detail and not (has_date and has_cost)):
+            raise serializers.ValidationError({"acquisition_cost": "Weka tarehe ya kununua na bei ya kununulia kwa pamoja ili kusajili mali."})
         if has_cost and attrs.get("residual_value", 0) > attrs["acquisition_cost"]:
             raise serializers.ValidationError({"residual_value": "Thamani ya mwisho haiwezi kuzidi bei ya kununulia."})
         # Idadi ya siku za kazi inafuata siku zilizowashwa.
