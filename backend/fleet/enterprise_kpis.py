@@ -548,6 +548,7 @@ def _balance_sheet_kpis(owner, as_of, previous_as_of):
             code, value, previous_value, unit, direction,
             available=value is not None,
             reason="Taarifa za salio la fedha, Asset Register au due date za madeni hazijakamilika; current assets kwa sasa ni cash pekee.",
+            not_started=current["cash"] is None,
             formula=formula,
         )
     return result
