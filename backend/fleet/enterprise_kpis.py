@@ -16,7 +16,7 @@ from fleet.models import (
 from fleet.reports import build_report
 from fleet.engine import in_income_window, month_weeks, months_between, resolve_week, week_span
 from fleet.services import build_config
-from fleet.personal_debts import PersonalDebt
+from fleet.personal_debts import DebtPayment, PersonalDebt
 
 
 # Snapshot ya salio la fedha inakubaliwa ikiwa ndani ya siku hizi kabla ya tarehe ya kipimo.
@@ -224,6 +224,25 @@ def _financial_metrics(current, previous, prior, owner, start, end):
         impact="Hupima fedha inayobaki baada ya matumizi yaliyorekodiwa; malipo ya deni hayakatwi mara ya pili.",
         action="Hakikisha makusanyo na matumizi yameingizwa kwa usahihi."
     )
+
+    def profit_to_due_debt(window_start, window_end, report):
+        due_rows = PersonalDebt.objects.filter(owner=owner, due_date__range=(window_start, window_end))
+        due_ids = list(due_rows.values_list("id", flat=True))
+        due_balance = sum(row["balance"] for row in _debt_balances(owner, window_end)
+                          if row["debt_id"] in due_ids)
+        profit = float(report["totals"].get("profit") or 0)
+        return profit / due_balance * 100 if due_balance > 0 else None
+
+    coverage = profit_to_due_debt(_month_start(start), _month_end(end), current)
+    coverage_prev = profit_to_due_debt(_month_start(previous["from"]), _month_end(previous["to"]), previous)
+    metrics["profit_to_debt_coverage"] = _metric(
+        "profit_to_debt_coverage", coverage, coverage_prev, "percent", "higher",
+        available=coverage is not None,
+        reason="Hakuna deni lenye tarehe ya kulipa iliyo ndani ya mwezi huu, au salio lake ni sifuri.",
+        formula="Faida ya mwezi ÷ salio la madeni yanayodaiwa mwezi huo × 100.",
+        impact="Huonyesha kama faida ya mwezi inaweza kufidia madeni yaliyofikia muda wa kulipwa.",
+        action="Panga malipo ya madeni yanayofikia muda kwa kuzingatia faida halisi ya mwezi."
+    )
     return metrics
 
 
@@ -344,27 +363,38 @@ def _collection_metrics(current, previous, prior, owner, start, end):
             formula="Makusanyo ya kipindi ÷ idadi ya vyombo kwenye ripoti."
         ),
     }
-    opening_debt = float(p.get("outstanding") or 0)
-    new_debt = float(t.get("new_debt") or 0)
-    debt_payments = float(t.get("debt_payments") or 0)
-    debt_base = opening_debt + new_debt
-    previous_opening_debt = float(prior["totals"].get("outstanding") or 0)
-    previous_new_debt = float(p.get("new_debt") or 0)
-    previous_payments = float(p.get("debt_payments") or 0)
-    previous_debt_base = previous_opening_debt + previous_new_debt
+    period_start, period_end = _month_start(start), _month_end(end)
+    previous_start, previous_end = _month_start(previous["from"]), _month_end(previous["to"])
+
+    def owner_debt_window(window_start, window_end):
+        opening_rows = _debt_balances(owner, window_start - timedelta(days=1))
+        ending_rows = _debt_balances(owner, window_end)
+        opening = sum(row["balance"] for row in opening_rows)
+        new_gross = sum(row["gross"] for row in ending_rows
+                        if window_start <= row["date_incurred"] <= window_end)
+        paid = DebtPayment.objects.filter(
+            debt__owner=owner, paid_on__range=(window_start, window_end)
+        ).aggregate(total=Sum("amount"))["total"] or 0
+        closing = sum(row["balance"] for row in ending_rows)
+        return opening, new_gross, float(paid), closing
+
+    opening, new_gross, paid, closing = owner_debt_window(period_start, period_end)
+    prev_opening, prev_new, prev_paid, prev_closing = owner_debt_window(previous_start, previous_end)
+    debt_base = opening + new_gross
+    previous_debt_base = prev_opening + prev_new
     metrics["debt_collection_efficiency"] = _metric(
-        "debt_collection_efficiency", debt_payments / debt_base * 100 if debt_base else None,
-        previous_payments / previous_debt_base * 100 if previous_debt_base else None,
+        "debt_collection_efficiency", paid / debt_base * 100 if debt_base else None,
+        prev_paid / previous_debt_base * 100 if previous_debt_base else None,
         available=debt_base > 0,
-        reason="Hakuna deni la mwanzo au deni jipya la kupimia marejesho katika kipindi hiki.",
-        formula="Malipo ya deni la rejesho ÷ (deni la mwanzo + deni jipya) × 100."
+        reason="Hakuna deni la mwanzo au deni jipya kwenye Madeni Yangu katika kipindi hiki.",
+        formula="Malipo ya Madeni Yangu ÷ (salio la deni la mwanzo + madeni mapya) × 100."
     )
     metrics["outstanding_debt_ratio"] = _metric(
-        "outstanding_debt_ratio", float(t.get("outstanding") or 0) / target * 100 if target else None,
-        float(p.get("outstanding") or 0) / prev_target * 100 if prev_target else None,
-        direction="lower", available=target > 0,
-        reason="Lengo la makusanyo halipo au ni sifuri.",
-        formula="Deni la rejesho lililobaki mwisho wa kipindi ÷ lengo la kipindi × 100."
+        "outstanding_debt_ratio", closing / debt_base * 100 if debt_base else None,
+        prev_closing / previous_debt_base * 100 if previous_debt_base else None,
+        direction="lower", available=debt_base > 0,
+        reason="Hakuna deni la mwanzo au deni jipya kwenye Madeni Yangu.",
+        formula="Salio la Madeni Yangu mwisho wa kipindi ÷ (deni la mwanzo + madeni mapya) × 100."
     )
     return metrics
 
@@ -519,6 +549,8 @@ def _debt_balances(owner, as_of):
         gross = max(debt.amount + accrued + debt.adjustment, 0)
         paid = sum(payment.amount for payment in debt.payments.all() if payment.paid_on <= as_of)
         rows.append({
+            "debt_id": debt.id,
+            "date_incurred": debt.date_incurred,
             "gross": gross,
             "paid": min(paid, gross),
             "balance": max(gross - paid, 0),
