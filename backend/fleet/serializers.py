@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.db import transaction
 from fleet.models import (Vehicle, DriverPeriod, Return, LostDays, ManualLedgerEntry,
                           PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord,
                           DowntimeEvent, DriverReliabilityEvent, KPISetting, AssetRecord)
@@ -26,14 +27,54 @@ class DriverPeriodSerializer(serializers.ModelSerializer):
 class VehicleSerializer(serializers.ModelSerializer):
     driver_periods = DriverPeriodSerializer(many=True, read_only=True)
     driver_account = serializers.SerializerMethodField()
+    acquisition_date = serializers.DateField(write_only=True, required=False)
+    acquisition_cost = serializers.IntegerField(write_only=True, required=False, min_value=1)
+    residual_value = serializers.IntegerField(write_only=True, required=False, min_value=0, default=0)
+    useful_life_months = serializers.IntegerField(write_only=True, required=False, allow_null=True, min_value=1, default=60)
+    depreciation_method = serializers.ChoiceField(write_only=True, choices=AssetRecord.DEPRECIATION_METHODS, required=False, default="straight_line")
 
     class Meta:
         model = Vehicle
-        fields = ["id", "name", "vehicle_type", "daily_target", "working_days_count",
+        fields = ["id", "name", "vehicle_type", "colour", "engine_number", "market_value", "daily_target", "working_days_count",
                   "include_week5", "no_carry_months", "driver_periods",
                   "active_days", "income_start", "income_end", "driver_account",
                   "debt_limit"]
         read_only_fields = ["no_carry_months"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        has_date = "acquisition_date" in attrs
+        has_cost = "acquisition_cost" in attrs
+        if has_date != has_cost:
+            raise serializers.ValidationError({
+                "acquisition_cost": "Weka tarehe ya kununua na bei ya kununulia kwa pamoja."
+            })
+        if has_cost and attrs["acquisition_cost"] <= 0:
+            raise serializers.ValidationError({"acquisition_cost": "Bei ya kununulia lazima iwe zaidi ya sifuri."})
+        if has_cost and attrs.get("residual_value", 0) > attrs["acquisition_cost"]:
+            raise serializers.ValidationError({"residual_value": "Thamani ya mwisho haiwezi kuzidi bei ya kununulia."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        asset_fields = {
+            key: validated_data.pop(key) for key in (
+                "acquisition_date", "acquisition_cost", "residual_value",
+                "useful_life_months", "depreciation_method"
+            ) if key in validated_data
+        }
+        vehicle = super().create(validated_data)
+        if asset_fields:
+            AssetRecord.objects.create(
+                owner=vehicle.owner, vehicle=vehicle, name=vehicle.name,
+                category="vehicle", asset_code=vehicle.name,
+                acquisition_date=asset_fields["acquisition_date"],
+                acquisition_cost=asset_fields["acquisition_cost"],
+                residual_value=asset_fields.get("residual_value", 0),
+                useful_life_months=asset_fields.get("useful_life_months", 60),
+                depreciation_method=asset_fields.get("depreciation_method", "straight_line"),
+            )
+        return vehicle
 
     def get_driver_account(self, obj):
         """Profile ya dereva aliyesajiliwa kwenye gari hili (jina, simu, picha). None kama hakuna."""
