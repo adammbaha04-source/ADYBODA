@@ -1,5 +1,6 @@
 from rest_framework import viewsets
 from rest_framework.permissions import BasePermission
+from rest_framework import viewsets
 
 from fleet.access import role_of
 from fleet.financial_position import FinancialPositionSnapshot
@@ -23,7 +24,7 @@ class FinancialPositionSnapshotViewSet(viewsets.ModelViewSet):
         serializer.save(owner=self.request.user)
 
 
-class FinancialPositionSnapshotViewSet(__import__("rest_framework").viewsets.ModelViewSet):
+class FinancialPositionSnapshotViewSet(viewsets.ModelViewSet):
     serializer_class = FinancialPositionSnapshotSerializer
     permission_classes = [FinancialPositionOwnerPermission]
     http_method_names = ["get", "post", "patch", "head", "options"]
