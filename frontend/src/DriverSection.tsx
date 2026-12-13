@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { changeDriver, updateDriverPeriod } from "./api";
 import { todayYMD } from "./format";
 import type { Vehicle } from "./types";
+import AppDialog from "./AppDialog";
 
 // Why the previous driver was replaced. Shown only when a driver already exists.
 export const REASONS = [
@@ -153,6 +154,7 @@ export default function DriverSection({ vehicle, onSaved }: { vehicle: Vehicle; 
       </div>
 
       {mode && (
+        <AppDialog title={formTitle} onClose={() => setMode(null)} size="large">
         <form className="driver-form" onSubmit={save}>
           <h4>{formTitle}</h4>
 
@@ -212,6 +214,7 @@ export default function DriverSection({ vehicle, onSaved }: { vehicle: Vehicle; 
             </button>
           </div>
         </form>
+        </AppDialog>
       )}
     </div>
   );
