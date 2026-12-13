@@ -511,7 +511,7 @@ def _financial_position_kpi_inputs(owner, as_of):
         "total_assets": total_assets, "current_liabilities": current,
         "non_current_liabilities": non_current, "unknown_liabilities": unknown,
         "total_liabilities": total, "missing_vehicles": missing_vehicles,
-        "complete": complete,
+        "complete": complete,\n        "asset_base_complete": bool(snapshot and missing_vehicles == 0),\n        "liquidity_complete": complete,
     }
 
 
