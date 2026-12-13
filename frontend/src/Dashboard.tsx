@@ -6,7 +6,6 @@ import { asRole, canOpen, menuFor, ROLE_NAME, type View } from "./roles";
 import VehicleDetail from "./VehicleDetail";
 import VehiclesPage, { type PeriodSel } from "./VehiclesPage";
 import AssetsPage from "./AssetsPage";
-import FinancialPositionPage from "./FinancialPositionPage";
 import ExpensesPage from "./ExpensesPage";
 import BudgetPage from "./BudgetPage";
 import ServicePage from "./ServicePage";
@@ -29,7 +28,7 @@ import "./desktop-responsive.css"; // Desktop layout; phone layout remains uncha
 import type { Vehicle } from "./types";
 
 // Pages that do not use the month/period bar.
-const NO_PERIOD: View[] = ["profile", "settings", "assets", "financial", "changamoto", "users", "chatbot", "tools", "maintenance"];
+const NO_PERIOD: View[] = ["profile", "settings", "assets", "changamoto", "users", "chatbot", "tools", "maintenance"];
 // Pages that also use the week choice (Mwezi / Wiki).
 const WEEK_VIEWS: View[] = ["vehicles", "debt"];
 
@@ -230,7 +229,6 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         )}
 
         {view === "assets" && role === "owner" && <AssetsPage />}
-        {view === "financial" && role === "owner" && <FinancialPositionPage />}
         {view === "income" && <ExpensesPage month={month} />}
         {view === "budget" && <BudgetPage month={month} vehicles={vehicles} />}
         {view === "service" && <ServicePage vehicles={vehicles} month={month} />}
