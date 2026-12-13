@@ -8,19 +8,16 @@ type Props = { data: ReportV3; previous: ReportV3 | null; period: string };
 type DataView = "performance" | "readiness";
 
 const DATA_GUIDE: Record<string, { needed: string; source: string; owner: string; next: string }> = {
-  operating_cash_flow: { needed: "Salio la mwanzo na mwisho la fedha, mapokezi na malipo ya fedha yaliyopangwa kwa aina.", source: "Sehemu mpya ya Fedha / Cash Position", owner: "Owner au Manager aliyeidhinishwa", next: "Itajengwa baada ya kuthibitisha namna ya kurekodi cash na bank bila kurudia makusanyo au matumizi." },
-  debt_aging: { needed: "Tarehe deni lilipoanza, salio lake kwa kila tarehe ya kihistoria na malipo yaliyofanyika.", source: "Debt engine iliyopo", owner: "Owner / Manager", next: "Kupanua historia ya debt engine; hakuna deni jipya litakaloundwa." },
+  operating_cash_flow: { needed: "Makusanyo na matumizi yaliyorekodiwa katika kipindi.", source: "Collection + Expenditure", owner: "Owner / Manager", next: "Hakikisha makusanyo na matumizi yote ya kipindi yameingizwa; hakuna fomu mpya inayohitajika." },
+  debt_collection_efficiency: { needed: "Deni la mwanzo, madeni mapya na malipo yaliyofanyika katika kipindi.", source: "Madeni Yangu", owner: "Owner / Manager", next: "Hakikisha kila deni na kila malipo yake vimehifadhiwa kwenye Madeni Yangu." },
+  outstanding_debt_ratio: { needed: "Salio la deni mwisho wa kipindi, deni la mwanzo na madeni mapya.", source: "Madeni Yangu", owner: "Owner / Manager", next: "Sasisha madeni na malipo yake kwenye rekodi zilizopo." },
+  debt_aging: { needed: "Tarehe ya kila deni, salio lililobaki na malipo yaliyofanyika.", source: "Madeni Yangu", owner: "Owner / Manager", next: "Hakikisha madeni na malipo yake yamehifadhiwa kwa tarehe sahihi." },
   driver_collection_compliance: { needed: "Muda ambao rejesho lilitakiwa kukabidhiwa na muda halisi wa kupokelewa/kuthibitishwa.", source: "Rejesho la kila siku", owner: "Driver anakabidhi; Owner / Manager anathibitisha", next: "Kuongeza muda wa makabidhiano kwenye rekodi iliyopo ya rejesho." },
   late_payment_rate: { needed: "Deadline ya rejesho kwa siku na timestamp ya kupokelewa/kuthibitishwa.", source: "Rejesho la kila siku", owner: "Owner / Manager", next: "Kuweka kanuni ya muda wa mwisho wa kukabidhi rejesho kabla ya kuhesabu kuchelewa." },
-  debt_to_asset_ratio: { needed: "Salio la fedha, Asset Register kamili na madeni yaliyobaki.", source: "Financial Position + Asset Register + Personal Debts", owner: "Owner", next: "Rekodi salio la fedha na unganisha magari yote kwenye Asset Register; weka due date za madeni." },
-  current_ratio: { needed: "Salio la fedha na madeni yanayodaiwa ndani ya miezi 12; current assets kwa sasa ni cash pekee.", source: "Financial Position + Personal Debts", owner: "Owner", next: "Rekodi salio na hakikisha due date za madeni zimejazwa." },
-  cash_flow_coverage: { needed: "Operating cash flow iliyothibitishwa na malipo ya madeni yanayotakiwa katika kipindi.", source: "Cash Position + Debt schedules", owner: "Owner", next: "Kukamilisha cash flow na ratiba za madeni kabla ya kuhesabu uwiano." },
-  working_capital: { needed: "Salio la fedha pungufu ya madeni ya muda mfupi.", source: "Financial Position + Personal Debts", owner: "Owner", next: "Rekodi salio na hakikisha due date za madeni zimejazwa." },
-  debt_repayment_progress: { needed: "Kiasi cha awali cha kila deni, ratiba ya malipo na salio la sasa.", source: "Personal Debts + debt engine", owner: "Owner / Manager", next: "Kuunganisha historia ya malipo na ratiba bila kuanzisha mfumo mwingine wa madeni." },
-  return_on_assets: { needed: "Thamani ya mali na faida ya uendeshaji inayotambulika kihasibu.", source: "Asset Register + Financial Position", owner: "Owner", next: "Kwanza kukamilisha Asset Register na ufafanuzi wa faida inayotumika." },
-  return_on_investment: { needed: "Mtaji uliowekezwa, tarehe ya uwekezaji na faida inayohusishwa nao.", source: "Capital & Investment Records", owner: "Owner", next: "Kurekodi uwekezaji wa mmiliki na matumizi yake kwenye biashara." },
-  return_on_capital_employed: { needed: "EBIT, total assets na current liabilities.", source: "Financial Position", owner: "Owner", next: "Kukamilisha Asset Register na taarifa sahihi za kifedha." },
-  asset_growth_rate: { needed: "Thamani ya mali katika tarehe tofauti na mabadiliko yake.", source: "Asset Register", owner: "Owner", next: "Kurekodi tarehe ya kununua mali, gharama ya ununuzi na thamani za baadaye." },
+  debt_to_asset_ratio: { needed: "Thamani ya sokoni ya kila gari na madeni yaliyobaki; faida iliyokusanywa huhesabiwa kutoka ripoti za nyuma.", source: "Vehicle market_value + Profit reports + Madeni Yangu", owner: "Owner", next: "Jaza thamani ya sokoni kwenye taarifa za magari na hakikisha madeni yameingizwa." },
+  profit_to_debt_coverage: { needed: "Faida ya mwezi na salio la madeni yenye tarehe ya kulipa ndani ya mwezi.", source: "Profit report + Madeni Yangu", owner: "Owner", next: "Hakikisha madeni yanayodaiwa yana tarehe sahihi ya mwisho wa kulipa." },
+  return_on_assets: { needed: "Faida ya kipindi, thamani za sokoni za magari na faida iliyokusanywa.", source: "Profit reports + Vehicle market_value", owner: "Owner", next: "Jaza thamani ya sokoni ya magari; faida iliyokusanywa hutokana na ripoti za nyuma." },
+  return_on_investment: { needed: "Faida ya kipindi na thamani ya sokoni ya magari.", source: "Profit report + Vehicle market_value", owner: "Owner", next: "Jaza thamani ya sokoni kwa kila gari." },
   fleet_growth_rate: { needed: "Tarehe ya gari kuingia kwenye fleet na tarehe ya kuondolewa, inapohusika.", source: "Vehicle records", owner: "Owner / Manager", next: "Kuongeza tarehe za kuanza na kumaliza matumizi ya gari kwenye biashara." },
 };
 
@@ -205,7 +202,7 @@ export default function KPIView({ data, period }: Props) {
         <div>
           <span className="kpi-eyebrow">ADYBAJAJI BUSINESS INTELLIGENCE</span>
           <h2>Enterprise KPI Performance Center</h2>
-          <p>Vipimo 30 vya utendaji wa biashara kwa kipindi cha {period}.</p>
+          <p>Enterprise KPIs za utendaji wa biashara kwa kipindi cha {period}.</p>
         </div>
         <span className="kpi-period">{period}</span>
       </header>
@@ -258,6 +255,11 @@ export default function KPIView({ data, period }: Props) {
           ) : (
             <>
               <p className="kpi-footnote">{result.note} Ulinganisho: {result.previous_from} hadi {result.previous_to}.</p>
+              <div className="kpi-health-legend" aria-label="Maana ya rangi za KPI">
+                <span><i className="kpi-health-dot good" /> Kijani: Nzuri / lengo limefikiwa</span>
+                <span><i className="kpi-health-dot poor" /> Nyekundu: Mbaya / lengo halijafikiwa</span>
+                <span><i className="kpi-health-dot neutral" /> Kijivu: Hakuna benchmark ya kutosha</span>
+              </div>
               {grouped.map(([category, metrics]) => (
                 <section className="kpi-category" key={category}>
                   <h3>{category}</h3>
