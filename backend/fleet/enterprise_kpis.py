@@ -15,7 +15,7 @@ from fleet.models import (
 )
 from fleet.reports import build_report
 from fleet.engine import in_income_window, month_weeks, months_between, resolve_week, week_span
-from fleet.services import build_config
+from fleet.services import build_config\nfrom fleet.personal_debts import PersonalDebt
 
 
 KPI_CATALOG = [
@@ -61,7 +61,7 @@ KPI_CATALOG = [
      "Vipindi vya madereva vilivyomalizika dhidi ya wastani wa madereva waliokuwa kazini."),
     ("debt_to_asset_ratio", "Debt & Liquidity", "Debt-to-Asset Ratio", "not_started", "lower",
      "Inahitaji Asset Register na salio la madeni ya kifedha."),
-    ("current_ratio", "Debt & Liquidity", "Current Ratio", "not_started", "higher",
+    ("current_ratio", "Debt & Liquidity", "Current Ratio", "ratio", "higher",
      "Inahitaji current assets na current liabilities."),
     ("cash_flow_coverage", "Debt & Liquidity", "Cash Flow Coverage", "not_started", "higher",
      "Inahitaji cash flow iliyothibitishwa na ratiba ya madeni."),
@@ -473,6 +473,80 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     )
     return metrics
 
+
+def _financial_position_kpi_inputs(owner, as_of):
+    """Return conservative balance-sheet inputs; never infer missing cash or assets."""
+    snapshot = FinancialPositionSnapshot.objects.filter(
+        owner=owner, as_of_date__lte=as_of
+    ).order_by("-as_of_date", "-id").first()
+    assets = list(AssetRecord.objects.filter(
+        owner=owner, acquisition_date__lte=as_of
+    ).select_related("vehicle"))
+    fixed_assets = sum(asset.book_value(as_of) for asset in assets)
+    registered_vehicle_ids = [asset.vehicle_id for asset in assets if asset.vehicle_id]
+    missing_vehicles = owner.vehicles.exclude(id__in=registered_vehicle_ids).count()
+
+    current = non_current = unknown = total = 0
+    cutoff = as_of + timedelta(days=365)
+    for debt in PersonalDebt.objects.filter(owner=owner).prefetch_related("payments"):
+        accrued = max((as_of - debt.accrue_from).days + 1, 0) * debt.daily_rate if debt.daily_rate and debt.accrue_from else 0
+        gross = max(debt.amount + accrued + debt.adjustment, 0)
+        paid = sum(payment.amount for payment in debt.payments.all() if payment.paid_on <= as_of)
+        balance = max(gross - paid, 0)
+        total += balance
+        if not balance:
+            continue
+        if debt.due_date is None:
+            unknown += balance
+        elif debt.due_date <= cutoff:
+            current += balance
+        else:
+            non_current += balance
+
+    cash = snapshot.cash_balance if snapshot else None
+    total_assets = fixed_assets + cash if cash is not None else None
+    complete = bool(snapshot and missing_vehicles == 0 and unknown == 0)
+    return {
+        "cash": cash, "current_assets": cash, "fixed_assets": fixed_assets,
+        "total_assets": total_assets, "current_liabilities": current,
+        "non_current_liabilities": non_current, "unknown_liabilities": unknown,
+        "total_liabilities": total, "missing_vehicles": missing_vehicles,
+        "complete": complete,
+    }
+
+
+def _balance_sheet_kpis(owner, as_of, previous_as_of):
+    current = _financial_position_kpi_inputs(owner, as_of)
+    previous = _financial_position_kpi_inputs(owner, previous_as_of)
+
+    def metric_value(data, code):
+        if not data["complete"] or data["total_assets"] is None:
+            return None
+        if code == "debt_to_asset_ratio":
+            return data["total_liabilities"] / data["total_assets"] * 100 if data["total_assets"] > 0 else None
+        if code == "working_capital":
+            return data["current_assets"] - data["current_liabilities"] if data["current_assets"] is not None else None
+        if code == "current_ratio":
+            return data["current_assets"] / data["current_liabilities"] if data["current_assets"] is not None and data["current_liabilities"] > 0 else None
+        return None
+
+    result = {}
+    definitions = [
+        ("debt_to_asset_ratio", "percent", "lower", "Total liabilities ÷ total assets × 100."),
+        ("current_ratio", "ratio", "higher", "Current assets (cash only) ÷ current liabilities."),
+        ("working_capital", "currency", "higher", "Current assets (cash only) − current liabilities."),
+    ]
+    for code, unit, direction, formula in definitions:
+        value = metric_value(current, code)
+        previous_value = metric_value(previous, code)
+        result[code] = _metric(
+            code, value, previous_value, unit, direction,
+            available=value is not None,
+            reason="Taarifa za salio la fedha, Asset Register au due date za madeni hazijakamilika; current assets kwa sasa ni cash pekee.",
+            formula=formula,
+        )
+    return result
+
 def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     previous_start, previous_end = _previous_range(start, end)
     prior_start, prior_end = _previous_range(previous_start, previous_end)
@@ -484,7 +558,7 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     metrics.update(_financial_metrics(current, previous, prior, owner, start, end))
     metrics.update(_fleet_metrics(current, previous, owner, start, end, vehicle_id))
     metrics.update(_collection_metrics(current, previous, prior, owner, start, end))
-    metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))
+    metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))\n    metrics.update(_balance_sheet_kpis(owner, _month_end(end), _month_end(previous_end)))
 
     period_end = _month_end(end)
     for code, category, title, unit, direction, meaning in KPI_CATALOG:
