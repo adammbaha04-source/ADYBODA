@@ -437,11 +437,6 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     if vehicle_id:
         vehicles = vehicles.filter(pk=vehicle_id)
     vehicle_rows = list(vehicles)
-    first_reliability_event = DriverReliabilityEvent.objects.filter(
-        driver_period__vehicle__in=vehicles, status="confirmed"
-    ).order_by("created_at").first()
-    reliability_tracking_started = first_reliability_event.created_at.date() if first_reliability_event else None
-
     def driver_period_stats(report):
         period_start, period_end = _month_start(report["from"]), _month_end(report["to"])
         periods = list(DriverPeriod.objects.filter(vehicle__in=vehicles).filter(
@@ -461,6 +456,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             for row in returns.order_by().values("driver_period_id").annotate(v=Sum("amount"))
         }
         driver_days = 0
+        driver_lost_days = 0.0
         vehicle_report = {row["id"]: row for row in report.get("vehicles", [])}
         scheduled_by_vehicle = {
             vehicle.id: _scheduled_weekdays(vehicle, period_start, period_end)
@@ -473,30 +469,25 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             last = min(period_end, period.to_date or period_end)
             scheduled = _scheduled_weekdays(period.vehicle, first, last)
             driver_days += scheduled
+            for month in months_between(f"{first.year:04d}-{first.month:02d}", f"{last.year:04d}-{last.month:02d}"):
+                month_start, month_end = _month_start(month), _month_end(month)
+                overlap_start, overlap_end = max(first, month_start), min(last, month_end)
+                vehicle_scheduled = _scheduled_weekdays(period.vehicle, month_start, month_end)
+                driver_scheduled = _scheduled_weekdays(period.vehicle, overlap_start, overlap_end)
+                lost = sum(row.days for row in LostDays.objects.filter(vehicle=period.vehicle, month=month))
+                if vehicle_scheduled:
+                    driver_lost_days += min(lost, vehicle_scheduled) * driver_scheduled / vehicle_scheduled
             vehicle_target = float(vehicle_report.get(period.vehicle_id, {}).get("target") or 0)
             vehicle_scheduled = scheduled_by_vehicle.get(period.vehicle_id, 0)
             if vehicle_scheduled:
                 driver_expected += vehicle_target * scheduled / vehicle_scheduled
             driver_collected += collected_by_period.get(period.id, 0)
 
-        confirmed_events = DriverReliabilityEvent.objects.filter(
-            driver_period__vehicle__in=vehicles,
-            event_date__range=(period_start, period_end),
-            status="confirmed",
-        ).count()
-        ended_periods = sum(
-            1 for period in periods
-            if period.to_date and period_start <= period.to_date <= period_end and period.driver_name
-        )
-        calendar_days = max(1, (period_end - period_start).days + 1)
-        average_drivers = driver_days / calendar_days
         return {
             "expected": driver_expected, "collected": driver_collected,
-            "driver_days": driver_days, "unlinked": unlinked,
+            "driver_days": driver_days, "driver_lost_days": min(driver_lost_days, driver_days),
+            "unlinked": unlinked,
             "returns_total": returns_total, "returns_confirmed": returns_confirmed,
-            "confirmed_events": confirmed_events,
-            "reliability_tracking_started": reliability_tracking_started,
-            "turnover": ended_periods / average_drivers * 100 if average_drivers else None,
         }
 
     current_stats = driver_period_stats(current)
@@ -522,20 +513,13 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     )
     metrics["driver_reliability"] = _metric(
         "driver_reliability",
-        current_stats["confirmed_events"] / current_stats["driver_days"] * 100 if current_stats["driver_days"] else None,
-        previous_stats["confirmed_events"] / previous_stats["driver_days"] * 100 if previous_stats["driver_days"] else None,
-        direction="lower",
-        available=(current_stats["driver_days"] > 0 and current_stats["reliability_tracking_started"] is not None
-                   and _month_start(start) >= current_stats["reliability_tracking_started"]),
-        reason="Hakuna historia ya matukio yaliyothibitishwa ya kutosha. Rekodi sifuri haimaanishi moja kwa moja hakuna tukio.",
-        formula="Matukio yaliyothibitishwa ÷ siku za kazi za madereva × 100 (matukio kwa siku 100 za kazi)."
-    )
-    metrics["driver_turnover_rate"] = _metric(
-        "driver_turnover_rate", current_stats["turnover"], previous_stats["turnover"],
-        direction="lower",
-        available=current_stats["turnover"] is not None,
-        reason="Historia ya mabadiliko ya madereva bado haitoshi kupima turnover; hakuna kipindi cha dereva kilichofungwa.",
-        formula="Vipindi vya madereva vilivyomalizika ÷ wastani wa madereva waliokuwa kazini × 100."
+        (current_stats["driver_days"] - current_stats["driver_lost_days"]) / current_stats["driver_days"] * 100 if current_stats["driver_days"] else None,
+        (previous_stats["driver_days"] - previous_stats["driver_lost_days"]) / previous_stats["driver_days"] * 100 if previous_stats["driver_days"] else None,
+        direction="higher", available=current_stats["driver_days"] > 0,
+        reason="Hakuna siku za kazi za dereva katika kipindi hiki.",
+        formula="(Siku za kazi za dereva − Day Loss inayohusishwa na kipindi chake) ÷ siku za kazi za dereva × 100.",
+        impact="Hupima uwiano wa siku za kazi za dereva ambazo hazikupotea kutokana na Day Loss.",
+        action="Fuatilia sababu za Day Loss na punguza siku zinazopotea."
     )
     return metrics
 
