@@ -1,8 +1,9 @@
 from rest_framework import viewsets
-from fleet.access import role_of
-from fleet.models import FinancialPositionSnapshot
-from fleet.serializers import FinancialPositionSnapshotSerializer
 from rest_framework.permissions import BasePermission
+
+from fleet.access import role_of
+from fleet.financial_position import FinancialPositionSnapshot
+from fleet.financial_position_serializers import FinancialPositionSnapshotSerializer
 
 
 class FinancialPositionOwnerPermission(BasePermission):
@@ -13,7 +14,7 @@ class FinancialPositionOwnerPermission(BasePermission):
 class FinancialPositionSnapshotViewSet(viewsets.ModelViewSet):
     serializer_class = FinancialPositionSnapshotSerializer
     permission_classes = [FinancialPositionOwnerPermission]
-    http_method_names = ["get", "post", "patch", "head", "options]
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
         return FinancialPositionSnapshot.objects.filter(owner=self.request.user)
