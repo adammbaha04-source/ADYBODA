@@ -26,14 +26,16 @@ const DATA_GUIDE: Record<string, { needed: string; source: string; owner: string
 const formatValue = (metric: EnterpriseKPIMetric) => {
   if (metric.value === null) return metric.status_label;
   if (metric.unit === "currency") return tsh(metric.value);
-  if (metric.unit === "percent") return `${metric.value.toFixed(1)}%`;\n  if (metric.unit === "ratio") return `${metric.value.toFixed(2)} : 1`;
+  if (metric.unit === "percent") return `${metric.value.toFixed(1)}%`;
+  if (metric.unit === "ratio") return `${metric.value.toFixed(2)} : 1`;
   return "Haijaanza";
 };
 
 const formatPreviousValue = (metric: EnterpriseKPIMetric) => {
   if (metric.previous_value === null) return "Hakuna data ya kipindi kilichopita";
   if (metric.unit === "currency") return tsh(metric.previous_value);
-  if (metric.unit === "percent") return `${metric.previous_value.toFixed(1)}%`;\n  if (metric.unit === "ratio") return `${metric.previous_value.toFixed(2)} : 1`;
+  if (metric.unit === "percent") return `${metric.previous_value.toFixed(1)}%`;
+  if (metric.unit === "ratio") return `${metric.previous_value.toFixed(2)} : 1`;
   return "Haijapimwa";
 };
 
@@ -48,7 +50,8 @@ const formatDelta = (metric: EnterpriseKPIMetric) => {
         ? metric.value !== null && metric.previous_value !== null && Math.abs(metric.value) < Math.abs(metric.previous_value)
         : null;
   const trend = improved === null ? "" : improved ? " · Mwelekeo mzuri" : metric.change === 0 ? " · Hakuna mabadiliko" : " · Mwelekeo unahitaji uangalizi";
-  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita${trend}`;\n  if (metric.unit === "ratio") return `${sign}${metric.change.toFixed(2)} dhidi ya kipindi kilichopita${trend}`;
+  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita${trend}`;
+  if (metric.unit === "ratio") return `${sign}${metric.change.toFixed(2)} dhidi ya kipindi kilichopita${trend}`;
   if (metric.unit === "currency") return `${sign}${tsh(metric.change)} dhidi ya kipindi kilichopita${trend}`;
   return "Mabadiliko hayajapimwa";
 };
