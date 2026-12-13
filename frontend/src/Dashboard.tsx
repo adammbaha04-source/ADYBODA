@@ -5,6 +5,7 @@ import { applyAppearance } from "./theme";
 import { asRole, canOpen, menuFor, ROLE_NAME, type View } from "./roles";
 import VehicleDetail from "./VehicleDetail";
 import VehiclesPage, { type PeriodSel } from "./VehiclesPage";
+import AssetsPage from "./AssetsPage";
 import ExpensesPage from "./ExpensesPage";
 import BudgetPage from "./BudgetPage";
 import ServicePage from "./ServicePage";
@@ -27,7 +28,7 @@ import "./desktop-responsive.css"; // Desktop layout; phone layout remains uncha
 import type { Vehicle } from "./types";
 
 // Pages that do not use the month/period bar.
-const NO_PERIOD: View[] = ["profile", "settings", "changamoto", "users", "chatbot", "tools", "maintenance"];
+const NO_PERIOD: View[] = ["profile", "settings", "assets", "changamoto", "users", "chatbot", "tools", "maintenance"];
 // Pages that also use the week choice (Mwezi / Wiki).
 const WEEK_VIEWS: View[] = ["vehicles", "debt"];
 
@@ -208,6 +209,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
             onDeleted={() => { setDetailId(null); loadVehicles(); bump(); }}
           />
         )}
+        {view === "assets" && role === "owner" && <AssetsPage />}
         {view === "vehicles" && !detail && vehiclesLoading ? <div className="ux-skeleton-grid" aria-label="Inapakia magari"><div className="ux-skeleton-card"><i/><i/><i/><i/></div><div className="ux-skeleton-card"><i/><i/><i/><i/></div></div> : null}
 
         {view === "vehicles" && !detail && !vehiclesLoading && (
