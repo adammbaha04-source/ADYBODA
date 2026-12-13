@@ -26,6 +26,48 @@ class Vehicle(models.Model):
         return self.name
 
 
+class AssetRecord(models.Model):
+    """Owner's asset register. Fleet vehicles link to existing Vehicle rows to avoid duplicates."""
+    CATEGORIES = [
+        ("vehicle", "Chombo"),
+        ("equipment", "Vifaa"),
+        ("property", "Majengo/Ardhi"),
+        ("other", "Mali nyingine"),
+    ]
+    DEPRECIATION_METHODS = [("straight_line", "Straight line"), ("none", "No depreciation")]
+    STATUSES = [("active", "Active"), ("disposed", "Disposed")]
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="asset_records")
+    vehicle = models.OneToOneField("Vehicle", null=True, blank=True, on_delete=models.SET_NULL, related_name="asset_record")
+    name = models.CharField(max_length=120)
+    category = models.CharField(max_length=16, choices=CATEGORIES)
+    asset_code = models.CharField(max_length=40, blank=True, default="")
+    acquisition_date = models.DateField()
+    acquisition_cost = models.PositiveBigIntegerField()
+    residual_value = models.PositiveBigIntegerField(default=0)
+    useful_life_months = models.PositiveSmallIntegerField(null=True, blank=True)
+    depreciation_method = models.CharField(max_length=16, choices=DEPRECIATION_METHODS, default="straight_line")
+    status = models.CharField(max_length=10, choices=STATUSES, default="active")
+    disposed_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-acquisition_date", "name"]
+        indexes = [models.Index(fields=["owner", "category", "status"], name="fleet_asset_owner_status")]
+
+    def book_value(self, as_of=None):
+        from datetime import date
+        as_of = as_of or date.today()
+        if self.status == "disposed" and self.disposed_date and self.disposed_date <= as_of:
+            return 0
+        if self.depreciation_method == "none" or not self.useful_life_months:
+            return int(self.acquisition_cost)
+        months = max(0, (as_of.year - self.acquisition_date.year) * 12 + as_of.month - self.acquisition_date.month - (as_of.day < self.acquisition_date.day))
+        monthly = (self.acquisition_cost - self.residual_value) / self.useful_life_months
+        return max(int(self.residual_value), int(round(self.acquisition_cost - monthly * months)))
+
+
 class WeekSetting(models.Model):
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="week_settings")
     month = models.CharField(max_length=7)                      # "2026-10"
