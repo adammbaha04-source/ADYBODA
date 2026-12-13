@@ -111,8 +111,8 @@ export default function AssetsPage() {
         <label>Jina la mali<input value={name} onChange={e => setName(e.target.value)} placeholder="Mf. Bajaj TVS, Generator" required maxLength={120}/></label>
         <label>Aina ya mali<select value={category} onChange={e => { setCategory(e.target.value as AssetRecord["category"]); setVehicle(""); }}>
           {Object.entries(CATEGORY).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        {category === "vehicle" && <label>Unganisha na chombo kilichopo<select value={vehicle} onChange={e => setVehicle(e.target.value)}>
-          <option value="">Usiunganishe / mali mpya</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.name} ({v.vehicle_type})</option>)}</select></label>}
+        {category === "vehicle" && <label>Unganisha na chombo kilichopo<select value={vehicle} onChange={e => setVehicle(e.target.value)} required>
+          <option value="">Chagua chombo kilichopo...</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.name} ({v.vehicle_type})</option>)}</select></label>}
         <label>Namba ya mali (hiari)<input value={assetCode} onChange={e => setAssetCode(e.target.value)} placeholder="Asset ID / registration"/></label>
         <label>Tarehe ya kununua<input type="date" value={date} onChange={e => setDate(e.target.value)} required/></label>
         <label>Gharama ya ununuzi (TSh)<input type="number" min="1" step="1" value={cost} onChange={e => setCost(e.target.value)} required/></label>
