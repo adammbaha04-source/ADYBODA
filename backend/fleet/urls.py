@@ -29,7 +29,7 @@ router.register("kpi-settings", views.KPISettingViewSet, basename="kpi-setting")
 router.register("assets", views.AssetRecordViewSet, basename="asset")
 router.register("financial-position", FinancialPositionSnapshotViewSet, basename="financial-position")
 
-urlpatterns = router.urls + [
+urlpatterns = [\n] + router.urls + [
     path("budgets/", views.BudgetPlanView.as_view()),
     path("expense-summary/", views.ExpenseSummaryView.as_view()),
     path("reports/", views.ReportView.as_view()),
