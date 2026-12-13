@@ -209,7 +209,6 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
             onDeleted={() => { setDetailId(null); loadVehicles(); bump(); }}
           />
         )}
-        {view === "assets" && role === "owner" && <AssetsPage />}
         {view === "vehicles" && !detail && vehiclesLoading ? <div className="ux-skeleton-grid" aria-label="Inapakia magari"><div className="ux-skeleton-card"><i/><i/><i/><i/></div><div className="ux-skeleton-card"><i/><i/><i/><i/></div></div> : null}
 
         {view === "vehicles" && !detail && !vehiclesLoading && (
