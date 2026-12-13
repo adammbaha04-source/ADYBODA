@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from
 import { addExpense, addMakato, deleteExpense, getExpenseSummary, listExpenses } from "./api";
 import { todayYMD, tsh } from "./format";
 import type { ExpenseSummary, PersonalExpense } from "./types";
+import AppDialog from "./AppDialog";
 
 const CATEGORIES = [
   { key: "binafsi", label: "Binafsi" },
@@ -280,7 +281,7 @@ export default function ExpensesPage({ month }: { month: string }) {
       </div>
 
       {form === "expense" && (
-        <section className="card form-card">
+        <AppDialog title="Ongeza Matumizi" onClose={() => setForm(null)}>
           <form onSubmit={submitExpense}>
             <h3>Ongeza Matumizi</h3>
             <label>Tarehe<input type="date" value={day} onChange={(e) => setDay(e.target.value)} required /></label>
@@ -294,11 +295,11 @@ export default function ExpensesPage({ month }: { month: string }) {
             <button type="submit">Hifadhi</button>
             <button type="button" className="ghost" onClick={() => setForm(null)}>Sitisha</button>
           </form>
-        </section>
+        </AppDialog>
       )}
 
       {form === "makato" && (
-        <section className="card form-card">
+        <AppDialog title="Ongeza Makato" onClose={() => setForm(null)}>
           <form onSubmit={submitMakato}>
             <h3>Ongeza Makato</h3>
             <label>Tarehe<input type="date" value={day} onChange={(e) => setDay(e.target.value)} required /></label>
@@ -314,7 +315,7 @@ export default function ExpensesPage({ month }: { month: string }) {
             <button type="submit" disabled={!fee}>Hifadhi Makato</button>
             <button type="button" className="ghost" onClick={() => setForm(null)}>Sitisha</button>
           </form>
-        </section>
+        </AppDialog>
       )}
 
       <section className="card xp-record-card">
