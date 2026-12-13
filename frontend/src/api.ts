@@ -1,6 +1,6 @@
 import type {
   DebtResponse, ExpenseSummary, InsuranceRecord, LostDays, PaymentRecord,
-  PersonalExpense, ReturnRecord, ServiceRecord, TeamMember, TyreRecord, Vehicle,
+  PersonalExpense, ReturnRecord, ServiceRecord, TeamMember, TyreRecord, Vehicle, AssetRecord,
 } from "./types";
 
 // Base URL ya backend. Inachukuliwa kutoka VITE_API_URL wakati wa build.
@@ -304,3 +304,15 @@ export const completeMaintenance = (id: number, actual_cost: number, completed_d
   request<MaintenanceSchedule>(`/maintenance/${id}/complete/`, { method: "POST", body: JSON.stringify({ actual_cost, completed_date, create_service_record }) });
 export const cancelMaintenance = (id: number) =>
   request<MaintenanceSchedule>(`/maintenance/${id}/cancel/`, { method: "POST", body: JSON.stringify({}) });
+
+
+export const listAssets = () => request<AssetRecord[]>("/assets/");
+export type AssetPayload = {
+  vehicle?: number | null; name: string; category: AssetRecord["category"]; asset_code?: string;
+  acquisition_date: string; acquisition_cost: number; residual_value: number;
+  useful_life_months: number | null; depreciation_method: AssetRecord["depreciation_method"];
+  status?: AssetRecord["status"]; disposed_date?: string | null;
+};
+export const createAsset = (data: AssetPayload) => request<AssetRecord>("/assets/", { method: "POST", body: JSON.stringify(data) });
+export const updateAsset = (id: number, data: Partial<AssetPayload>) => request<AssetRecord>(`/assets/${id}/`, { method: "PATCH", body: JSON.stringify(data) });
+export const deleteAsset = (id: number) => request<void>(`/assets/${id}/`, { method: "DELETE" });

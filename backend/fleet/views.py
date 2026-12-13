@@ -25,7 +25,7 @@ from fleet.models import (
     Vehicle, WeekSetting, DriverPeriod, Return, LostDays, ManualLedgerEntry,
     PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord, PersonalExpense,
     Membership, UserProfile, Challenge, BudgetPlan, GoogleIdentity,
-    DowntimeEvent, DriverReliabilityEvent, KPISetting,
+    DowntimeEvent, DriverReliabilityEvent, KPISetting, AssetRecord,
 )
 from fleet.personal_debts import PersonalDebt, DebtPayment
 from fleet.reports import build_report, build_budget_actuals
@@ -34,7 +34,7 @@ from fleet.serializers import (
     ManualLedgerEntrySerializer, PaymentRecordSerializer, ServiceRecordSerializer,
     TyreRecordSerializer, InsuranceRecordSerializer, PersonalExpenseSerializer,
     TeamMemberSerializer, ChallengeSerializer, DowntimeEventSerializer,
-    DriverReliabilityEventSerializer, KPISettingSerializer,
+    DriverReliabilityEventSerializer, KPISettingSerializer, AssetRecordSerializer,
 )
 from fleet.services import build_config, vehicle_debt, debt_summary, serialize_entries
 
@@ -1017,3 +1017,19 @@ def health_check(request):
         import logging
         logging.getLogger(__name__).exception("health check failed")
         return Response({"status": "error"}, status=500)
+
+
+class AssetRecordViewSet(viewsets.ModelViewSet):
+    """Owner-only register for business assets; linked vehicles remain in the existing fleet table."""
+    serializer_class = AssetRecordSerializer
+    permission_classes = [OwnerOnlyPermission]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return AssetRecord.objects.filter(owner=self.request.user).select_related("vehicle")
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(owner=self.request.user)
