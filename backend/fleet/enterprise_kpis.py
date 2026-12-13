@@ -477,7 +477,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
 def _financial_position_kpi_inputs(owner, as_of):
     """Return conservative balance-sheet inputs; never infer missing cash or assets."""
     snapshot = FinancialPositionSnapshot.objects.filter(
-        owner=owner, as_of_date__lte=as_of
+        owner=owner, as_of_date=as_of
     ).order_by("-as_of_date", "-id").first()
     assets = list(AssetRecord.objects.filter(
         owner=owner, acquisition_date__lte=as_of
@@ -488,7 +488,7 @@ def _financial_position_kpi_inputs(owner, as_of):
 
     current = non_current = unknown = total = 0
     cutoff = as_of + timedelta(days=365)
-    for debt in PersonalDebt.objects.filter(owner=owner).prefetch_related("payments"):
+    for debt in PersonalDebt.objects.filter(owner=owner, date_incurred__lte=as_of).prefetch_related("payments"):
         accrued = max((as_of - debt.accrue_from).days + 1, 0) * debt.daily_rate if debt.daily_rate and debt.accrue_from else 0
         gross = max(debt.amount + accrued + debt.adjustment, 0)
         paid = sum(payment.amount for payment in debt.payments.all() if payment.paid_on <= as_of)
