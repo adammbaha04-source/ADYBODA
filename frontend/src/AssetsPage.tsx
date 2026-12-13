@@ -109,7 +109,7 @@ export default function AssetsPage() {
       <article><span>Book value</span><strong>{money(totals.book)}</strong><small>Baada ya depreciation</small></article>
     </section>
     <button type="button" className="assets-primary" onClick={startNew}>+ Sajili mali mpya</button>
-    {formOpen && <AppDialog title={editing ? "Hariri mali" : "Sajili mali mpya"} onClose={reset} size="large"}>
+    {formOpen && <AppDialog title={editing ? "Hariri mali" : "Sajili mali mpya"} onClose={reset} size="large">
     <section className="assets-form-card">
       <div className="assets-section-title"><div><p>Weka thamani halisi ya ununuzi; usitumie makadirio yasiyothibitishwa.</p></div>
         {editing && <button type="button" className="assets-quiet" onClick={reset}>Ghairi kuhariri</button>}</div>
