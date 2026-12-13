@@ -296,6 +296,8 @@ class AssetRecordSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"category": "Asset iliyounganishwa na chombo lazima iwe aina ya Chombo."})
         if vehicle and vehicle.owner_id != self.context["request"].user.id:
             raise serializers.ValidationError({"vehicle": "Chombo hiki si cha akaunti yako."})
+        if vehicle and AssetRecord.objects.filter(vehicle=vehicle).exclude(pk=instance.pk if instance else None).exists():
+            raise serializers.ValidationError({"vehicle": "Chombo hiki tayari kimeunganishwa na rekodi nyingine ya mali."})
         if start and disposed and disposed < start:
             raise serializers.ValidationError({"disposed_date": "Tarehe ya kuuza/kutoa mali haiwezi kuwa kabla ya tarehe ya kununua."})
         if status == "disposed" and not disposed:
