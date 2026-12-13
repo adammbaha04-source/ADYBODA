@@ -11,10 +11,10 @@ const DATA_GUIDE: Record<string, { needed: string; source: string; owner: string
   debt_aging: { needed: "Tarehe deni lilipoanza, salio lake kwa kila tarehe ya kihistoria na malipo yaliyofanyika.", source: "Debt engine iliyopo", owner: "Owner / Manager", next: "Kupanua historia ya debt engine; hakuna deni jipya litakaloundwa." },
   driver_collection_compliance: { needed: "Muda ambao rejesho lilitakiwa kukabidhiwa na muda halisi wa kupokelewa/kuthibitishwa.", source: "Rejesho la kila siku", owner: "Driver anakabidhi; Owner / Manager anathibitisha", next: "Kuongeza muda wa makabidhiano kwenye rekodi iliyopo ya rejesho." },
   late_payment_rate: { needed: "Deadline ya rejesho kwa siku na timestamp ya kupokelewa/kuthibitishwa.", source: "Rejesho la kila siku", owner: "Owner / Manager", next: "Kuweka kanuni ya muda wa mwisho wa kukabidhi rejesho kabla ya kuhesabu kuchelewa." },
-  debt_to_asset_ratio: { needed: "Thamani ya mali za biashara na jumla ya madeni ya kifedha yanayotambulika.", source: "Asset Register + taarifa za madeni", owner: "Owner", next: "Kujenga Asset Register na kutofautisha madeni ya biashara na madeni mengine." },
-  current_ratio: { needed: "Current assets na current liabilities kwa tarehe ya ripoti.", source: "Financial Position", owner: "Owner", next: "Kujenga taarifa ya mali na madeni ya muda mfupi." },
+  debt_to_asset_ratio: { needed: "Salio la fedha, Asset Register kamili na madeni yaliyobaki.", source: "Financial Position + Asset Register + Personal Debts", owner: "Owner", next: "Rekodi salio la fedha na unganisha magari yote kwenye Asset Register; weka due date za madeni." },
+  current_ratio: { needed: "Salio la fedha na madeni yanayodaiwa ndani ya miezi 12; current assets kwa sasa ni cash pekee.", source: "Financial Position + Personal Debts", owner: "Owner", next: "Rekodi salio na hakikisha due date za madeni zimejazwa." },
   cash_flow_coverage: { needed: "Operating cash flow iliyothibitishwa na malipo ya madeni yanayotakiwa katika kipindi.", source: "Cash Position + Debt schedules", owner: "Owner", next: "Kukamilisha cash flow na ratiba za madeni kabla ya kuhesabu uwiano." },
-  working_capital: { needed: "Current assets pungufu ya current liabilities.", source: "Financial Position", owner: "Owner", next: "Kurekodi mali na madeni ya muda mfupi." },
+  working_capital: { needed: "Salio la fedha pungufu ya madeni ya muda mfupi.", source: "Financial Position + Personal Debts", owner: "Owner", next: "Rekodi salio na hakikisha due date za madeni zimejazwa." },
   debt_repayment_progress: { needed: "Kiasi cha awali cha kila deni, ratiba ya malipo na salio la sasa.", source: "Personal Debts + debt engine", owner: "Owner / Manager", next: "Kuunganisha historia ya malipo na ratiba bila kuanzisha mfumo mwingine wa madeni." },
   return_on_assets: { needed: "Thamani ya mali na faida ya uendeshaji inayotambulika kihasibu.", source: "Asset Register + Financial Position", owner: "Owner", next: "Kwanza kukamilisha Asset Register na ufafanuzi wa faida inayotumika." },
   return_on_investment: { needed: "Mtaji uliowekezwa, tarehe ya uwekezaji na faida inayohusishwa nao.", source: "Capital & Investment Records", owner: "Owner", next: "Kurekodi uwekezaji wa mmiliki na matumizi yake kwenye biashara." },
@@ -26,14 +26,14 @@ const DATA_GUIDE: Record<string, { needed: string; source: string; owner: string
 const formatValue = (metric: EnterpriseKPIMetric) => {
   if (metric.value === null) return metric.status_label;
   if (metric.unit === "currency") return tsh(metric.value);
-  if (metric.unit === "percent") return `${metric.value.toFixed(1)}%`;
+  if (metric.unit === "percent") return `${metric.value.toFixed(1)}%`;\n  if (metric.unit === "ratio") return `${metric.value.toFixed(2)} : 1`;
   return "Haijaanza";
 };
 
 const formatPreviousValue = (metric: EnterpriseKPIMetric) => {
   if (metric.previous_value === null) return "Hakuna data ya kipindi kilichopita";
   if (metric.unit === "currency") return tsh(metric.previous_value);
-  if (metric.unit === "percent") return `${metric.previous_value.toFixed(1)}%`;
+  if (metric.unit === "percent") return `${metric.previous_value.toFixed(1)}%`;\n  if (metric.unit === "ratio") return `${metric.previous_value.toFixed(2)} : 1`;
   return "Haijapimwa";
 };
 
@@ -48,7 +48,7 @@ const formatDelta = (metric: EnterpriseKPIMetric) => {
         ? metric.value !== null && metric.previous_value !== null && Math.abs(metric.value) < Math.abs(metric.previous_value)
         : null;
   const trend = improved === null ? "" : improved ? " · Mwelekeo mzuri" : metric.change === 0 ? " · Hakuna mabadiliko" : " · Mwelekeo unahitaji uangalizi";
-  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita${trend}`;
+  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita${trend}`;\n  if (metric.unit === "ratio") return `${sign}${metric.change.toFixed(2)} dhidi ya kipindi kilichopita${trend}`;
   if (metric.unit === "currency") return `${sign}${tsh(metric.change)} dhidi ya kipindi kilichopita${trend}`;
   return "Mabadiliko hayajapimwa";
 };
