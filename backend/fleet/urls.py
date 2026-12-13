@@ -6,6 +6,7 @@ from fleet.ai_chart_views import ChartView
 from fleet.report_pdf_views import ReportPdfView
 from fleet.personal_debts_api import PersonalDebtViewSet
 from fleet.maintenance_views import MaintenanceScheduleViewSet
+from fleet.kpi_views import EnterpriseKPIView
 
 router = DefaultRouter()
 router.register("vehicles", views.VehicleViewSet, basename="vehicle")
@@ -21,11 +22,15 @@ router.register("personal-expenses", views.PersonalExpenseViewSet, basename="per
 router.register("challenges", views.ChallengeViewSet, basename="challenge")
 router.register("personal-debts", PersonalDebtViewSet, basename="personal-debt")
 router.register("maintenance", MaintenanceScheduleViewSet, basename="maintenance")
+router.register("downtime", views.DowntimeEventViewSet, basename="downtime")
+router.register("driver-reliability-events", views.DriverReliabilityEventViewSet, basename="driver-reliability-event")
+router.register("kpi-settings", views.KPISettingViewSet, basename="kpi-setting")
 
 urlpatterns = router.urls + [
     path("budgets/", views.BudgetPlanView.as_view()),
     path("expense-summary/", views.ExpenseSummaryView.as_view()),
     path("reports/", views.ReportView.as_view()),
+    path("kpis/summary/", EnterpriseKPIView.as_view()),
     path("reports/pdf/", ReportPdfView.as_view()),
     path("ai/insights/", InsightsView.as_view()),
     path("ai/chart/", ChartView.as_view()),

@@ -1,13 +1,26 @@
 from rest_framework import serializers
 from fleet.models import (Vehicle, DriverPeriod, Return, LostDays, ManualLedgerEntry,
-                          PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord)
+                          PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord,
+                          DowntimeEvent, DriverReliabilityEvent, KPISetting)
 
 
 class DriverPeriodSerializer(serializers.ModelSerializer):
     class Meta:
         model = DriverPeriod
-        fields = ["id", "driver_name", "phone", "from_date", "email", "residence",
+        fields = ["id", "driver_name", "phone", "from_date", "to_date", "email", "residence",
                   "guarantor_name", "guarantor_phone", "reason"]
+
+    def validate(self, attrs):
+        start = attrs.get("from_date", getattr(self.instance, "from_date", None))
+        end = attrs.get("to_date", getattr(self.instance, "to_date", None))
+        if start and end and end < start:
+            raise serializers.ValidationError({"to_date": "Tarehe ya mwisho haiwezi kuwa kabla ya tarehe ya kuanza."})
+        if self.instance and self.instance.returns.exists():
+            if "from_date" in attrs and attrs["from_date"] != self.instance.from_date:
+                raise serializers.ValidationError({"from_date": "Historia ya dereva yenye rejesho haiwezi kuhamishwa."})
+            if "to_date" in attrs and attrs["to_date"] != self.instance.to_date:
+                raise serializers.ValidationError({"to_date": "Historia ya dereva yenye rejesho haiwezi kubadilishwa."})
+        return attrs
 
 
 class VehicleSerializer(serializers.ModelSerializer):
@@ -71,9 +84,9 @@ class VehicleSerializer(serializers.ModelSerializer):
 class ReturnSerializer(serializers.ModelSerializer):
     class Meta:
         model = Return
-        fields = ["id", "vehicle", "day", "amount", "is_excess", "confirmed_at",
+        fields = ["id", "vehicle", "driver_period", "driver_name_snapshot", "day", "amount", "is_excess", "confirmed_at",
                   "record_month", "week_number", "period_start", "period_end", "note"]
-        read_only_fields = ["vehicle", "confirmed_at"]
+        read_only_fields = ["vehicle", "driver_period", "driver_name_snapshot", "confirmed_at"]
 
     def validate(self, data):
         week = data.get("week_number")
@@ -191,3 +204,58 @@ class ChallengeSerializer(serializers.ModelSerializer):
 
     def get_created_by_name(self, obj):
         return obj.created_by.username if obj.created_by else ""
+
+
+
+class DowntimeEventSerializer(serializers.ModelSerializer):
+    vehicle_name = serializers.CharField(source="vehicle.name", read_only=True)
+
+    class Meta:
+        model = DowntimeEvent
+        fields = ["id", "vehicle", "vehicle_name", "started_at", "ended_at", "category",
+                  "notes", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["vehicle", "created_by", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        start = attrs.get("started_at", getattr(self.instance, "started_at", None))
+        end = attrs.get("ended_at", getattr(self.instance, "ended_at", None))
+        if start and end and end <= start:
+            raise serializers.ValidationError({"ended_at": "Muda wa kumaliza lazima uwe baada ya muda wa kuanza."})
+        return attrs
+
+
+class DriverReliabilityEventSerializer(serializers.ModelSerializer):
+    vehicle_name = serializers.CharField(source="driver_period.vehicle.name", read_only=True)
+    driver_name = serializers.CharField(source="driver_period.driver_name", read_only=True)
+
+    class Meta:
+        model = DriverReliabilityEvent
+        fields = ["id", "driver_period", "vehicle_name", "driver_name", "event_date",
+                  "event_type", "severity", "evidence", "status", "created_by",
+                  "confirmed_by", "confirmed_at", "created_at"]
+        read_only_fields = ["status", "created_by", "confirmed_by", "confirmed_at", "created_at"]
+
+    def validate(self, attrs):
+        period = attrs.get("driver_period", getattr(self.instance, "driver_period", None))
+        event_date = attrs.get("event_date", getattr(self.instance, "event_date", None))
+        if period and event_date and (
+            event_date < period.from_date or (period.to_date and event_date > period.to_date)
+        ):
+            raise serializers.ValidationError({"event_date": "Tarehe ya tukio lazima iwe ndani ya kipindi cha dereva huyu."})
+        if not (attrs.get("evidence", getattr(self.instance, "evidence", "")) or "").strip():
+            raise serializers.ValidationError({"evidence": "Eleza ushahidi wa tukio."})
+        return attrs
+
+
+class KPISettingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = KPISetting
+        fields = ["id", "kpi_code", "target_value", "effective_from", "effective_to", "created_at"]
+        read_only_fields = ["created_at"]
+
+    def validate(self, attrs):
+        start = attrs.get("effective_from", getattr(self.instance, "effective_from", None))
+        end = attrs.get("effective_to", getattr(self.instance, "effective_to", None))
+        if start and end and end < start:
+            raise serializers.ValidationError({"effective_to": "Tarehe ya mwisho haiwezi kuwa kabla ya tarehe ya kuanza."})
+        return attrs

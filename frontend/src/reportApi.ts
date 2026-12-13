@@ -85,3 +85,48 @@ export async function downloadReportPdf(from: string, to: string, vehicleId: str
   a.remove();
   return url;
 }
+
+export interface EnterpriseKPIMetric {
+  code: string;
+  category: string;
+  title: string;
+  value: number | null;
+  previous_value: number | null;
+  change: number | null;
+  unit: "percent" | "currency" | "not_started";
+  status: "good" | "watch" | "poor" | "neutral" | "insufficient" | "not_started";
+  status_label: string;
+  target: number | null;
+  target_gap: number | null;
+  direction: "higher" | "lower" | "lower_abs" | "not_started";
+  meaning: string;
+  impact: string;
+  action: string;
+  formula: string;
+  data_status: "available" | "insufficient" | "not_started";
+}
+export interface EnterpriseKPIResponse {
+  from: string;
+  to: string;
+  previous_from: string;
+  previous_to: string;
+  vehicle_id: number | null;
+  total: number;
+  available: number;
+  metrics: EnterpriseKPIMetric[];
+  note: string;
+}
+export const getEnterpriseKPIs = (from: string, to: string, vehicleId: number | null) => {
+  const vehicle = vehicleId ? `&vehicle=${vehicleId}` : "";
+  return request<EnterpriseKPIResponse>(`/kpis/summary/?from=${from}&to=${to}${vehicle}`);
+};
+
+export const createEnterpriseKPITarget = (kpiCode: string, targetValue: string, effectiveFrom: string) =>
+  request("/kpi-settings/", {
+    method: "POST",
+    body: JSON.stringify({
+      kpi_code: kpiCode,
+      target_value: targetValue,
+      effective_from: effectiveFrom,
+    }),
+  });

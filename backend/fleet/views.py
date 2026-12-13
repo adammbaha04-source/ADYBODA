@@ -1,5 +1,6 @@
 import datetime as _dt
 import re
+from django.db.models import Q
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -11,7 +12,7 @@ from rest_framework import viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, BasePermission
 from rest_framework.response import Response
 from rest_framework.serializers import ValidationError
 from rest_framework.views import APIView
@@ -24,6 +25,7 @@ from fleet.models import (
     Vehicle, WeekSetting, DriverPeriod, Return, LostDays, ManualLedgerEntry,
     PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord, PersonalExpense,
     Membership, UserProfile, Challenge, BudgetPlan, GoogleIdentity,
+    DowntimeEvent, DriverReliabilityEvent, KPISetting,
 )
 from fleet.personal_debts import PersonalDebt, DebtPayment
 from fleet.reports import build_report, build_budget_actuals
@@ -31,7 +33,8 @@ from fleet.serializers import (
     VehicleSerializer, DriverPeriodSerializer, ReturnSerializer, LostDaysSerializer,
     ManualLedgerEntrySerializer, PaymentRecordSerializer, ServiceRecordSerializer,
     TyreRecordSerializer, InsuranceRecordSerializer, PersonalExpenseSerializer,
-    TeamMemberSerializer, ChallengeSerializer,
+    TeamMemberSerializer, ChallengeSerializer, DowntimeEventSerializer,
+    DriverReliabilityEventSerializer, KPISettingSerializer,
 )
 from fleet.services import build_config, vehicle_debt, debt_summary, serialize_entries
 
@@ -268,8 +271,21 @@ class DriverPeriodViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         return DriverPeriod.objects.filter(vehicle__in=vehicles_for(self.request.user))
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save(vehicle=self.owned_vehicle(self.request.data.get("vehicle")))
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        start = serializer.validated_data["from_date"]
+        end = serializer.validated_data.get("to_date")
+        future = DriverPeriod.objects.filter(vehicle=vehicle, from_date__gte=start)
+        if end is None and future.exists():
+            raise ValidationError({"from_date": "Kipindi hiki kinaingiliana na kipindi kingine cha dereva."})
+        if end is not None and future.filter(from_date__lte=end).exists():
+            raise ValidationError({"to_date": "Kipindi hiki kinaingiliana na kipindi kingine cha dereva."})
+        previous = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lt=start, to_date__isnull=True).order_by("-from_date").first()
+        if previous:
+            previous.to_date = start - _dt.timedelta(days=1)
+            previous.save(update_fields=["to_date"])
+        serializer.save(vehicle=vehicle)
 
 
 class ReturnViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
@@ -280,8 +296,22 @@ class ReturnViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
         v = self.request.query_params.get("vehicle")
         return qs.filter(vehicle_id=v) if v else qs
 
+    def _driver_period_for(self, vehicle, day):
+        return DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=day).filter(
+            Q(to_date__isnull=True) | Q(to_date__gte=day)
+        ).order_by("-from_date").first()
+
     def perform_create(self, serializer):
-        serializer.save(vehicle=self.owned_vehicle(self.request.data.get("vehicle")))
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        day = serializer.validated_data["day"]
+        period = self._driver_period_for(vehicle, day)
+        serializer.save(vehicle=vehicle, driver_period=period, driver_name_snapshot=period.driver_name if period else "")
+
+    def perform_update(self, serializer):
+        vehicle = serializer.instance.vehicle
+        day = serializer.validated_data.get("day", serializer.instance.day)
+        period = self._driver_period_for(vehicle, day)
+        serializer.save(driver_period=period, driver_name_snapshot=period.driver_name if period else "")
 
 
 class LostDaysViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
@@ -845,6 +875,128 @@ def google_owner_auth(request):
             status=409,
         )
     return Response({"token": token.key, "username": user.username, "needs_onboarding": True}, status=201)
+
+
+
+
+class OwnerManagerOnlyPermission(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and role_of(request.user) in ("owner", "manager"))
+
+
+class OwnerOnlyPermission(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and role_of(request.user) == "owner")
+
+
+class DowntimeEventViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
+    serializer_class = DowntimeEventSerializer
+    permission_classes = [OwnerManagerOnlyPermission]
+    manager_can_write = True
+
+    def get_queryset(self):
+        qs = DowntimeEvent.objects.filter(vehicle__in=vehicles_for(self.request.user)).select_related("vehicle")
+        vehicle = self.request.query_params.get("vehicle")
+        return qs.filter(vehicle_id=vehicle) if vehicle else qs
+
+    def perform_create(self, serializer):
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        start = serializer.validated_data["started_at"]
+        end = serializer.validated_data.get("ended_at")
+        overlap = DowntimeEvent.objects.filter(vehicle=vehicle).filter(Q(ended_at__isnull=True) | Q(ended_at__gt=start))
+        if end is not None:
+            overlap = overlap.filter(started_at__lt=end)
+        if overlap.exists():
+            raise ValidationError({"started_at": "Tukio hili linaingiliana na muda mwingine wa kusimama kwa chombo."})
+        serializer.save(vehicle=vehicle, created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        vehicle = serializer.instance.vehicle
+        start = serializer.validated_data.get("started_at", serializer.instance.started_at)
+        end = serializer.validated_data.get("ended_at", serializer.instance.ended_at)
+        overlap = DowntimeEvent.objects.filter(vehicle=vehicle).exclude(pk=serializer.instance.pk).filter(
+            Q(ended_at__isnull=True) | Q(ended_at__gt=start)
+        )
+        if end is not None:
+            overlap = overlap.filter(started_at__lt=end)
+        if overlap.exists():
+            raise ValidationError({"started_at": "Tukio hili linaingiliana na muda mwingine wa kusimama kwa chombo."})
+        serializer.save()
+
+
+class DriverReliabilityEventViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
+    serializer_class = DriverReliabilityEventSerializer
+    permission_classes = [OwnerManagerOnlyPermission]
+    manager_can_write = True
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        qs = DriverReliabilityEvent.objects.filter(
+            driver_period__vehicle__in=vehicles_for(self.request.user)
+        ).select_related("driver_period", "driver_period__vehicle")
+        vehicle = self.request.query_params.get("vehicle")
+        return qs.filter(driver_period__vehicle_id=vehicle) if vehicle else qs
+
+    def perform_create(self, serializer):
+        period_id = serializer.validated_data["driver_period"].id
+        period = get_object_or_404(
+            DriverPeriod.objects.filter(vehicle__in=vehicles_for(self.request.user)), pk=period_id
+        )
+        serializer.save(driver_period=period, created_by=self.request.user)
+
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        if role_of(request.user) != "owner":
+            raise PermissionDenied("Owner pekee ndiye anayeweza kuthibitisha tukio la dereva.")
+        event = self.get_object()
+        if event.status != "pending":
+            raise ValidationError({"status": "Tukio hili tayari limepitiwa."})
+        event.status = "confirmed"
+        event.confirmed_by = request.user
+        event.confirmed_at = timezone.now()
+        event.save(update_fields=["status", "confirmed_by", "confirmed_at"])
+        return Response(self.get_serializer(event).data)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        if role_of(request.user) != "owner":
+            raise PermissionDenied("Owner pekee ndiye anayeweza kukataa tukio la dereva.")
+        event = self.get_object()
+        if event.status != "pending":
+            raise ValidationError({"status": "Tukio hili tayari limepitiwa."})
+        event.status = "rejected"
+        event.confirmed_by = request.user
+        event.confirmed_at = timezone.now()
+        event.save(update_fields=["status", "confirmed_by", "confirmed_at"])
+        return Response(self.get_serializer(event).data)
+
+
+class KPISettingViewSet(viewsets.ModelViewSet):
+    serializer_class = KPISettingSerializer
+    permission_classes = [OwnerOnlyPermission]
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        return KPISetting.objects.filter(owner=self.request.user)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        code = serializer.validated_data["kpi_code"]
+        start = serializer.validated_data["effective_from"]
+        end = serializer.validated_data.get("effective_to")
+        qs = KPISetting.objects.select_for_update().filter(owner=self.request.user, kpi_code=code)
+        if qs.filter(effective_from__gte=start).exists():
+            raise ValidationError({"effective_from": "Tarehe hii ipo kabla au ndani ya lengo jingine lililowekwa."})
+        previous = qs.filter(effective_from__lt=start, effective_to__isnull=True).order_by("-effective_from").first()
+        if previous:
+            previous.effective_to = start - _dt.timedelta(days=1)
+            previous.save(update_fields=["effective_to"])
+        overlap = qs.filter(effective_from__lte=end or _dt.date.max).filter(
+            Q(effective_to__isnull=True) | Q(effective_to__gte=start)
+        )
+        if overlap.exists():
+            raise ValidationError({"effective_from": "Kipindi cha lengo kinaingiliana na lengo jingine."})
+        serializer.save(owner=self.request.user)
 
 
 # ---------------------------------------------------------------- health check (cron-job.org)

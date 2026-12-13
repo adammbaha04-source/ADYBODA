@@ -45,6 +45,7 @@ class DriverPeriod(models.Model):
     driver_name = models.CharField(max_length=80, blank=True)  # blank = vehicle without driver
     phone = models.CharField(max_length=20, blank=True)
     from_date = models.DateField()
+    to_date = models.DateField(null=True, blank=True)  # inclusive; None = current/open period
     email = models.EmailField(blank=True, default="")
     residence = models.CharField(max_length=160, blank=True, default="")         # anapoishi
     guarantor_name = models.CharField(max_length=80, blank=True, default="")     # jina la mdhamini
@@ -57,6 +58,8 @@ class DriverPeriod(models.Model):
 
 class Return(models.Model):
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="returns")
+    driver_period = models.ForeignKey(DriverPeriod, null=True, blank=True, on_delete=models.SET_NULL, related_name="returns")
+    driver_name_snapshot = models.CharField(max_length=80, blank=True, default="")
     day = models.DateField()
     amount = models.PositiveIntegerField()
     is_excess = models.BooleanField(default=False)
@@ -248,6 +251,8 @@ from fleet.personal_debts import PersonalDebt, DebtPayment  # noqa: E402, F401
 
 class MaintenanceSchedule(models.Model):
     """Planned mechanical maintenance; separate from completed ServiceRecord expenses."""
+    MAINTENANCE_TYPES = [("preventive", "Preventive"), ("corrective", "Corrective"), ("unspecified", "Unspecified")]
+    maintenance_type = models.CharField(max_length=12, choices=MAINTENANCE_TYPES, default="unspecified")
     STATUS = [
         ("scheduled", "Scheduled"),
         ("in_progress", "In progress"),
@@ -297,6 +302,68 @@ class MaintenanceSchedule(models.Model):
 
     def __str__(self):
         return f"{self.vehicle.name}: {self.title} ({self.scheduled_date})"
+
+
+class DowntimeEvent(models.Model):
+    """A documented period when a vehicle was unavailable for business operations."""
+    CATEGORIES = [
+        ("breakdown", "Breakdown"),
+        ("maintenance", "Maintenance"),
+        ("accident", "Accident"),
+        ("other", "Other"),
+    ]
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="downtime_events")
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True, blank=True)
+    category = models.CharField(max_length=16, choices=CATEGORIES)
+    notes = models.TextField(blank=True, default="")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-started_at", "-id"]
+        indexes = [models.Index(fields=["vehicle", "started_at"], name="fleet_down_vehicle_start")]
+
+
+class DriverReliabilityEvent(models.Model):
+    """Evidence-backed driver event. Only confirmed events contribute to reliability KPIs."""
+    EVENT_TYPES = [
+        ("late_handover", "Late handover"),
+        ("missed_collection", "Missed collection"),
+        ("vehicle_incident", "Vehicle incident"),
+        ("confirmed_breach", "Confirmed agreement breach"),
+    ]
+    SEVERITIES = [("low", "Low"), ("medium", "Medium"), ("high", "High")]
+    STATUSES = [("pending", "Pending"), ("confirmed", "Confirmed"), ("rejected", "Rejected")]
+    driver_period = models.ForeignKey(DriverPeriod, on_delete=models.PROTECT, related_name="reliability_events")
+    event_date = models.DateField()
+    event_type = models.CharField(max_length=24, choices=EVENT_TYPES)
+    severity = models.CharField(max_length=8, choices=SEVERITIES, default="medium")
+    evidence = models.TextField()
+    status = models.CharField(max_length=10, choices=STATUSES, default="pending")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="driver_events_created")
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="driver_events_confirmed")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-event_date", "-id"]
+        indexes = [models.Index(fields=["driver_period", "event_date"], name="fleet_driver_event_date")]
+
+
+class KPISetting(models.Model):
+    """Owner-defined KPI target with effective dates so historical benchmarks remain stable."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="kpi_settings")
+    kpi_code = models.CharField(max_length=48)
+    target_value = models.DecimalField(max_digits=14, decimal_places=4)
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["kpi_code", "-effective_from"]
+        unique_together = [("owner", "kpi_code", "effective_from")]
 
 
 class GoogleIdentity(models.Model):
