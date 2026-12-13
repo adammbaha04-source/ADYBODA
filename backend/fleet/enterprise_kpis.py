@@ -631,7 +631,7 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
         dta = dta_prev = None
     result["debt_to_asset_ratio"] = _metric(
         "debt_to_asset_ratio", dta, dta_prev, "percent", "lower",
-        available=dta is not None,
+        available=dta is not None, not_started=dta is None,
         reason=("Chagua fleet nzima na hakikisha kila gari lina thamani ya sokoni."
                 if vehicle_id is not None else
                 "Jaza thamani ya sokoni kwa kila gari; mali huhesabiwa kama thamani za magari pamoja na faida iliyokusanywa."),
@@ -663,7 +663,7 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
     roa_prev = profit_prev / previous_assets * 100 if previous_assets else None
     result["return_on_assets"] = _metric(
         "return_on_assets", roa, roa_prev, "percent", "higher",
-        available=roa is not None,
+        available=roa is not None, not_started=roa is None,
         reason="Thamani ya magari au faida iliyokusanywa haitoshi kuunda jumla chanya ya mali.",
         formula="Faida ya kipindi ÷ (thamani ya magari + faida iliyokusanywa) × 100.",
         impact="Hupima faida ya kipindi ikilinganishwa na mali zote zinazotumika kwenye biashara.",
