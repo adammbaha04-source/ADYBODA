@@ -201,7 +201,13 @@ export const setCarry = (vehicleId: number, month: string, carry: boolean) => re
 export const listReturns = (vehicleId: number) => request<ReturnRecord[]>(`/returns/?vehicle=${vehicleId}`);
 export const createReturn = (vehicleId: number, day: string, amount: number, isExcess: boolean) => request<ReturnRecord>("/returns/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, day, amount, is_excess: isExcess }) });
 export const deleteReturn = (id: number) => request<void>(`/returns/${id}/`, { method: "DELETE" });
-export const createVehicle = (name: string, dailyTarget: number, workingDaysCount: number, vehicleType = "Bajaj") => request<Vehicle>("/vehicles/", { method: "POST", body: JSON.stringify({ name, vehicle_type: vehicleType, daily_target: dailyTarget, working_days_count: workingDaysCount }) });
+export type NewVehicleAssetDetails = {
+  colour: string; engine_number: string; market_value: number | null;
+  acquisition_date: string; acquisition_cost: number; residual_value: number;
+  useful_life_months: number; depreciation_method: "straight_line" | "none";
+};
+export const createVehicle = (name: string, dailyTarget: number, workingDaysCount: number, vehicleType: string, asset: NewVehicleAssetDetails) =>
+  request<Vehicle>("/vehicles/", { method: "POST", body: JSON.stringify({ name, vehicle_type: vehicleType, daily_target: dailyTarget, working_days_count: workingDaysCount, ...asset }) });
 export const updateVehicle = (id: number, data: Partial<Vehicle>) => request<Vehicle>(`/vehicles/${id}/`, { method: "PATCH", body: JSON.stringify(data) });
 export const listLostDays = (vehicleId: number) => request<LostDays[]>("/lost-days/").then((rows) => rows.filter((r) => r.vehicle === vehicleId));
 

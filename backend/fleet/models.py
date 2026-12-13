@@ -7,6 +7,9 @@ class Vehicle(models.Model):
     name = models.CharField(max_length=32)
     legacy_id = models.CharField(max_length=64, blank=True, db_index=True)  # Firebase doc id
     vehicle_type = models.CharField(max_length=20, default="Bajaj")
+    colour = models.CharField(max_length=30, blank=True, default="")
+    engine_number = models.CharField(max_length=80, blank=True, default="")
+    market_value = models.PositiveBigIntegerField(null=True, blank=True)
     daily_target = models.PositiveIntegerField()              # TZS, whole shillings
     working_days_count = models.PositiveSmallIntegerField(default=6)
     include_week5 = models.BooleanField(default=False)

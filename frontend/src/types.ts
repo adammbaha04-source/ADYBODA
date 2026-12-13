@@ -14,6 +14,9 @@ export interface Vehicle {
   id: number;
   name: string;
   vehicle_type: string;
+  colour: string;
+  engine_number: string;
+  market_value: number | null;
   daily_target: number;
   working_days_count: number;
   include_week5: boolean;
