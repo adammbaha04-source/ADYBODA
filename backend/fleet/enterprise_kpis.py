@@ -159,6 +159,16 @@ def _surplus(report):
     return float(t.get("collected") or 0) - float(t.get("expenses") or 0)
 
 
+def _cash_expenditure(report):
+    """Cash actually paid, using the same Budget/Reports source of truth."""
+    actuals = report.get("budget_actuals") or {}
+    business = actuals.get("business") or {}
+    personal = actuals.get("personal") or {}
+    return sum(float(value or 0) for value in business.values()) + sum(
+        float(value or 0) for value in personal.values()
+    )
+
+
 def _financial_metrics(current, previous, prior, owner, start, end):
     t = current["totals"]
     p = previous["totals"]
@@ -212,17 +222,20 @@ def _financial_metrics(current, previous, prior, owner, start, end):
         action="Chunguza makundi ya matumizi yanayovuka bajeti."
     )
 
-    # Malipo ya deni yanaweza kuwa tayari yamo kwenye expenditure; hayakatwi tena.
-    ocf = collected - expenses
-    prev_ocf = prev_collected - float(p.get("expenses") or 0)
+    # Tumia malipo halisi kutoka Budget/Reports, ikijumuisha matumizi ya biashara na binafsi.
+    # Malipo ya madeni yaliyounganishwa tayari yako ndani ya expenditure; usiyatoe tena.
+    cash_expenses = _cash_expenditure(current)
+    previous_cash_expenses = _cash_expenditure(previous)
+    ocf = collected - cash_expenses
+    prev_ocf = prev_collected - previous_cash_expenses
     metrics["operating_cash_flow"] = _metric(
         "operating_cash_flow", ocf, prev_ocf, "currency", "higher",
-        available=collected > 0 or expenses > 0,
-        not_started=not (collected > 0 or expenses > 0),
-        reason="Hakuna makusanyo au matumizi yaliyorekodiwa kwenye kipindi hiki.",
-        formula="Makusanyo − matumizi.",
-        impact="Hupima fedha inayobaki baada ya matumizi yaliyorekodiwa; malipo ya deni hayakatwi mara ya pili.",
-        action="Hakikisha makusanyo na matumizi yameingizwa kwa usahihi."
+        available=collected > 0 or cash_expenses > 0,
+        not_started=not (collected > 0 or cash_expenses > 0),
+        reason="Hakuna makusanyo au matumizi yaliyolipwa yaliyorekodiwa kwenye kipindi hiki.",
+        formula="Makusanyo − matumizi yaliyolipwa (biashara + binafsi).",
+        impact="Hupima fedha iliyobaki baada ya matumizi halisi yaliyolipwa; malipo ya deni hayakatwi mara ya pili.",
+        action="Hakikisha makusanyo na matumizi yaliyolipwa yameingizwa kwa usahihi."
     )
 
     def profit_to_due_debt(window_start, window_end, report):
