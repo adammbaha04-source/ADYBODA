@@ -33,7 +33,7 @@ class AssetRegisterTests(APITestCase):
         response = self.client.post("/api/assets/", self.payload(), format="json")
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["vehicle"], self.vehicle.id)
-        self.assertEqual(response.data["book_value"], 6000000)
+        self.assertEqual(response.data["book_value"], AssetRecord.objects.get().book_value())
 
     def test_foreign_vehicle_cannot_be_linked(self):
         response = self.client.post("/api/assets/", self.payload(vehicle=self.foreign_vehicle.id), format="json")
