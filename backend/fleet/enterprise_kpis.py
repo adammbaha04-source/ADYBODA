@@ -29,12 +29,6 @@ MONTHLY_DUE_OFFSET_DAYS = 4
 
 
 KPI_CATALOG = [
-    ("revenue_growth", "Financial Performance", "Revenue Growth", "percent", "higher",
-     "Ukuaji wa makusanyo dhidi ya kipindi kilichotangulia."),
-    ("operating_surplus_margin", "Financial Performance", "Operating Surplus Margin", "percent", "higher",
-     "Ziada ya uendeshaji kama sehemu ya makusanyo; si faida halisi ya kihasibu."),
-    ("operating_expense_ratio", "Financial Performance", "Operating Expense Ratio", "percent", "lower",
-     "Gharama za biashara zilizorekodiwa kama sehemu ya makusanyo."),
     ("budget_variance", "Financial Performance", "Budget Variance", "percent", "lower_abs",
      "Tofauti ya matumizi halisi dhidi ya bajeti kama asilimia ya bajeti."),
     ("operating_cash_flow", "Financial Performance", "Operating Cash Flow", "currency", "higher",
@@ -180,30 +174,7 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     prev_surplus = prev_collected - float(p.get("expenses") or 0)
 
     metrics = {}
-    prior_collected = float(prior["totals"].get("collected") or 0)
-    metrics["revenue_growth"] = _metric(
-        "revenue_growth", ((collected - prev_collected) / prev_collected * 100) if prev_collected else None,
-        ((prev_collected - prior_collected) / prior_collected * 100) if prior_collected else None,
-        "percent", "higher", available=prev_collected > 0,
-        reason="Kipindi kilichopita hakina makusanyo chanya ya kulinganisha.",
-        formula="(Makusanyo ya sasa − makusanyo ya kipindi kilichopita) ÷ makusanyo ya kipindi kilichopita × 100."
-    )
-    metrics["operating_surplus_margin"] = _metric(
-        "operating_surplus_margin", surplus / collected * 100 if collected else None,
-        (prev_surplus / prev_collected * 100) if prev_collected else None,
-        available=collected > 0, reason="Hakuna makusanyo chanya ya kugawanya ziada ya uendeshaji.",
-        formula="(Makusanyo − gharama za biashara zilizorekodiwa) ÷ makusanyo × 100.",
-        impact="Hupima kiasi kinachobaki baada ya gharama za biashara zilizorekodiwa; si net profit.",
-        action="Kagua mabadiliko ya makusanyo na gharama za biashara."
-    )
-    metrics["operating_expense_ratio"] = _metric(
-        "operating_expense_ratio", expenses / collected * 100 if collected else None,
-        (float(p.get("expenses") or 0) / prev_collected * 100) if prev_collected else None,
-        direction="lower", available=collected > 0,
-        reason="Hakuna makusanyo chanya ya kupimia uwiano wa gharama.",
-        formula="Gharama za biashara zilizorekodiwa ÷ makusanyo × 100.",
-        action="Chunguza gharama zinazoongezeka bila kuongeza mapato."
-    )
+    metrics = {}
 
     plans = current.get("budget_plans") or []
     business_budget = sum(float(row["amount"]) for row in plans if row.get("scope") == "business")
@@ -802,10 +773,24 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
                 gap = abs(value) - target if direction == "lower_abs" else value - target
                 metric["target"] = target
                 metric["target_gap"] = round(gap, 2)
-                metric["status"] = "good" if (abs(value) <= target if direction == "lower_abs" else (value >= target if direction == "higher" else value <= target)) else "watch" if (
-                    abs(value) <= abs(target) * 1.1 if direction == "lower_abs" else (value >= target * 0.9 if direction == "higher" else value <= target * 1.1)
-                ) else "poor"
-                metric["status_label"] = {"good": "Lengo limefikiwa", "watch": "Karibu na lengo", "poor": "Hatua inahitajika"}[metric["status"]]
+                is_good = (
+                    abs(value) <= abs(target) if direction == "lower_abs"
+                    else value >= target if direction == "higher"
+                    else value <= target
+                )
+                metric["status"] = "good" if is_good else "poor"
+                metric["status_label"] = "Lengo limefikiwa" if is_good else "Lengo halijafikiwa"
+            elif metric.get("previous_value") is not None:
+                value = metric["value"]
+                previous_value = metric["previous_value"]
+                if direction == "lower_abs":
+                    is_good = abs(value) <= abs(previous_value)
+                elif direction == "higher":
+                    is_good = value >= previous_value
+                else:
+                    is_good = value <= previous_value
+                metric["status"] = "good" if is_good else "poor"
+                metric["status_label"] = "Nzuri" if is_good else "Mbaya"
         metrics[code] = metric
 
     ordered = []
