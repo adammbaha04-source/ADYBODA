@@ -74,3 +74,11 @@
 .kpi-readiness-empty,.kpi-readiness-note{margin:0;padding:12px 14px;border-radius:10px;background:#f1f5f9;color:#64748b;font-size:11px;line-height:1.55}
 @media(max-width:720px){.kpi-readiness-list{grid-template-columns:1fr}.kpi-readiness-summary{grid-template-columns:1fr 1fr}.kpi-readiness-summary>div:last-child{grid-column:1/-1}}
 @media(max-width:420px){.kpi-view-switch{width:100%}.kpi-view-switch button{flex:1;padding:8px 9px;font-size:11px}.kpi-readiness-item dl>div{grid-template-columns:1fr;gap:3px}}
+
+/* KPI health: green means target/benchmark met; red means performance declined or missed target. */
+.kpi-good{border-left-color:#16a34a}
+.kpi-good .kpi-status{background:#dcfce7;color:#166534}
+.kpi-good .kpi-value{color:#15803d}
+.kpi-poor{border-left-color:#dc2626}
+.kpi-poor .kpi-status{background:#fee2e2;color:#991b1b}
+.kpi-poor .kpi-value{color:#dc2626}
