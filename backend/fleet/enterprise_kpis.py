@@ -15,7 +15,8 @@ from fleet.models import (
 )
 from fleet.reports import build_report
 from fleet.engine import in_income_window, month_weeks, months_between, resolve_week, week_span
-from fleet.services import build_config\nfrom fleet.personal_debts import PersonalDebt
+from fleet.services import build_config
+from fleet.personal_debts import PersonalDebt
 
 
 KPI_CATALOG = [
@@ -511,7 +512,9 @@ def _financial_position_kpi_inputs(owner, as_of):
         "total_assets": total_assets, "current_liabilities": current,
         "non_current_liabilities": non_current, "unknown_liabilities": unknown,
         "total_liabilities": total, "missing_vehicles": missing_vehicles,
-        "complete": complete,\n        "asset_base_complete": bool(snapshot and missing_vehicles == 0),\n        "liquidity_complete": complete,
+        "complete": complete,
+        "asset_base_complete": bool(snapshot and missing_vehicles == 0),
+        "liquidity_complete": complete,
     }
 
 
@@ -560,7 +563,8 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     metrics.update(_financial_metrics(current, previous, prior, owner, start, end))
     metrics.update(_fleet_metrics(current, previous, owner, start, end, vehicle_id))
     metrics.update(_collection_metrics(current, previous, prior, owner, start, end))
-    metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))\n    metrics.update(_balance_sheet_kpis(owner, _month_end(end), _month_end(previous_end)))
+    metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))
+    metrics.update(_balance_sheet_kpis(owner, _month_end(end), _month_end(previous_end)))
 
     period_end = _month_end(end)
     for code, category, title, unit, direction, meaning in KPI_CATALOG:
