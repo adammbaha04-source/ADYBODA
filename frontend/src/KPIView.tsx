@@ -4,6 +4,24 @@ import { createEnterpriseKPITarget, getEnterpriseKPIs, type EnterpriseKPIRespons
 import "./kpi-view.css";
 
 type Props = { data: ReportV3; previous: ReportV3 | null; period: string };
+type DataView = "performance" | "readiness";
+
+const DATA_GUIDE: Record<string, { needed: string; source: string; owner: string; next: string }> = {
+  operating_cash_flow: { needed: "Salio la mwanzo na mwisho la fedha, mapokezi na malipo ya fedha yaliyopangwa kwa aina.", source: "Sehemu mpya ya Fedha / Cash Position", owner: "Owner au Manager aliyeidhinishwa", next: "Itajengwa baada ya kuthibitisha namna ya kurekodi cash na bank bila kurudia makusanyo au matumizi." },
+  debt_aging: { needed: "Tarehe deni lilipoanza, salio lake kwa kila tarehe ya kihistoria na malipo yaliyofanyika.", source: "Debt engine iliyopo", owner: "Owner / Manager", next: "Kupanua historia ya debt engine; hakuna deni jipya litakaloundwa." },
+  driver_collection_compliance: { needed: "Muda ambao rejesho lilitakiwa kukabidhiwa na muda halisi wa kupokelewa/kuthibitishwa.", source: "Rejesho la kila siku", owner: "Driver anakabidhi; Owner / Manager anathibitisha", next: "Kuongeza muda wa makabidhiano kwenye rekodi iliyopo ya rejesho." },
+  late_payment_rate: { needed: "Deadline ya rejesho kwa siku na timestamp ya kupokelewa/kuthibitishwa.", source: "Rejesho la kila siku", owner: "Owner / Manager", next: "Kuweka kanuni ya muda wa mwisho wa kukabidhi rejesho kabla ya kuhesabu kuchelewa." },
+  debt_to_asset_ratio: { needed: "Thamani ya mali za biashara na jumla ya madeni ya kifedha yanayotambulika.", source: "Asset Register + taarifa za madeni", owner: "Owner", next: "Kujenga Asset Register na kutofautisha madeni ya biashara na madeni mengine." },
+  current_ratio: { needed: "Current assets na current liabilities kwa tarehe ya ripoti.", source: "Financial Position", owner: "Owner", next: "Kujenga taarifa ya mali na madeni ya muda mfupi." },
+  cash_flow_coverage: { needed: "Operating cash flow iliyothibitishwa na malipo ya madeni yanayotakiwa katika kipindi.", source: "Cash Position + Debt schedules", owner: "Owner", next: "Kukamilisha cash flow na ratiba za madeni kabla ya kuhesabu uwiano." },
+  working_capital: { needed: "Current assets pungufu ya current liabilities.", source: "Financial Position", owner: "Owner", next: "Kurekodi mali na madeni ya muda mfupi." },
+  debt_repayment_progress: { needed: "Kiasi cha awali cha kila deni, ratiba ya malipo na salio la sasa.", source: "Personal Debts + debt engine", owner: "Owner / Manager", next: "Kuunganisha historia ya malipo na ratiba bila kuanzisha mfumo mwingine wa madeni." },
+  return_on_assets: { needed: "Thamani ya mali na faida ya uendeshaji inayotambulika kihasibu.", source: "Asset Register + Financial Position", owner: "Owner", next: "Kwanza kukamilisha Asset Register na ufafanuzi wa faida inayotumika." },
+  return_on_investment: { needed: "Mtaji uliowekezwa, tarehe ya uwekezaji na faida inayohusishwa nao.", source: "Capital & Investment Records", owner: "Owner", next: "Kurekodi uwekezaji wa mmiliki na matumizi yake kwenye biashara." },
+  return_on_capital_employed: { needed: "EBIT, total assets na current liabilities.", source: "Financial Position", owner: "Owner", next: "Kukamilisha Asset Register na taarifa sahihi za kifedha." },
+  asset_growth_rate: { needed: "Thamani ya mali katika tarehe tofauti na mabadiliko yake.", source: "Asset Register", owner: "Owner", next: "Kurekodi tarehe ya kununua mali, gharama ya ununuzi na thamani za baadaye." },
+  fleet_growth_rate: { needed: "Tarehe ya gari kuingia kwenye fleet na tarehe ya kuondolewa, inapohusika.", source: "Vehicle records", owner: "Owner / Manager", next: "Kuongeza tarehe za kuanza na kumaliza matumizi ya gari kwenye biashara." },
+};
 
 const formatValue = (metric: EnterpriseKPIMetric) => {
   if (metric.value === null) return metric.status_label;
@@ -67,6 +85,55 @@ function MetricCard({ metric }: { metric: EnterpriseKPIMetric }) {
   );
 }
 
+function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
+  const ready = metrics.filter((metric) => metric.data_status === "available");
+  const incomplete = metrics.filter((metric) => metric.data_status === "insufficient");
+  const notStarted = metrics.filter((metric) => metric.data_status === "not_started");
+  const needsAttention = [...incomplete, ...notStarted];
+
+  return (
+    <section className="kpi-readiness" aria-label="KPI data readiness center">
+      <div className="kpi-readiness-intro">
+        <div>
+          <span className="kpi-eyebrow">DATA READINESS</span>
+          <h3>Kituo cha utayari wa taarifa</h3>
+          <p>Hali inatokana na data iliyopo kwenye mfumo kwa kipindi ulichochagua. KPI isiyo na data haitahesabiwa kama sifuri.</p>
+        </div>
+      </div>
+      <div className="kpi-readiness-summary">
+        <div><span>Tayari kuhesabiwa</span><b>{ready.length} / {metrics.length}</b></div>
+        <div><span>Taarifa hazijakamilika</span><b>{incomplete.length}</b></div>
+        <div><span>Bado haijaanza</span><b>{notStarted.length}</b></div>
+      </div>
+      {needsAttention.length === 0 ? (
+        <p className="kpi-readiness-empty">Taarifa za KPI zote kwenye kipindi hiki zinatosha kuhesabiwa.</p>
+      ) : (
+        <div className="kpi-readiness-list">
+          {needsAttention.map((metric) => {
+            const guide = DATA_GUIDE[metric.code];
+            return (
+              <article className="kpi-readiness-item" key={metric.code}>
+                <div className="kpi-readiness-item-top">
+                  <div><h4>{metric.title}</h4><span>{metric.category}</span></div>
+                  <span className={`kpi-status kpi-readiness-${metric.data_status}`}>{metric.status_label}</span>
+                </div>
+                <p>{metric.impact || metric.meaning}</p>
+                <dl>
+                  <div><dt>Taarifa inayohitajika</dt><dd>{guide?.needed || metric.action || "Kagua rekodi za kipindi na ukamilishe taarifa zinazokosekana."}</dd></div>
+                  <div><dt>Sehemu ya mfumo</dt><dd>{guide?.source || "Rekodi za uendeshaji zilizopo"}</dd></div>
+                  <div><dt>Anayehusika</dt><dd>{guide?.owner || "Owner / Manager"}</dd></div>
+                  <div><dt>Hatua inayofuata</dt><dd>{guide?.next || "Kagua rekodi zilizopo; ikiwa bado hazitoshi, tutabainisha hitaji kabla ya kuongeza fomu."}</dd></div>
+                </dl>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <p className="kpi-readiness-note">Kituo hiki kinaelekeza mahitaji ya data; hakibadilishi rekodi zilizopo wala kuunda madeni, matumizi au makusanyo mapya. Fomu mpya zitaongezwa baada ya kuthibitisha kuwa data haipo kwenye sehemu nyingine.</p>
+    </section>
+  );
+}
+
 export default function KPIView({ data, period }: Props) {
   const [result, setResult] = useState<EnterpriseKPIResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,6 +143,7 @@ export default function KPIView({ data, period }: Props) {
   const [effectiveFrom, setEffectiveFrom] = useState(`${data.from}-01`);
   const [savingTarget, setSavingTarget] = useState(false);
   const [targetMessage, setTargetMessage] = useState("");
+  const [activeView, setActiveView] = useState<DataView>("performance");
 
   useEffect(() => {
     setEffectiveFrom(`${data.from}-01`);
@@ -141,7 +209,11 @@ export default function KPIView({ data, period }: Props) {
         <div><span>Ziada ya uendeshaji</span><b className={operatingSurplus >= 0 ? "positive" : "negative"}>{tsh(operatingSurplus)}</b></div>
         <div><span>KPI zinazopimika</span><b>{result ? `${result.available} / ${result.total}` : "—"}</b></div>
       </div>
-      {result && (
+      <div className="kpi-view-switch" role="tablist" aria-label="KPI views">
+        <button type="button" role="tab" aria-selected={activeView === "performance"} className={activeView === "performance" ? "active" : ""} onClick={() => setActiveView("performance")}>Utendaji wa KPI</button>
+        <button type="button" role="tab" aria-selected={activeView === "readiness"} className={activeView === "readiness" ? "active" : ""} onClick={() => setActiveView("readiness")}>Utayari wa Data</button>
+      </div>
+      {result && activeView === "performance" && (
         <form className="kpi-target-form" onSubmit={saveTarget}>
           <div className="kpi-target-heading">
             <b>Malengo ya biashara</b>
@@ -169,17 +241,23 @@ export default function KPIView({ data, period }: Props) {
       )}
       {loading && <p className="kpi-loading" role="status">Inahesabu Enterprise KPIs...</p>}
       {error && <p className="kpi-error" role="alert">{error}</p>}
-      {result && (
+      {result && !loading && !error && (
         <>
-          <p className="kpi-footnote">{result.note} Ulinganisho: {result.previous_from} hadi {result.previous_to}.</p>
-          {grouped.map(([category, metrics]) => (
-            <section className="kpi-category" key={category}>
-              <h3>{category}</h3>
-              <div className="kpi-grid">
-                {metrics.map((metric) => <MetricCard key={metric.code} metric={metric} />)}
-              </div>
-            </section>
-          ))}
+          {activeView === "readiness" ? (
+            <ReadinessCenter metrics={result.metrics} />
+          ) : (
+            <>
+              <p className="kpi-footnote">{result.note} Ulinganisho: {result.previous_from} hadi {result.previous_to}.</p>
+              {grouped.map(([category, metrics]) => (
+                <section className="kpi-category" key={category}>
+                  <h3>{category}</h3>
+                  <div className="kpi-grid">
+                    {metrics.map((metric) => <MetricCard key={metric.code} metric={metric} />)}
+                  </div>
+                </section>
+              ))}
+            </>
+          )}
         </>
       )}
       <p className="kpi-footnote">Ziada ya uendeshaji ni makusanyo pungufu ya gharama za biashara zilizorekodiwa; si faida halisi ya mwisho ya kihasibu. Mafuta hayafuatiliwi. Deni la upungufu wa rejesho linatokana na debt engine iliyopo. KPI zisizo na data ya kutosha hazionyeshwi kama sifuri.</p>
