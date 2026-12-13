@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 
 from fleet.models import (
-    AssetRecord, DowntimeEvent, DriverPeriod, DriverReliabilityEvent, FinancialPositionSnapshot, KPISetting,
+    AssetRecord, DriverPeriod, FinancialPositionSnapshot, KPISetting, LostDays,
     MaintenanceSchedule, Return, ServiceRecord, TyreRecord, Vehicle,
 )
 from fleet.reports import build_report
@@ -35,16 +35,16 @@ KPI_CATALOG = [
      "Ziada ya uendeshaji kama sehemu ya makusanyo; si faida halisi ya kihasibu."),
     ("operating_expense_ratio", "Financial Performance", "Operating Expense Ratio", "percent", "lower",
      "Gharama za biashara zilizorekodiwa kama sehemu ya makusanyo."),
-    ("budget_variance", "Financial Performance", "Budget Variance", "currency", "lower_abs",
+    ("budget_variance", "Financial Performance", "Budget Variance", "percent", "lower_abs",
      "Tofauti ya matumizi halisi yaliyolipwa dhidi ya bajeti ya biashara."),
     ("operating_cash_flow", "Financial Performance", "Operating Cash Flow", "currency", "higher",
-     "Makusanyo yaliyorekodiwa pungufu ya matumizi yaliyolipwa na malipo ya madeni, kwa kipindi husika."),
+     "Makusanyo yaliyorekodiwa pungufu ya matumizi; malipo ya deni hayakatwi tena."),
     ("vehicle_utilization", "Fleet Performance", "Vehicle Utilization", "percent", "higher",
      "Siku za kazi zilizotumika dhidi ya siku za kazi zilizopangwa."),
     ("vehicle_availability", "Fleet Performance", "Vehicle Availability", "percent", "higher",
-     "Upatikanaji wa chombo kwa siku zilizopangwa kufanya kazi, kwa kutumia taarifa za downtime."),
+     "Siku za kazi zilizopangwa pungufu ya Day Loss dhidi ya siku za kazi zilizopangwa."),
     ("downtime_rate", "Fleet Performance", "Downtime Rate", "percent", "lower",
-     "Siku za kazi zilizoathiriwa na downtime dhidi ya siku za kazi zilizopangwa."),
+     "Day Loss dhidi ya siku za kazi zilizopangwa."),
     ("maintenance_cost_per_vehicle", "Fleet Performance", "Maintenance Cost per Vehicle", "currency", "lower",
      "Gharama za service na matairi kwa kila chombo katika kipindi."),
     ("preventive_maintenance_compliance", "Fleet Performance", "Preventive Maintenance Compliance", "percent", "higher",
@@ -54,9 +54,9 @@ KPI_CATALOG = [
     ("revenue_per_vehicle", "Revenue & Collection", "Revenue per Vehicle", "currency", "higher",
      "Makusanyo kwa wastani wa kila chombo kilichojumuishwa kwenye ripoti."),
     ("debt_collection_efficiency", "Revenue & Collection", "Debt Collection Efficiency", "percent", "higher",
-     "Malipo ya deni kwenye debt engine dhidi ya deni la mwanzo pamoja na deni jipya."),
+     "Malipo ya Madeni Yangu dhidi ya deni la mwanzo pamoja na madeni mapya."),
     ("outstanding_debt_ratio", "Revenue & Collection", "Outstanding Debt Ratio", "percent", "lower",
-     "Deni linaloonekana kwenye debt engine dhidi ya lengo la kipindi."),
+     "Salio la Madeni Yangu dhidi ya deni la mwanzo pamoja na madeni mapya."),
     ("debt_aging", "Revenue & Collection", "Debt Aging", "percent", "lower",
      "Sehemu ya madeni yanayobaki yaliyo zaidi ya siku 90 tangu yalipoingia."),
     ("driver_target_achievement", "Driver Performance", "Driver Target Achievement", "percent", "higher",
@@ -65,28 +65,16 @@ KPI_CATALOG = [
      "Marejesho yaliyothibitishwa dhidi ya marejesho yote yaliyorekodiwa."),
     ("late_payment_rate", "Driver Performance", "Late Payment Rate", "percent", "lower",
      "Marejesho yaliyochelewa dhidi ya yaliyofikia tarehe ya kulipa: Alhamisi ya wiki inayofuata kwa wiki, mwezi + siku 4 kwa wanaorejesha kwa mwezi."),
-    ("driver_reliability", "Driver Performance", "Driver Reliability", "percent", "lower",
-     "Matukio yaliyothibitishwa kwa kila siku 100 za kazi za madereva."),
-    ("driver_turnover_rate", "Driver Performance", "Driver Turnover Rate", "percent", "lower",
-     "Vipindi vya madereva vilivyomalizika dhidi ya wastani wa madereva waliokuwa kazini."),
+    ("driver_reliability", "Driver Performance", "Driver Reliability", "percent", "higher",
+     "Siku za kazi za dereva zisizoathiriwa na Day Loss dhidi ya siku zake za kazi."),
     ("debt_to_asset_ratio", "Debt & Liquidity", "Debt-to-Asset Ratio", "percent", "lower",
      "Jumla ya madeni dhidi ya jumla ya mali (Asset Register pamoja na fedha taslimu)."),
-    ("current_ratio", "Debt & Liquidity", "Current Ratio", "ratio", "higher",
-     "Fedha taslimu dhidi ya madeni yanayodaiwa ndani ya miezi 12 au yasiyo na tarehe."),
-    ("cash_flow_coverage", "Debt & Liquidity", "Cash Flow Coverage", "not_started", "higher",
-     "Inahitaji cash flow iliyothibitishwa na ratiba ya madeni."),
-    ("working_capital", "Debt & Liquidity", "Working Capital", "currency", "higher",
-     "Fedha taslimu pungufu ya madeni yanayodaiwa ndani ya miezi 12 au yasiyo na tarehe."),
-    ("debt_repayment_progress", "Debt & Liquidity", "Debt Repayment Progress", "percent", "higher",
-     "Malipo yaliyofanyika dhidi ya jumla ya madeni yaliyoingia."),
+    ("profit_to_debt_coverage", "Debt & Liquidity", "Profit-to-Debt Coverage", "percent", "higher",
+     "Faida ya mwezi dhidi ya madeni yaliyofikia tarehe ya kulipwa mwezi huo."),
     ("return_on_assets", "Strategic Growth", "Return on Assets (ROA)", "percent", "higher",
      "Ziada ya uendeshaji ya kipindi dhidi ya wastani wa jumla ya mali. Ni proxy, si faida halisi ya kihasibu."),
     ("return_on_investment", "Strategic Growth", "Return on Investment (ROI)", "percent", "higher",
      "Faida ya kipindi (profit) dhidi ya thamani ya sokoni ya magari yote, ambayo ndiyo mtaji mkuu wa biashara."),
-    ("return_on_capital_employed", "Strategic Growth", "Return on Capital Employed (ROCE)", "percent", "higher",
-     "Ziada ya uendeshaji dhidi ya mtaji ulioajiriwa (jumla ya mali pungufu ya madeni ya muda mfupi)."),
-    ("asset_growth_rate", "Strategic Growth", "Asset Growth Rate", "percent", "higher",
-     "Mabadiliko ya thamani ya Asset Register kati ya vipindi viwili."),
     ("fleet_growth_rate", "Strategic Growth", "Fleet Growth Rate", "percent", "higher",
      "Mabadiliko ya idadi ya vyombo vilivyo kwenye fleet kati ya vipindi viwili."),
 ]
@@ -214,26 +202,27 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     previous_budget = sum(float(row["amount"]) for row in previous_plans if row.get("scope") == "business")
     previous_actual = sum(float(v or 0) for v in previous.get("budget_actuals", {}).get("business", {}).values())
     metrics["budget_variance"] = _metric(
-        "budget_variance", business_actual - business_budget, previous_actual - previous_budget if previous_budget > 0 else None, "currency", "lower_abs",
-        available=business_budget > 0,
-        reason="Weka bajeti ya biashara. Ulinganisho wa bajeti ya biashara unapatikana kwenye ripoti ya fleet nzima, si ripoti ya chombo kimoja.",
-        formula="Matumizi halisi yaliyolipwa − bajeti ya biashara. Chanya = umevuka bajeti; hasi = chini ya bajeti.",
-        impact="Huonyesha kama matumizi yaliyolipwa yamezidi kiwango kilichopangwa.",
-        action="Weka bajeti ya biashara kwa kipindi husika na linganisha matumizi."
+        "budget_variance",
+        (business_actual - business_budget) / business_budget * 100 if business_budget else None,
+        (previous_actual - previous_budget) / previous_budget * 100 if previous_budget else None,
+        "percent", "lower_abs", available=business_budget > 0,
+        reason="Weka bajeti ya biashara kwa kipindi husika.",
+        formula="(Matumizi halisi − bajeti) ÷ bajeti × 100. Chanya = umevuka bajeti; hasi = chini ya bajeti.",
+        impact="Huonyesha kwa asilimia kiasi ambacho matumizi yamezidi au kuwa chini ya bajeti.",
+        action="Chunguza makundi ya matumizi yanayovuka bajeti."
     )
 
-    # Mtiririko wa fedha wa uendeshaji: makusanyo − matumizi yaliyolipwa − malipo ya madeni.
-    ocf = collected - expenses - debt_paid
-    prev_debt_paid = float(p.get("debt_payments") or 0)
-    prev_ocf = prev_collected - float(p.get("expenses") or 0) - prev_debt_paid
+    # Malipo ya deni yanaweza kuwa tayari yamo kwenye expenditure; hayakatwi tena.
+    ocf = collected - expenses
+    prev_ocf = prev_collected - float(p.get("expenses") or 0)
     metrics["operating_cash_flow"] = _metric(
         "operating_cash_flow", ocf, prev_ocf, "currency", "higher",
-        available=collected > 0 or expenses > 0 or debt_paid > 0,
-        not_started=not (collected > 0 or expenses > 0 or debt_paid > 0),
-        reason="Hakuna makusanyo, matumizi au malipo ya madeni yaliyorekodiwa kwenye kipindi hiki.",
-        formula="Makusanyo − matumizi yaliyolipwa − malipo ya madeni.",
-        impact="Hupima fedha iliyobaki kutoka uendeshaji baada ya kulipa madeni, kwa kutumia rekodi za mfumo.",
-        action="Hakikisha makusanyo, matumizi na malipo ya madeni yamerekodiwa kwa wakati."
+        available=collected > 0 or expenses > 0,
+        not_started=not (collected > 0 or expenses > 0),
+        reason="Hakuna makusanyo au matumizi yaliyorekodiwa kwenye kipindi hiki.",
+        formula="Makusanyo − matumizi.",
+        impact="Hupima fedha inayobaki baada ya matumizi yaliyorekodiwa; malipo ya deni hayakatwi mara ya pili.",
+        action="Hakikisha makusanyo na matumizi yameingizwa kwa usahihi."
     )
     return metrics
 
@@ -278,46 +267,33 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
         reason="Hakuna rekodi za rejesho za kila siku za kutosha kuthibitisha siku ambazo chombo kilifanya kazi.",
         formula="Siku za kazi zenye rekodi ya rejesho ÷ siku za kazi zilizopangwa × 100."
     )
-    first_tracking_event = DowntimeEvent.objects.filter(vehicle__in=vehicles).order_by("created_at").first()
-    tracking_started = first_tracking_event.created_at.date() if first_tracking_event else None
-
-    def downtime_rate_for(period_start, period_end, denominator):
-        rows = list(DowntimeEvent.objects.filter(
-            vehicle__in=vehicles, started_at__date__lte=period_end
-        ).filter(Q(ended_at__isnull=True) | Q(ended_at__date__gte=period_start)))
-        affected = set()
-        for event in rows:
-            first = max(period_start, event.started_at.date())
-            last = min(period_end, event.ended_at.date() if event.ended_at else period_end)
-            vehicle = next((v for v in vehicle_rows if v.id == event.vehicle_id), None)
-            if not vehicle:
-                continue
-            for scheduled_day in _scheduled_dates(vehicle, first, last):
-                affected.add((vehicle.id, scheduled_day))
-        if tracking_started is None or period_start < tracking_started:
-            return None
-        return len(affected) / denominator * 100 if denominator else None
-
     scheduled_days_current = sum(len(_scheduled_dates(vehicle, sdate, edate)) for vehicle in vehicle_rows)
     scheduled_days_previous = sum(len(_scheduled_dates(vehicle, psdate, pedate)) for vehicle in vehicle_rows)
-    downtime_rate = downtime_rate_for(sdate, edate, scheduled_days_current)
-    previous_downtime_rate = downtime_rate_for(psdate, pedate, scheduled_days_previous)
-    if downtime_rate is not None:
-        metrics["vehicle_availability"] = _metric(
-            "vehicle_availability", 100 - downtime_rate,
-            100 - previous_downtime_rate if previous_downtime_rate is not None else None,
-            available=scheduled_days_current > 0, reason="Hakuna siku za kazi zilizopangwa za kupimia availability.",
-            formula="(Siku za kazi zilizopangwa − siku za kazi zilizoathiriwa na downtime) ÷ siku zilizopangwa × 100."
-        )
-        metrics["downtime_rate"] = _metric(
-            "downtime_rate", downtime_rate, previous_downtime_rate, direction="lower",
-            available=scheduled_days_current > 0, reason="Hakuna denominator ya siku za kazi zilizopangwa.",
-            formula="Siku za kazi zilizoathiriwa na downtime ÷ siku za kazi zilizopangwa × 100."
-        )
-    else:
-        reason = "Hakuna rekodi za downtime zilizowekwa bado; hatuwezi kudhani kuwa vyombo havikusimama."
-        metrics["vehicle_availability"] = _metric("vehicle_availability", available=False, reason=reason)
-        metrics["downtime_rate"] = _metric("downtime_rate", available=False, direction="lower", reason=reason)
+
+    def day_loss(period_start, period_end, denominator):
+        first_month = f"{period_start.year:04d}-{period_start.month:02d}"
+        last_month = f"{period_end.year:04d}-{period_end.month:02d}"
+        rows = LostDays.objects.filter(vehicle__in=vehicles, month__gte=first_month, month__lte=last_month)
+        return min(sum(row.days for row in rows), denominator)
+
+    lost_current = day_loss(sdate, edate, scheduled_days_current)
+    lost_previous = day_loss(psdate, pedate, scheduled_days_previous)
+    downtime_rate = lost_current / scheduled_days_current * 100 if scheduled_days_current else None
+    previous_downtime_rate = lost_previous / scheduled_days_previous * 100 if scheduled_days_previous else None
+    metrics["vehicle_availability"] = _metric(
+        "vehicle_availability", 100 - downtime_rate if downtime_rate is not None else None,
+        100 - previous_downtime_rate if previous_downtime_rate is not None else None,
+        available=scheduled_days_current > 0,
+        reason="Hakuna siku za kazi zilizopangwa za kupimia availability.",
+        formula="(Days of Working − Day Loss) ÷ Days of Working × 100.",
+        impact="Bila Day Loss iliyorekodiwa, chombo huchukuliwa kuwa tayari kwa siku zilizopangwa."
+    )
+    metrics["downtime_rate"] = _metric(
+        "downtime_rate", downtime_rate, previous_downtime_rate, direction="lower",
+        available=scheduled_days_current > 0,
+        reason="Hakuna siku za kazi zilizopangwa za kupimia Day Loss.",
+        formula="Day Loss ÷ Days of Working × 100."
+    )
 
     maintenance_cost = float(t.get("service") or 0) + float(t.get("tyres") or 0)
     prev_maintenance_cost = float(p.get("service") or 0) + float(p.get("tyres") or 0)
