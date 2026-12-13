@@ -520,10 +520,12 @@ def _balance_sheet_kpis(owner, as_of, previous_as_of):
     previous = _financial_position_kpi_inputs(owner, previous_as_of)
 
     def metric_value(data, code):
-        if not data["complete"] or data["total_assets"] is None:
-            return None
         if code == "debt_to_asset_ratio":
+            if not data["asset_base_complete"] or data["total_assets"] is None:
+                return None
             return data["total_liabilities"] / data["total_assets"] * 100 if data["total_assets"] > 0 else None
+        if not data["liquidity_complete"] or data["total_assets"] is None:
+            return None
         if code == "working_capital":
             return data["current_assets"] - data["current_liabilities"] if data["current_assets"] is not None else None
         if code == "current_ratio":
