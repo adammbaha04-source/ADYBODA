@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 
 from fleet.models import (
-    AssetRecord, DriverPeriod, FinancialPositionSnapshot, KPISetting, LostDays,
+    AssetRecord, Challenge, DriverPeriod, FinancialPositionSnapshot, KPISetting, LostDays,
     MaintenanceSchedule, PersonalExpense, Return, ServiceRecord, TyreRecord, Vehicle,
 )
 from fleet.reports import build_report
@@ -339,11 +339,38 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
 
     def preventive_compliance(period_start, period_end):
         due_end = min(period_end, date.today())
-        schedules = MaintenanceSchedule.objects.filter(vehicle__in=vehicles, maintenance_type="preventive",
-            scheduled_date__range=(period_start, due_end)).exclude(status="cancelled")
-        due = schedules.count()
-        completed = schedules.filter(status="completed", completed_date__range=(period_start, due_end)).count()
-        return (completed / due * 100 if due else None)
+        if due_end < period_start:
+            return None
+        schedules = MaintenanceSchedule.objects.filter(
+            vehicle__in=vehicles, maintenance_type="preventive",
+            scheduled_date__range=(period_start, due_end)
+        ).exclude(status="cancelled")
+        planned_schedules = schedules.count()
+        completed_schedules = schedules.filter(
+            status="completed", completed_date__range=(period_start, due_end)
+        ).count()
+
+        challenges = Challenge.objects.filter(
+            vehicle__in=vehicles, created_at__date__range=(period_start, due_end)
+        )
+        planned_challenges = challenges.count()
+        completed_challenges = challenges.filter(
+            status="resolved", resolved_at__date__range=(period_start, due_end)
+        ).count()
+
+        # Service and tyre records are completed work. A service already linked
+        # to a calendar schedule is counted only through that schedule.
+        completed_services = ServiceRecord.objects.filter(
+            vehicle__in=vehicles, day__range=(period_start, due_end),
+            maintenance_schedule__isnull=True
+        ).count()
+        completed_tyres = TyreRecord.objects.filter(
+            vehicle__in=vehicles, day__range=(period_start, due_end)
+        ).count()
+
+        planned = planned_schedules + planned_challenges + completed_services + completed_tyres
+        completed = completed_schedules + completed_challenges + completed_services + completed_tyres
+        return completed / planned * 100 if planned else None
 
     preventive_current = preventive_compliance(sdate, edate)
     preventive_previous = preventive_compliance(psdate, pedate)
@@ -351,7 +378,7 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
         "preventive_maintenance_compliance", preventive_current,
         preventive_previous, available=preventive_current is not None,
         reason="Hakuna preventive maintenance iliyopangwa na kufikia tarehe ya kutekelezwa katika kipindi hiki.",
-        formula="Preventive maintenance zilizokamilika ÷ ratiba zisizofutwa zilizotakiwa × 100."
+        formula="(Ratiba za kalenda zilizokamilika + changamoto zilizotatuliwa + service/tairi zilizofanyika) ÷ (ratiba zilizopangwa + changamoto zilizoingizwa + service/tairi zilizofanyika) × 100."
     )
     return metrics
 
