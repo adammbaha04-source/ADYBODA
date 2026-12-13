@@ -29,8 +29,8 @@ class VehicleSerializer(serializers.ModelSerializer):
     driver_account = serializers.SerializerMethodField()
     acquisition_date = serializers.DateField(write_only=True, required=False)
     acquisition_cost = serializers.IntegerField(write_only=True, required=False, min_value=1)
-    residual_value = serializers.IntegerField(write_only=True, required=False, min_value=0, default=0)
-    useful_life_months = serializers.IntegerField(write_only=True, required=False, allow_null=True, min_value=1, default=60)
+    residual_value = serializers.IntegerField(write_only=True, required=False, min_value=0)
+    useful_life_months = serializers.IntegerField(write_only=True, required=False, allow_null=True, min_value=1)
     depreciation_method = serializers.ChoiceField(write_only=True, choices=AssetRecord.DEPRECIATION_METHODS, required=False, default="straight_line")
 
     class Meta:
@@ -38,22 +38,9 @@ class VehicleSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "vehicle_type", "colour", "engine_number", "market_value", "daily_target", "working_days_count",
                   "include_week5", "no_carry_months", "driver_periods",
                   "active_days", "income_start", "income_end", "driver_account",
-                  "debt_limit"]
+                  "debt_limit", "acquisition_date", "acquisition_cost", "residual_value",
+                  "useful_life_months", "depreciation_method"]
         read_only_fields = ["no_carry_months"]
-
-    def validate(self, attrs):
-        attrs = super().validate(attrs)
-        has_date = "acquisition_date" in attrs
-        has_cost = "acquisition_cost" in attrs
-        if has_date != has_cost:
-            raise serializers.ValidationError({
-                "acquisition_cost": "Weka tarehe ya kununua na bei ya kununulia kwa pamoja."
-            })
-        if has_cost and attrs["acquisition_cost"] <= 0:
-            raise serializers.ValidationError({"acquisition_cost": "Bei ya kununulia lazima iwe zaidi ya sifuri."})
-        if has_cost and attrs.get("residual_value", 0) > attrs["acquisition_cost"]:
-            raise serializers.ValidationError({"residual_value": "Thamani ya mwisho haiwezi kuzidi bei ya kununulia."})
-        return attrs
 
     @transaction.atomic
     def create(self, validated_data):
@@ -109,6 +96,12 @@ class VehicleSerializer(serializers.ModelSerializer):
         return sorted(value)
 
     def validate(self, attrs):
+        has_date = "acquisition_date" in attrs
+        has_cost = "acquisition_cost" in attrs
+        if has_date != has_cost:
+            raise serializers.ValidationError({"acquisition_cost": "Weka tarehe ya kununua na bei ya kununulia kwa pamoja."})
+        if has_cost and attrs.get("residual_value", 0) > attrs["acquisition_cost"]:
+            raise serializers.ValidationError({"residual_value": "Thamani ya mwisho haiwezi kuzidi bei ya kununulia."})
         # Idadi ya siku za kazi inafuata siku zilizowashwa.
         if attrs.get("active_days"):
             attrs["working_days_count"] = len(attrs["active_days"])
