@@ -82,3 +82,10 @@
 .kpi-poor{border-left-color:#dc2626}
 .kpi-poor .kpi-status{background:#fee2e2;color:#991b1b}
 .kpi-poor .kpi-value{color:#dc2626}
+
+.kpi-health-legend{display:flex;flex-wrap:wrap;gap:8px 16px;padding:9px 12px;border:1px solid #e2e8f0;border-radius:10px;background:var(--card,#fff)}
+.kpi-health-legend span{display:inline-flex;align-items:center;gap:6px;color:#475569;font-size:11px;font-weight:750}
+.kpi-health-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.kpi-health-dot.good{background:#16a34a}
+.kpi-health-dot.poor{background:#dc2626}
+.kpi-health-dot.neutral{background:#94a3b8}
