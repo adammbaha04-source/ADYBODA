@@ -292,6 +292,8 @@ class AssetRecordSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"residual_value": "Thamani ya mwisho haiwezi kuzidi gharama ya kununua."})
         if method == "straight_line" and (not life or life <= 0):
             raise serializers.ValidationError({"useful_life_months": "Weka muda wa matumizi kwa miezi ili kukokotoa depreciation."})
+        if category == "vehicle" and not vehicle:
+            raise serializers.ValidationError({"vehicle": "Unganisha mali ya aina ya Chombo na rekodi yake kwenye Vehicles ili kuepuka kuhesabu gari mara mbili."})
         if vehicle and category != "vehicle":
             raise serializers.ValidationError({"category": "Asset iliyounganishwa na chombo lazima iwe aina ya Chombo."})
         if vehicle and vehicle.owner_id != self.context["request"].user.id:
