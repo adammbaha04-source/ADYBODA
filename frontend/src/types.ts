@@ -94,3 +94,23 @@ export interface TeamMember {
   phone: string;
   vehicles: { id: number; name: string }[];
 }
+
+
+export interface AssetRecord {
+  id: number;
+  vehicle: number | null;
+  vehicle_name: string | null;
+  name: string;
+  category: "vehicle" | "equipment" | "property" | "other";
+  asset_code: string;
+  acquisition_date: string;
+  acquisition_cost: number;
+  residual_value: number;
+  useful_life_months: number | null;
+  depreciation_method: "straight_line" | "none";
+  status: "active" | "disposed";
+  disposed_date: string | null;
+  book_value: number;
+  created_at: string;
+  updated_at: string;
+}
