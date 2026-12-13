@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from fleet.models import (Vehicle, DriverPeriod, Return, LostDays, ManualLedgerEntry,
                           PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord,
-                          DowntimeEvent, DriverReliabilityEvent, KPISetting)
+                          DowntimeEvent, DriverReliabilityEvent, KPISetting, AssetRecord)
 
 
 class DriverPeriodSerializer(serializers.ModelSerializer):
@@ -258,4 +258,46 @@ class KPISettingSerializer(serializers.ModelSerializer):
         end = attrs.get("effective_to", getattr(self.instance, "effective_to", None))
         if start and end and end < start:
             raise serializers.ValidationError({"effective_to": "Tarehe ya mwisho haiwezi kuwa kabla ya tarehe ya kuanza."})
+        return attrs
+
+
+class AssetRecordSerializer(serializers.ModelSerializer):
+    vehicle_name = serializers.CharField(source="vehicle.name", read_only=True, default=None)
+    book_value = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AssetRecord
+        fields = ["id", "vehicle", "vehicle_name", "name", "category", "asset_code",
+                  "acquisition_date", "acquisition_cost", "residual_value", "useful_life_months",
+                  "depreciation_method", "status", "disposed_date", "book_value", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at", "book_value"]
+
+    def get_book_value(self, obj):
+        return obj.book_value()
+
+    def validate(self, attrs):
+        instance = self.instance
+        cost = attrs.get("acquisition_cost", getattr(instance, "acquisition_cost", 0))
+        residual = attrs.get("residual_value", getattr(instance, "residual_value", 0))
+        life = attrs.get("useful_life_months", getattr(instance, "useful_life_months", None))
+        method = attrs.get("depreciation_method", getattr(instance, "depreciation_method", "straight_line"))
+        category = attrs.get("category", getattr(instance, "category", "other"))
+        vehicle = attrs.get("vehicle", getattr(instance, "vehicle", None))
+        start = attrs.get("acquisition_date", getattr(instance, "acquisition_date", None))
+        disposed = attrs.get("disposed_date", getattr(instance, "disposed_date", None))
+        status = attrs.get("status", getattr(instance, "status", "active"))
+        if cost <= 0:
+            raise serializers.ValidationError({"acquisition_cost": "Gharama ya kununua lazima iwe zaidi ya sifuri."})
+        if residual > cost:
+            raise serializers.ValidationError({"residual_value": "Thamani ya mwisho haiwezi kuzidi gharama ya kununua."})
+        if method == "straight_line" and (not life or life <= 0):
+            raise serializers.ValidationError({"useful_life_months": "Weka muda wa matumizi kwa miezi ili kukokotoa depreciation."})
+        if vehicle and category != "vehicle":
+            raise serializers.ValidationError({"category": "Asset iliyounganishwa na chombo lazima iwe aina ya Chombo."})
+        if vehicle and vehicle.owner_id != self.context["request"].user.id:
+            raise serializers.ValidationError({"vehicle": "Chombo hiki si cha akaunti yako."})
+        if start and disposed and disposed < start:
+            raise serializers.ValidationError({"disposed_date": "Tarehe ya kuuza/kutoa mali haiwezi kuwa kabla ya tarehe ya kununua."})
+        if status == "disposed" and not disposed:
+            raise serializers.ValidationError({"disposed_date": "Weka tarehe mali ilipouzwa au kuondolewa."})
         return attrs
