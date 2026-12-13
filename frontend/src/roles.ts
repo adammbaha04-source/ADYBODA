@@ -3,7 +3,7 @@
 export type Role = "owner" | "manager" | "driver";
 
 export type View =
-  | "vehicles" | "assets" | "income" | "service" | "maintenance" | "debt" | "changamoto" | "ripoti"
+  | "vehicles" | "assets" | "financial" | "income" | "service" | "maintenance" | "debt" | "changamoto" | "ripoti"
   | "grafu" | "chatbot" | "users" | "tools" | "budget" | "profile" | "settings";
 
 export interface MenuItem { key: View; label: string; icon: string; }
@@ -11,6 +11,7 @@ export interface MenuItem { key: View; label: string; icon: string; }
 export const MENU: MenuItem[] = [
   { key: "vehicles", label: "Vehicles", icon: "🚗" },
   { key: "assets", label: "Mali za Biashara", icon: "🏢" },
+  { key: "financial", label: "Hali ya Fedha", icon: "💰" },
   { key: "budget", label: "Bajeti", icon: "🎯" },
   { key: "income", label: "Matumizi", icon: "💵" },
   { key: "service", label: "Service", icon: "🔧" },
