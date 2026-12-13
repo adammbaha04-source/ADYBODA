@@ -3,6 +3,7 @@ import { createTeamMember, deleteTeamMember, listTeam } from "./api";
 import { updateTeamMember } from "./api_extra";
 import type { TeamMember, Vehicle } from "./types";
 import "./UsersPage.css";
+import AppDialog from "./AppDialog";
 
 type TeamRole = "manager" | "driver";
 
@@ -47,6 +48,7 @@ function TeamEditor({
   }
 
   return (
+    <AppDialog title={`Hariri mtumiaji · ${member.username}`} onClose={onCancel} size="large">
     <form onSubmit={save} style={{ width: "100%" }}>
       <label>Jina la mtumiaji
         <input value={username} onChange={(e) => setUsername(e.target.value)} required />
@@ -78,6 +80,7 @@ function TeamEditor({
         <button type="button" className="ghost" onClick={onCancel}>Funga</button>
       </div>
     </form>
+    </AppDialog>
   );
 }
 
@@ -172,8 +175,7 @@ export default function UsersPage({ vehicles }: { vehicles: Vehicle[] }) {
       </button>
 
       {showAdd && (
-        <section className="card up-form">
-          <h3>Sajili Manager au Driver</h3>
+        <AppDialog title="Sajili Manager au Driver" onClose={() => setShowAdd(false)} size="large">
           <form onSubmit={submit}>
             <label>Jina la mtumiaji
               <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="mfano: hemed" required />
@@ -202,7 +204,7 @@ export default function UsersPage({ vehicles }: { vehicles: Vehicle[] }) {
             </div>
             <button type="submit" disabled={busy}>{busy ? "Inasajili..." : "Sajili Mtumiaji"}</button>
           </form>
-        </section>
+        </AppDialog>
       )}
 
       <div className="up-tools">
