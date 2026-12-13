@@ -11,7 +11,7 @@ from django.db.models import Q, Sum
 
 from fleet.models import (
     AssetRecord, DriverPeriod, FinancialPositionSnapshot, KPISetting, LostDays,
-    MaintenanceSchedule, Return, ServiceRecord, TyreRecord, Vehicle,
+    MaintenanceSchedule, PersonalExpense, Return, ServiceRecord, TyreRecord, Vehicle,
 )
 from fleet.reports import build_report
 from fleet.engine import in_income_window, month_weeks, months_between, resolve_week, week_span
@@ -592,16 +592,49 @@ def _active_vehicle_count(owner, as_of):
     return count
 
 
+def _market_asset_base(owner, as_of, vehicle_id=None):
+    """Vehicle market values plus cumulative recorded profit retained after recorded owner spending."""
+    vehicles = Vehicle.objects.filter(owner=owner)
+    if vehicle_id:
+        vehicles = vehicles.filter(pk=vehicle_id)
+    market_values = list(vehicles.values_list("market_value", flat=True))
+    if not market_values or any(value is None or value <= 0 for value in market_values):
+        return None, None
+    first_dates = [
+        Return.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
+        ServiceRecord.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
+        TyreRecord.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
+        PersonalExpense.objects.filter(owner=owner).order_by("day").values_list("day", flat=True).first(),
+    ]
+    first_dates = [value for value in first_dates if value and value <= as_of]
+    first_month = min(first_dates).strftime("%Y-%m") if first_dates else as_of.strftime("%Y-%m")
+    historical = build_report(owner, first_month, as_of.strftime("%Y-%m"), vehicle_id)
+    retained_profit = float(historical["totals"].get("profit") or 0)
+    vehicle_value = float(sum(market_values))
+    total_assets = vehicle_value + retained_profit
+    return (total_assets if total_assets > 0 else None), vehicle_value
+
+
 def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, previous, prior, vehicle_id):
     cur = _financial_position_kpi_inputs(owner, end)
     prev = _financial_position_kpi_inputs(owner, previous_end)
     prior_in = _financial_position_kpi_inputs(owner, prior_end)
     result = {}
 
-    def debt_to_asset(d):
-        if not d["asset_base_complete"] or not d["total_assets"] or d["total_assets"] <= 0:
-            return None
-        return d["total_liabilities"] / d["total_assets"] * 100
+    current_assets, current_vehicle_value = _market_asset_base(owner, end, vehicle_id)
+    previous_assets, previous_vehicle_value = _market_asset_base(owner, previous_end, vehicle_id)
+    current_debt = sum(row["balance"] for row in _debt_balances(owner, end))
+    previous_debt = sum(row["balance"] for row in _debt_balances(owner, previous_end))
+    dta = current_debt / current_assets * 100 if current_assets else None
+    dta_prev = previous_debt / previous_assets * 100 if previous_assets else None
+    result["debt_to_asset_ratio"] = _metric(
+        "debt_to_asset_ratio", dta, dta_prev, "percent", "lower",
+        available=dta is not None,
+        reason="Weka thamani ya sokoni kwa kila gari; mali huhesabiwa kama thamani ya magari pamoja na faida iliyokusanywa.",
+        formula="Jumla ya salio la Madeni Yangu ÷ (thamani ya magari + faida iliyokusanywa) × 100.",
+        impact="Huonyesha ni asilimia gani ya mali inayofunikwa na madeni yaliyobaki.",
+        action="Punguza madeni au ongeza mali yenye thamani."
+    )
 
     def current_ratio(d):
         if d["cash"] is None or d["current_liabilities"] <= 0:
@@ -621,13 +654,6 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
     cash_missing = cur["cash"] is None
     reason_cash = "Weka salio la fedha (Financial Position) ndani ya siku 92 kabla ya tarehe ya kipimo."
 
-    dta, dta_prev = debt_to_asset(cur), debt_to_asset(prev)
-    result["debt_to_asset_ratio"] = _metric(
-        "debt_to_asset_ratio", dta, dta_prev, "percent", "lower",
-        available=dta is not None, not_started=cash_missing,
-        reason=reason_cash + " Pia rekodi zote za vyombo ziwe kwenye Asset Register.",
-        formula="Total liabilities ÷ total assets × 100 (total assets = thamani ya Asset Register + fedha taslimu)."
-    )
     cr, cr_prev = current_ratio(cur), current_ratio(prev)
     result["current_ratio"] = _metric(
         "current_ratio", cr, cr_prev, "ratio", "higher",
@@ -671,25 +697,17 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
         action="Hakikisha vyombo vyote vina tarehe ya kuingia na kutolewa kwenye Asset Register."
     )
 
-    surplus_cur, surplus_prev = _surplus(current), _surplus(previous)
-
-    def average_assets(a, b):
-        if a["total_assets"] is None or b["total_assets"] is None:
-            return None
-        average = (a["total_assets"] + b["total_assets"]) / 2
-        return average if average > 0 else None
-
-    roa_base = average_assets(cur, prev)
-    roa_base_prev = average_assets(prev, prior_in)
-    roa = surplus_cur / roa_base * 100 if roa_base else None
-    roa_prev = surplus_prev / roa_base_prev * 100 if roa_base_prev else None
+    profit_cur = _value(current, "profit")
+    profit_prev = _value(previous, "profit")
+    roa = profit_cur / current_assets * 100 if current_assets else None
+    roa_prev = profit_prev / previous_assets * 100 if previous_assets else None
     result["return_on_assets"] = _metric(
         "return_on_assets", roa, roa_prev, "percent", "higher",
-        available=roa is not None, not_started=cash_missing,
-        reason=reason_cash,
-        formula="Ziada ya uendeshaji ya kipindi ÷ wastani wa jumla ya mali (mwanzo na mwisho) × 100.",
-        impact="Proxy: hutumia ziada ya uendeshaji badala ya net profit ya kihasibu.",
-        action="Linganisha ROA na malengo ya uwekezaji wa mmiliki."
+        available=roa is not None,
+        reason="Thamani ya magari au faida iliyokusanywa haitoshi kuunda jumla chanya ya mali.",
+        formula="Faida ya kipindi ÷ (thamani ya magari + faida iliyokusanywa) × 100.",
+        impact="Hupima faida ya kipindi ikilinganishwa na mali zote zinazotumika kwenye biashara.",
+        action="Kagua faida ya biashara na thamani ya mali za magari."
     )
 
     ce, ce_prev = capital_employed(cur), capital_employed(prev)
