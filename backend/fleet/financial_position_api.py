@@ -44,7 +44,7 @@ class FinancialPositionSummaryView(APIView):
 
         owner = request.user
         snapshot = FinancialPositionSnapshot.objects.filter(
-            owner=owner, as_of_date__lte=as_of
+            owner=owner, as_of_date=as_of
         ).order_by("-as_of_date", "-id").first()
 
         assets = list(AssetRecord.objects.filter(
@@ -52,7 +52,7 @@ class FinancialPositionSummaryView(APIView):
         ).select_related("vehicle"))
         fixed_assets = sum(asset.book_value(as_of) for asset in assets)
 
-        debts = list(PersonalDebt.objects.filter(owner=owner).prefetch_related("payments"))
+        debts = list(PersonalDebt.objects.filter(owner=owner, date_incurred__lte=as_of).prefetch_related("payments"))
         current = non_current = unknown_maturity = total_liabilities = 0
         current_cutoff = as_of + timedelta(days=365)
         for debt in debts:
