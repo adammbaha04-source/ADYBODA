@@ -417,3 +417,7 @@ class GoogleIdentity(models.Model):
 
     def __str__(self):
         return f"Google identity for {self.user.username}"
+
+
+# Phase 2C: point-in-time business cash balance.
+from fleet.financial_position import FinancialPositionSnapshot  # noqa: E402, F401

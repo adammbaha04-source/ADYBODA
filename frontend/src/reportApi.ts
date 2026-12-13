@@ -93,7 +93,7 @@ export interface EnterpriseKPIMetric {
   value: number | null;
   previous_value: number | null;
   change: number | null;
-  unit: "percent" | "currency" | "not_started";
+  unit: "percent" | "currency" | "ratio" | "not_started";
   status: "good" | "watch" | "poor" | "neutral" | "insufficient" | "not_started";
   status_label: string;
   target: number | null;
