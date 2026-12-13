@@ -19,6 +19,10 @@ from fleet.services import build_config
 from fleet.personal_debts import PersonalDebt
 
 
+# Snapshot ya salio la fedha inakubaliwa ikiwa ndani ya siku hizi kabla ya tarehe ya kipimo.
+CASH_SNAPSHOT_MAX_AGE_DAYS = 92
+
+
 KPI_CATALOG = [
     ("revenue_growth", "Financial Performance", "Revenue Growth", "percent", "higher",
      "Ukuaji wa makusanyo dhidi ya kipindi kilichotangulia."),
@@ -48,38 +52,38 @@ KPI_CATALOG = [
      "Malipo ya deni kwenye debt engine dhidi ya deni la mwanzo pamoja na deni jipya."),
     ("outstanding_debt_ratio", "Revenue & Collection", "Outstanding Debt Ratio", "percent", "lower",
      "Deni linaloonekana kwenye debt engine dhidi ya lengo la kipindi."),
-    ("debt_aging", "Revenue & Collection", "Debt Aging", "not_started", "lower",
-     "Mgawanyo wa madeni ya dereva kwa umri wake bado haujahifadhiwa kihistoria."),
+    ("debt_aging", "Revenue & Collection", "Debt Aging", "percent", "lower",
+     "Sehemu ya madeni yanayobaki yaliyo zaidi ya siku 90 tangu yalipoingia."),
     ("driver_target_achievement", "Driver Performance", "Driver Target Achievement", "percent", "higher",
      "Makusanyo ya madereva dhidi ya malengo yao ya siku za kazi walizokuwa kwenye chombo."),
-    ("driver_collection_compliance", "Driver Performance", "Driver Collection Compliance", "not_started", "higher",
-     "Inahitaji ratiba ya makabidhiano ya kila siku na uthibitisho wa muda wa kupokea rejesho."),
+    ("driver_collection_compliance", "Driver Performance", "Driver Collection Compliance", "percent", "higher",
+     "Marejesho yaliyothibitishwa dhidi ya marejesho yote yaliyorekodiwa."),
     ("late_payment_rate", "Driver Performance", "Late Payment Rate", "not_started", "lower",
      "Inahitaji tarehe/muda wa rejesho lililotakiwa na muda halisi wa kupokelewa."),
     ("driver_reliability", "Driver Performance", "Driver Reliability", "percent", "lower",
      "Matukio yaliyothibitishwa kwa kila siku 100 za kazi za madereva."),
     ("driver_turnover_rate", "Driver Performance", "Driver Turnover Rate", "percent", "lower",
      "Vipindi vya madereva vilivyomalizika dhidi ya wastani wa madereva waliokuwa kazini."),
-    ("debt_to_asset_ratio", "Debt & Liquidity", "Debt-to-Asset Ratio", "not_started", "lower",
-     "Inahitaji Asset Register na salio la madeni ya kifedha."),
+    ("debt_to_asset_ratio", "Debt & Liquidity", "Debt-to-Asset Ratio", "percent", "lower",
+     "Jumla ya madeni dhidi ya jumla ya mali (Asset Register pamoja na fedha taslimu)."),
     ("current_ratio", "Debt & Liquidity", "Current Ratio", "ratio", "higher",
-     "Inahitaji current assets na current liabilities."),
+     "Fedha taslimu dhidi ya madeni yanayodaiwa ndani ya miezi 12 au yasiyo na tarehe."),
     ("cash_flow_coverage", "Debt & Liquidity", "Cash Flow Coverage", "not_started", "higher",
      "Inahitaji cash flow iliyothibitishwa na ratiba ya madeni."),
-    ("working_capital", "Debt & Liquidity", "Working Capital", "not_started", "higher",
-     "Inahitaji current assets na current liabilities."),
-    ("debt_repayment_progress", "Debt & Liquidity", "Debt Repayment Progress", "not_started", "higher",
-     "Inahitaji ratiba ya marejesho na salio la awali la kila deni."),
-    ("return_on_assets", "Strategic Growth", "Return on Assets (ROA)", "not_started", "higher",
-     "Inahitaji thamani ya assets na net operating profit inayotambulika kihasibu."),
+    ("working_capital", "Debt & Liquidity", "Working Capital", "currency", "higher",
+     "Fedha taslimu pungufu ya madeni yanayodaiwa ndani ya miezi 12 au yasiyo na tarehe."),
+    ("debt_repayment_progress", "Debt & Liquidity", "Debt Repayment Progress", "percent", "higher",
+     "Malipo yaliyofanyika dhidi ya jumla ya madeni yaliyoingia."),
+    ("return_on_assets", "Strategic Growth", "Return on Assets (ROA)", "percent", "higher",
+     "Ziada ya uendeshaji ya kipindi dhidi ya wastani wa jumla ya mali. Ni proxy, si faida halisi ya kihasibu."),
     ("return_on_investment", "Strategic Growth", "Return on Investment (ROI)", "not_started", "higher",
-     "Inahitaji mtaji uliowekezwa na faida inayohusishwa na uwekezaji."),
-    ("return_on_capital_employed", "Strategic Growth", "Return on Capital Employed (ROCE)", "not_started", "higher",
-     "Inahitaji EBIT, total assets na current liabilities."),
-    ("asset_growth_rate", "Strategic Growth", "Asset Growth Rate", "not_started", "higher",
-     "Inahitaji Asset Register yenye thamani za kihistoria."),
-    ("fleet_growth_rate", "Strategic Growth", "Fleet Growth Rate", "not_started", "higher",
-     "Inahitaji tarehe sahihi za kuingizwa/kutolewa kwa vyombo kwenye fleet."),
+     "Inahitaji rekodi za uwekezaji wa mmiliki na faida inayohusishwa nao."),
+    ("return_on_capital_employed", "Strategic Growth", "Return on Capital Employed (ROCE)", "percent", "higher",
+     "Ziada ya uendeshaji dhidi ya mtaji ulioajiriwa (jumla ya mali pungufu ya madeni ya muda mfupi)."),
+    ("asset_growth_rate", "Strategic Growth", "Asset Growth Rate", "percent", "higher",
+     "Mabadiliko ya thamani ya Asset Register kati ya vipindi viwili."),
+    ("fleet_growth_rate", "Strategic Growth", "Fleet Growth Rate", "percent", "higher",
+     "Mabadiliko ya idadi ya vyombo vilivyo kwenye fleet kati ya vipindi viwili."),
 ]
 
 
@@ -155,6 +159,11 @@ def _metric(code, value=None, previous=None, unit="percent", direction="higher",
 
 def _value(report, key):
     return float(report.get("totals", {}).get(key) or 0)
+
+
+def _surplus(report):
+    t = report["totals"]
+    return float(t.get("collected") or 0) - float(t.get("expenses") or 0)
 
 
 def _financial_metrics(current, previous, prior, owner, start, end):
@@ -366,11 +375,6 @@ def _collection_metrics(current, previous, prior, owner, start, end):
         reason="Lengo la makusanyo halipo au ni sifuri.",
         formula="Deni la rejesho lililobaki mwisho wa kipindi ÷ lengo la kipindi × 100."
     )
-    metrics["debt_aging"] = _metric(
-        "debt_aging", available=False, not_started=True,
-        reason="Debt engine huhesabu salio upya, lakini bado hatuna allocation ya kihistoria ya kila deni kwa aging buckets bila kuhifadhi historia ya madeni.",
-        formula="Inahitaji umri wa kila deni lililobaki (0–30, 31–60, 61–90, zaidi ya siku 90)."
-    )
     return metrics
 
 
@@ -394,6 +398,8 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             | Q(week_number__isnull=True, day__range=(period_start, period_end))
         )
         unlinked = returns.filter(Q(driver_period__isnull=True) | Q(driver_period__driver_name="")).count()
+        returns_total = returns.count()
+        returns_confirmed = returns.filter(confirmed_at__isnull=False).count()
         driver_expected = 0.0
         driver_collected = 0
         collected_by_period = {
@@ -433,6 +439,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
         return {
             "expected": driver_expected, "collected": driver_collected,
             "driver_days": driver_days, "unlinked": unlinked,
+            "returns_total": returns_total, "returns_confirmed": returns_confirmed,
             "confirmed_events": confirmed_events,
             "reliability_tracking_started": reliability_tracking_started,
             "turnover": ended_periods / average_drivers * 100 if average_drivers else None,
@@ -450,9 +457,14 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
         formula="Makusanyo yaliyohusishwa na dereva ÷ lengo la chombo lililogawiwa kwa uwiano wa siku za kazi za kipindi cha dereva × 100."
     )
     metrics["driver_collection_compliance"] = _metric(
-        "driver_collection_compliance", available=False, not_started=True,
-        reason="Mfumo bado hauna ratiba ya muda wa makabidhiano na muda halisi wa kupokea rejesho kwa kila siku.",
-        formula="Inahitaji handover due time na received time kwa kila siku ya kazi."
+        "driver_collection_compliance",
+        current_stats["returns_confirmed"] / current_stats["returns_total"] * 100 if current_stats["returns_total"] else None,
+        previous_stats["returns_confirmed"] / previous_stats["returns_total"] * 100 if previous_stats["returns_total"] else None,
+        available=current_stats["returns_total"] > 0,
+        reason="Hakuna marejesho yaliyorekodiwa kwenye kipindi hiki.",
+        formula="Marejesho yaliyothibitishwa (confirmed_at) ÷ marejesho yote yaliyorekodiwa × 100.",
+        impact="Hupima kama marejesho yaliyorekodiwa yamethibitishwa na msimamizi.",
+        action="Thibitisha marejesho yaliyorekodiwa ili kipimo kiwe sahihi."
     )
     metrics["late_payment_rate"] = _metric(
         "late_payment_rate", available=False, not_started=True,
@@ -479,83 +491,219 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     return metrics
 
 
-def _financial_position_kpi_inputs(owner, as_of):
-    """Return conservative balance-sheet inputs; never infer missing cash or assets."""
-    snapshot = FinancialPositionSnapshot.objects.filter(
-        owner=owner, as_of_date=as_of
-    ).order_by("-as_of_date", "-id").first()
-    assets = list(AssetRecord.objects.filter(
-        owner=owner, acquisition_date__lte=as_of
-    ).select_related("vehicle"))
-    fixed_assets = sum(asset.book_value(as_of) for asset in assets)
-    registered_vehicle_ids = [asset.vehicle_id for asset in assets if asset.vehicle_id]
-    missing_vehicles = owner.vehicles.exclude(id__in=registered_vehicle_ids).count()
-
-    current = non_current = unknown = total = 0
+def _debt_balances(owner, as_of):
+    """Balance of every owner debt incurred on or before as_of, as it stood on that date."""
     cutoff = as_of + timedelta(days=365)
+    rows = []
     for debt in PersonalDebt.objects.filter(owner=owner, date_incurred__lte=as_of).prefetch_related("payments"):
         accrued = max((as_of - debt.accrue_from).days + 1, 0) * debt.daily_rate if debt.daily_rate and debt.accrue_from else 0
         gross = max(debt.amount + accrued + debt.adjustment, 0)
         paid = sum(payment.amount for payment in debt.payments.all() if payment.paid_on <= as_of)
-        balance = max(gross - paid, 0)
-        total += balance
-        if not balance:
-            continue
-        if debt.due_date is None:
-            unknown += balance
-        elif debt.due_date <= cutoff:
-            current += balance
-        else:
-            non_current += balance
+        rows.append({
+            "gross": gross,
+            "paid": min(paid, gross),
+            "balance": max(gross - paid, 0),
+            "age_days": (as_of - debt.date_incurred).days,
+            # Deni lisilo na tarehe ya kulipa linachukuliwa kuwa la muda mfupi (linadaiwa wakati wowote).
+            "current": debt.due_date is None or debt.due_date <= cutoff,
+        })
+    return rows
+
+
+def _financial_position_kpi_inputs(owner, as_of):
+    """Balance-sheet inputs using the latest cash snapshot on or before as_of, within a reasonable age."""
+    snapshot = FinancialPositionSnapshot.objects.filter(
+        owner=owner,
+        as_of_date__lte=as_of,
+        as_of_date__gte=as_of - timedelta(days=CASH_SNAPSHOT_MAX_AGE_DAYS),
+    ).order_by("-as_of_date", "-id").first()
+    assets = list(AssetRecord.objects.filter(
+        owner=owner, acquisition_date__lte=as_of
+    ))
+    fixed_assets = sum(asset.book_value(as_of) for asset in assets)
+    # Gari lisilo na rekodi kwenye Asset Register kabisa: register haijakamilika.
+    missing_vehicles = owner.vehicles.filter(asset_record__isnull=True).count()
+
+    rows = _debt_balances(owner, as_of)
+    current_liabilities = sum(row["balance"] for row in rows if row["current"])
+    non_current_liabilities = sum(row["balance"] for row in rows if not row["current"])
+    total_liabilities = current_liabilities + non_current_liabilities
 
     cash = snapshot.cash_balance if snapshot else None
     total_assets = fixed_assets + cash if cash is not None else None
-    complete = bool(snapshot and missing_vehicles == 0 and unknown == 0)
     return {
+        "snapshot_date": snapshot.as_of_date if snapshot else None,
         "cash": cash, "current_assets": cash, "fixed_assets": fixed_assets,
-        "total_assets": total_assets, "current_liabilities": current,
-        "non_current_liabilities": non_current, "unknown_liabilities": unknown,
-        "total_liabilities": total, "missing_vehicles": missing_vehicles,
-        "complete": complete,
-        "asset_base_complete": bool(snapshot and missing_vehicles == 0),
-        "liquidity_complete": complete,
+        "total_assets": total_assets, "current_liabilities": current_liabilities,
+        "non_current_liabilities": non_current_liabilities, "total_liabilities": total_liabilities,
+        "missing_vehicles": missing_vehicles,
+        "asset_base_complete": missing_vehicles == 0,
+        "liquidity_complete": cash is not None,
     }
 
 
-def _balance_sheet_kpis(owner, as_of, previous_as_of):
-    current = _financial_position_kpi_inputs(owner, as_of)
-    previous = _financial_position_kpi_inputs(owner, previous_as_of)
+def _active_vehicle_count(owner, as_of):
+    """Vehicles in the fleet on as_of, using the Asset Register acquisition and disposal dates."""
+    registers = {asset.vehicle_id: asset for asset in AssetRecord.objects.filter(owner=owner, vehicle__isnull=False)}
+    count = 0
+    for vehicle in Vehicle.objects.filter(owner=owner):
+        asset = registers.get(vehicle.id)
+        if asset is None:
+            count += 1
+            continue
+        disposed = asset.status == "disposed" and asset.disposed_date and asset.disposed_date <= as_of
+        if asset.acquisition_date <= as_of and not disposed:
+            count += 1
+    return count
 
-    def metric_value(data, code):
-        if code == "debt_to_asset_ratio":
-            if not data["asset_base_complete"] or data["total_assets"] is None:
-                return None
-            return data["total_liabilities"] / data["total_assets"] * 100 if data["total_assets"] > 0 else None
-        if not data["liquidity_complete"] or data["total_assets"] is None:
-            return None
-        if code == "working_capital":
-            return data["current_assets"] - data["current_liabilities"] if data["current_assets"] is not None else None
-        if code == "current_ratio":
-            return data["current_assets"] / data["current_liabilities"] if data["current_assets"] is not None and data["current_liabilities"] > 0 else None
-        return None
 
+def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, previous, prior, vehicle_id):
+    cur = _financial_position_kpi_inputs(owner, end)
+    prev = _financial_position_kpi_inputs(owner, previous_end)
+    prior_in = _financial_position_kpi_inputs(owner, prior_end)
     result = {}
-    definitions = [
-        ("debt_to_asset_ratio", "percent", "lower", "Total liabilities ÷ total assets × 100."),
-        ("current_ratio", "ratio", "higher", "Current assets (cash only) ÷ current liabilities."),
-        ("working_capital", "currency", "higher", "Current assets (cash only) − current liabilities."),
-    ]
-    for code, unit, direction, formula in definitions:
-        value = metric_value(current, code)
-        previous_value = metric_value(previous, code)
-        result[code] = _metric(
-            code, value, previous_value, unit, direction,
-            available=value is not None,
-            reason="Taarifa za salio la fedha, Asset Register au due date za madeni hazijakamilika; current assets kwa sasa ni cash pekee.",
-            not_started=current["cash"] is None,
-            formula=formula,
-        )
+
+    def debt_to_asset(d):
+        if not d["asset_base_complete"] or not d["total_assets"] or d["total_assets"] <= 0:
+            return None
+        return d["total_liabilities"] / d["total_assets"] * 100
+
+    def current_ratio(d):
+        if d["cash"] is None or d["current_liabilities"] <= 0:
+            return None
+        return d["cash"] / d["current_liabilities"]
+
+    def working_capital(d):
+        if d["cash"] is None:
+            return None
+        return d["cash"] - d["current_liabilities"]
+
+    def capital_employed(d):
+        if d["total_assets"] is None:
+            return None
+        return d["total_assets"] - d["current_liabilities"]
+
+    cash_missing = cur["cash"] is None
+    reason_cash = "Weka salio la fedha (Financial Position) ndani ya siku 92 kabla ya tarehe ya kipimo."
+
+    dta, dta_prev = debt_to_asset(cur), debt_to_asset(prev)
+    result["debt_to_asset_ratio"] = _metric(
+        "debt_to_asset_ratio", dta, dta_prev, "percent", "lower",
+        available=dta is not None, not_started=cash_missing,
+        reason=reason_cash + " Pia rekodi zote za vyombo ziwe kwenye Asset Register.",
+        formula="Total liabilities ÷ total assets × 100 (total assets = thamani ya Asset Register + fedha taslimu)."
+    )
+    cr, cr_prev = current_ratio(cur), current_ratio(prev)
+    result["current_ratio"] = _metric(
+        "current_ratio", cr, cr_prev, "ratio", "higher",
+        available=cr is not None, not_started=cash_missing,
+        reason=reason_cash + " Kipimo pia kinahitaji madeni yanayodaiwa ndani ya miezi 12.",
+        formula="Fedha taslimu ÷ madeni yanayodaiwa ndani ya miezi 12 au yasiyo na tarehe."
+    )
+    wc, wc_prev = working_capital(cur), working_capital(prev)
+    result["working_capital"] = _metric(
+        "working_capital", wc, wc_prev, "currency", "higher",
+        available=wc is not None, not_started=cash_missing,
+        reason=reason_cash,
+        formula="Fedha taslimu − madeni yanayodaiwa ndani ya miezi 12 au yasiyo na tarehe."
+    )
+
+    growth_ok = cur["asset_base_complete"] and prev["asset_base_complete"] and prior_in["asset_base_complete"]
+    fixed_cur, fixed_prev, fixed_prior = cur["fixed_assets"], prev["fixed_assets"], prior_in["fixed_assets"]
+    ag = (fixed_cur - fixed_prev) / fixed_prev * 100 if growth_ok and fixed_prev > 0 else None
+    ag_prev = (fixed_prev - fixed_prior) / fixed_prior * 100 if growth_ok and fixed_prior > 0 else None
+    result["asset_growth_rate"] = _metric(
+        "asset_growth_rate", ag, ag_prev, "percent", "higher",
+        available=ag is not None,
+        reason="Asset Register haijakamilika kwa vyombo vyote, au hakuna thamani ya mali kwenye kipindi kilichotangulia.",
+        formula="(Thamani ya mali mwisho wa kipindi − mwisho wa kipindi kilichotangulia) ÷ mwisho wa kipindi kilichotangulia × 100.",
+        impact="Hupima kama thamani ya mali ya biashara inaongezeka au inapungua kwa kutumia book value.",
+        action="Hakikisha vyombo vyote vina rekodi kwenye Asset Register."
+    )
+
+    fleet_ok = growth_ok and vehicle_id is None
+    fc = _active_vehicle_count(owner, end) if fleet_ok else None
+    fp = _active_vehicle_count(owner, previous_end) if fleet_ok else None
+    fpr = _active_vehicle_count(owner, prior_end) if fleet_ok else None
+    fg = (fc - fp) / fp * 100 if fleet_ok and fp and fp > 0 else None
+    fg_prev = (fp - fpr) / fpr * 100 if fleet_ok and fpr and fpr > 0 else None
+    result["fleet_growth_rate"] = _metric(
+        "fleet_growth_rate", fg, fg_prev, "percent", "higher",
+        available=fg is not None,
+        reason="Kipimo hiki kinahitaji kuchagua fleet nzima (si chombo kimoja) na Asset Register kukamilika.",
+        formula="(Idadi ya vyombo mwisho wa kipindi − kipindi kilichotangulia) ÷ kipindi kilichotangulia × 100.",
+        impact="Hupima kama fleet inakua au inapungua.",
+        action="Hakikisha vyombo vyote vina tarehe ya kuingia na kutolewa kwenye Asset Register."
+    )
+
+    surplus_cur, surplus_prev = _surplus(current), _surplus(previous)
+
+    def average_assets(a, b):
+        if a["total_assets"] is None or b["total_assets"] is None:
+            return None
+        average = (a["total_assets"] + b["total_assets"]) / 2
+        return average if average > 0 else None
+
+    roa_base = average_assets(cur, prev)
+    roa_base_prev = average_assets(prev, prior_in)
+    roa = surplus_cur / roa_base * 100 if roa_base else None
+    roa_prev = surplus_prev / roa_base_prev * 100 if roa_base_prev else None
+    result["return_on_assets"] = _metric(
+        "return_on_assets", roa, roa_prev, "percent", "higher",
+        available=roa is not None, not_started=cash_missing,
+        reason=reason_cash,
+        formula="Ziada ya uendeshaji ya kipindi ÷ wastani wa jumla ya mali (mwanzo na mwisho) × 100.",
+        impact="Proxy: hutumia ziada ya uendeshaji badala ya net profit ya kihasibu.",
+        action="Linganisha ROA na malengo ya uwekezaji wa mmiliki."
+    )
+
+    ce, ce_prev = capital_employed(cur), capital_employed(prev)
+    roce = surplus_cur / ce * 100 if ce and ce > 0 else None
+    roce_prev = surplus_prev / ce_prev * 100 if ce_prev and ce_prev > 0 else None
+    result["return_on_capital_employed"] = _metric(
+        "return_on_capital_employed", roce, roce_prev, "percent", "higher",
+        available=roce is not None, not_started=cash_missing,
+        reason=reason_cash,
+        formula="Ziada ya uendeshaji ÷ (jumla ya mali − madeni ya muda mfupi) × 100.",
+        impact="Proxy: hutumia ziada ya uendeshaji badala ya EBIT ya kihasibu.",
+        action="Punguza madeni ya muda mfupi au ongeza mali yenye tija."
+    )
     return result
+
+
+def _debt_kpis(owner, end, previous_end):
+    current_rows = _debt_balances(owner, end)
+    previous_rows = _debt_balances(owner, previous_end)
+
+    def repayment(rows):
+        gross = sum(row["gross"] for row in rows)
+        paid = sum(row["paid"] for row in rows)
+        return paid / gross * 100 if gross else None
+
+    def aging(rows):
+        total = sum(row["balance"] for row in rows)
+        old = sum(row["balance"] for row in rows if row["age_days"] > 90)
+        return old / total * 100 if total else None
+
+    rp, rp_prev = repayment(current_rows), repayment(previous_rows)
+    ag, ag_prev = aging(current_rows), aging(previous_rows)
+    return {
+        "debt_repayment_progress": _metric(
+            "debt_repayment_progress", rp, rp_prev, "percent", "higher",
+            available=rp is not None,
+            reason="Hakuna deni lililoandikwa hadi tarehe ya kipimo.",
+            formula="Malipo yaliyofanyika ÷ jumla ya madeni (kiasi + ushuru + marekebisho) × 100."
+        ),
+        "debt_aging": _metric(
+            "debt_aging", ag, ag_prev, "percent", "lower",
+            available=ag is not None,
+            reason="Hakuna salio la deni linalobaki kwa tarehe ya kipimo.",
+            formula="Salio la madeni yaliyo zaidi ya siku 90 tangu yalipoingia ÷ salio lote la madeni × 100.",
+            impact="Huonyesha sehemu ya madeni iliyokaa muda mrefu bila kulipwa.",
+            action="Fuatilia madeni ya zaidi ya siku 90 kwanza."
+        ),
+    }
+
 
 def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     previous_start, previous_end = _previous_range(start, end)
@@ -569,7 +717,11 @@ def build_enterprise_kpis(owner, start, end, vehicle_id=None):
     metrics.update(_fleet_metrics(current, previous, owner, start, end, vehicle_id))
     metrics.update(_collection_metrics(current, previous, prior, owner, start, end))
     metrics.update(_driver_metrics(current, previous, owner, start, end, vehicle_id))
-    metrics.update(_balance_sheet_kpis(owner, _month_end(end), _month_end(previous_end)))
+    metrics.update(_debt_kpis(owner, _month_end(end), _month_end(previous_end)))
+    metrics.update(_position_and_strategic_kpis(
+        owner, _month_end(end), _month_end(previous_end), _month_end(prior_end),
+        current, previous, prior, vehicle_id,
+    ))
 
     period_end = _month_end(end)
     for code, category, title, unit, direction, meaning in KPI_CATALOG:
