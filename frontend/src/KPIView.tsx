@@ -255,6 +255,11 @@ export default function KPIView({ data, period }: Props) {
           ) : (
             <>
               <p className="kpi-footnote">{result.note} Ulinganisho: {result.previous_from} hadi {result.previous_to}.</p>
+              <div className="kpi-health-legend" aria-label="Maana ya rangi za KPI">
+                <span><i className="kpi-health-dot good" /> Kijani: Nzuri / lengo limefikiwa</span>
+                <span><i className="kpi-health-dot poor" /> Nyekundu: Mbaya / lengo halijafikiwa</span>
+                <span><i className="kpi-health-dot neutral" /> Kijivu: Hakuna benchmark ya kutosha</span>
+              </div>
               {grouped.map(([category, metrics]) => (
                 <section className="kpi-category" key={category}>
                   <h3>{category}</h3>
