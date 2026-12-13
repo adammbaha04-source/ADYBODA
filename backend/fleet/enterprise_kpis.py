@@ -200,7 +200,7 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     previous_actual = sum(float(v or 0) for v in previous.get("budget_actuals", {}).get("business", {}).values())
     metrics["budget_variance"] = _metric(
         "budget_variance", business_actual - business_budget, previous_actual - previous_budget if previous_budget > 0 else None, "currency", "lower_abs",
-        available=business_budget > 0 and current.get("budget_comparison_available", False),
+        available=business_budget > 0,
         reason="Weka bajeti ya biashara. Ulinganisho wa bajeti ya biashara unapatikana kwenye ripoti ya fleet nzima, si ripoti ya chombo kimoja.",
         formula="Matumizi halisi yaliyolipwa − bajeti ya biashara. Chanya = umevuka bajeti; hasi = chini ya bajeti.",
         impact="Huonyesha kama matumizi yaliyolipwa yamezidi kiwango kilichopangwa.",
@@ -396,6 +396,10 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
         unlinked = returns.filter(Q(driver_period__isnull=True) | Q(driver_period__driver_name="")).count()
         driver_expected = 0.0
         driver_collected = 0
+        collected_by_period = {
+            row["driver_period_id"]: row["v"] or 0
+            for row in returns.order_by().values("driver_period_id").annotate(v=Sum("amount"))
+        }
         driver_days = 0
         vehicle_report = {row["id"]: row for row in report.get("vehicles", [])}
         scheduled_by_vehicle = {
@@ -413,7 +417,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             vehicle_scheduled = scheduled_by_vehicle.get(period.vehicle_id, 0)
             if vehicle_scheduled:
                 driver_expected += vehicle_target * scheduled / vehicle_scheduled
-            driver_collected += returns.filter(driver_period=period).aggregate(v=Sum("amount"))["v"] or 0
+            driver_collected += collected_by_period.get(period.id, 0)
 
         confirmed_events = DriverReliabilityEvent.objects.filter(
             driver_period__vehicle__in=vehicles,
@@ -468,7 +472,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     metrics["driver_turnover_rate"] = _metric(
         "driver_turnover_rate", current_stats["turnover"], previous_stats["turnover"],
         direction="lower",
-        available=current_stats["turnover"] is not None and current_stats["turnover"] > 0,
+        available=current_stats["turnover"] is not None,
         reason="Historia ya mabadiliko ya madereva bado haitoshi kupima turnover; hakuna kipindi cha dereva kilichofungwa.",
         formula="Vipindi vya madereva vilivyomalizika ÷ wastani wa madereva waliokuwa kazini × 100."
     )
