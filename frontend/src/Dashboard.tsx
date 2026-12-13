@@ -229,6 +229,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
           />
         )}
 
+        {view === "assets" && role === "owner" && <AssetsPage />}
         {view === "income" && <ExpensesPage month={month} />}
         {view === "budget" && <BudgetPage month={month} vehicles={vehicles} />}
         {view === "service" && <ServicePage vehicles={vehicles} month={month} />}
