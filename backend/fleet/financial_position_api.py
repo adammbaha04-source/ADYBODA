@@ -21,3 +21,15 @@ class FinancialPositionSnapshotViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+
+class FinancialPositionSnapshotViewSet(__import__("rest_framework").viewsets.ModelViewSet):
+    serializer_class = FinancialPositionSnapshotSerializer
+    permission_classes = [FinancialPositionOwnerPermission]
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return FinancialPositionSnapshot.objects.filter(owner=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
