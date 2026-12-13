@@ -149,8 +149,8 @@ class EnterpriseKPISummaryTests(APITestCase):
     def test_summary_returns_approved_catalog_and_marks_unavailable_data(self):
         response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["total"], 24)
-        self.assertEqual(len(response.data["metrics"]), 24)
+        self.assertEqual(response.data["total"], 21)
+        self.assertEqual(len(response.data["metrics"]), 21)
         metrics = {row["code"]: row for row in response.data["metrics"]}
         self.assertEqual(metrics["operating_cash_flow"]["data_status"], "not_started")
         self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "not_started")
@@ -160,6 +160,9 @@ class EnterpriseKPISummaryTests(APITestCase):
         self.assertNotIn("driver_turnover_rate", metrics)
         self.assertNotIn("return_on_capital_employed", metrics)
         self.assertNotIn("asset_growth_rate", metrics)
+        self.assertNotIn("revenue_growth", metrics)
+        self.assertNotIn("operating_surplus_margin", metrics)
+        self.assertNotIn("operating_expense_ratio", metrics)
         # The existing debt engine treats an unrecorded expected return as a shortfall;
         # with a valid positive target, zero recorded collections is therefore a real 0% result.
         self.assertEqual(metrics["collection_rate"]["data_status"], "available")
