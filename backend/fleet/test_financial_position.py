@@ -66,3 +66,22 @@ class FinancialPositionTests(APITestCase):
         Membership.objects.create(user=driver, business_owner=self.owner, role="driver")
         self.client.force_authenticate(driver)
         self.assertEqual(self.client.get("/api/financial-position/summary/").status_code, 403)
+
+    def test_financial_position_metrics_feed_enterprise_kpis(self):
+        AssetRecord.objects.create(
+            owner=self.owner, name="Bajaj", category="vehicle", vehicle=self.vehicle,
+            acquisition_date=date(2025, 1, 1), acquisition_cost=6000000,
+            residual_value=600000, useful_life_months=60, depreciation_method="straight_line",
+        )
+        self.client.post("/api/financial-position/", {"as_of_date": "2026-11-30", "cash_balance": 1000000}, format="json")
+        PersonalDebt.objects.create(
+            owner=self.owner, creditor="Fundi", category="fundi", amount=300000,
+            date_incurred=date(2026, 1, 1), due_date=date(2027, 1, 1),
+        )
+        response = self.client.get("/api/kpis/summary/?from=2026-11&to=2026-11")
+        self.assertEqual(response.status_code, 200, response.data)
+        metrics = {item["code"]: item for item in response.data["metrics"]}
+        self.assertEqual(metrics["current_ratio"]["data_status"], "available")
+        self.assertAlmostEqual(metrics["current_ratio"]["value"], 1000000 / 300000, places=2)
+        self.assertEqual(metrics["working_capital"]["value"], 700000)
+        self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "available")
