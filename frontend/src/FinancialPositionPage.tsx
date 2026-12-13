@@ -35,7 +35,7 @@ export default function FinancialPositionPage() {
         request<Summary>(`/financial-position/summary/?as_of=${date}`),
         request<Snapshot[]>("/financial-position/"),
       ]);
-      setSummary(s); setSnapshots(h);
+      setSummary(s); setSnapshots(h);\n      const selected = h.find(x => x.as_of_date === date);\n      setCash(selected ? String(selected.cash_balance) : "");\n      setNote(selected?.note ?? "");
     } catch (e) { setError((e as Error).message || "Imeshindikana kupakia taarifa za fedha."); }
     finally { setLoading(false); }
   }
