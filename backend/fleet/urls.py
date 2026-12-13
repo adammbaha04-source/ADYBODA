@@ -7,6 +7,7 @@ from fleet.report_pdf_views import ReportPdfView
 from fleet.personal_debts_api import PersonalDebtViewSet
 from fleet.maintenance_views import MaintenanceScheduleViewSet
 from fleet.kpi_views import EnterpriseKPIView
+from fleet.financial_position_api import FinancialPositionSnapshotViewSet
 
 router = DefaultRouter()
 router.register("vehicles", views.VehicleViewSet, basename="vehicle")
@@ -26,6 +27,7 @@ router.register("downtime", views.DowntimeEventViewSet, basename="downtime")
 router.register("driver-reliability-events", views.DriverReliabilityEventViewSet, basename="driver-reliability-event")
 router.register("kpi-settings", views.KPISettingViewSet, basename="kpi-setting")
 router.register("assets", views.AssetRecordViewSet, basename="asset")
+router.register("financial-position", FinancialPositionSnapshotViewSet, basename="financial-position")
 
 urlpatterns = router.urls + [
     path("budgets/", views.BudgetPlanView.as_view()),
