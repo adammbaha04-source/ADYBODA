@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 
 from fleet.models import (
-    AssetRecord, Challenge, DriverPeriod, FinancialPositionSnapshot, KPISetting, LostDays,
+    AssetRecord, DriverPeriod, DriverReliabilityEvent, FinancialPositionSnapshot, KPISetting, LostDays,
     MaintenanceSchedule, PersonalExpense, Return, ServiceRecord, TyreRecord, Vehicle,
 )
 from fleet.reports import build_report
@@ -122,10 +122,10 @@ def _scheduled_weekdays(vehicle, start, end):
     return len(_scheduled_dates(vehicle, start, end))
 
 def _metric(code, value=None, previous=None, unit="percent", direction="higher",
-            available=True, not_started=False, reason="", formula="", impact="", action=""):
+            available=True, not_started=False, not_applicable=False, reason="", formula="", impact="", action=""):
     if not available:
-        state = "not_started" if not_started else "insufficient"
-        label = "Haijaanza" if not_started else "Taarifa hazitoshi"
+        state = "not_applicable" if not_applicable else "not_started" if not_started else "insufficient"
+        label = "Haitumiki" if not_applicable else "Haijaanza" if not_started else "Taarifa hazitoshi"
         return {
             "code": code, "value": None, "previous_value": None, "change": None,
             "unit": unit, "status": state, "status_label": label,
@@ -221,8 +221,8 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     coverage_prev = profit_to_due_debt(_month_start(previous["from"]), _month_end(previous["to"]), previous)
     metrics["profit_to_debt_coverage"] = _metric(
         "profit_to_debt_coverage", coverage, coverage_prev, "percent", "higher",
-        available=coverage is not None,
-        reason="Hakuna deni lenye tarehe ya kulipa iliyo ndani ya mwezi huu, au salio lake ni sifuri.",
+        available=coverage is not None, not_applicable=coverage is None,
+        reason="Hakuna salio la deni lenye tarehe ya kulipa ndani ya mwezi huu; kipimo hiki hakitumiki kwa kipindi hiki.",
         formula="Faida ya mwezi ÷ salio la madeni yanayodaiwa mwezi huo × 100.",
         impact="Huonyesha kama faida ya mwezi inaweza kufidia madeni yaliyofikia muda wa kulipwa.",
         action="Panga malipo ya madeni yanayofikia muda kwa kuzingatia faida halisi ya mwezi."
@@ -262,14 +262,6 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
 
     current_workdays, current_scheduled_days, has_current_returns = recorded_workdays(current, sdate, edate)
     previous_workdays, previous_scheduled_days, has_previous_returns = recorded_workdays(previous, psdate, pedate)
-    metrics["vehicle_utilization"] = _metric(
-        "vehicle_utilization",
-        current_workdays / current_scheduled_days * 100 if current_scheduled_days else None,
-        previous_workdays / previous_scheduled_days * 100 if previous_scheduled_days else None,
-        available=current_scheduled_days > 0 and has_current_returns,
-        reason="Hakuna rekodi za rejesho za kila siku za kutosha kuthibitisha siku ambazo chombo kilifanya kazi.",
-        formula="Siku za kazi zenye rekodi ya rejesho ÷ siku za kazi zilizopangwa × 100."
-    )
     scheduled_days_current = sum(len(_scheduled_dates(vehicle, sdate, edate)) for vehicle in vehicle_rows)
     scheduled_days_previous = sum(len(_scheduled_dates(vehicle, psdate, pedate)) for vehicle in vehicle_rows)
 
@@ -281,6 +273,17 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
 
     lost_current = day_loss(sdate, edate, scheduled_days_current)
     lost_previous = day_loss(psdate, pedate, scheduled_days_previous)
+    # Siku zisizo na rejesho wala Day Loss hazihesabiwi kama siku ambazo gari halikufanya kazi.
+    known_current_days = min(current_workdays + lost_current, current_scheduled_days)
+    known_previous_days = min(previous_workdays + lost_previous, previous_scheduled_days)
+    metrics["vehicle_utilization"] = _metric(
+        "vehicle_utilization",
+        current_workdays / known_current_days * 100 if known_current_days else None,
+        previous_workdays / known_previous_days * 100 if known_previous_days else None,
+        available=known_current_days > 0,
+        reason="Hakuna siku zenye ushahidi wa kazi (rejesho) au kutofanya kazi (Day Loss) katika kipindi hiki.",
+        formula="Siku zenye rejesho ÷ (siku zenye rejesho + Day Loss zilizorekodiwa) × 100. Siku zisizo na rekodi hazihesabiwi kama kutofanya kazi."
+    )
     downtime_rate = lost_current / scheduled_days_current * 100 if scheduled_days_current else None
     previous_downtime_rate = lost_previous / scheduled_days_previous * 100 if scheduled_days_previous else None
     metrics["vehicle_availability"] = _metric(
@@ -300,12 +303,13 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
 
     maintenance_cost = float(t.get("service") or 0) + float(t.get("tyres") or 0)
     prev_maintenance_cost = float(p.get("service") or 0) + float(p.get("tyres") or 0)
-    maintenance_history = ServiceRecord.objects.filter(vehicle__in=vehicles).exists() or TyreRecord.objects.filter(vehicle__in=vehicles).exists()
     metrics["maintenance_cost_per_vehicle"] = _metric(
         "maintenance_cost_per_vehicle", maintenance_cost / current_vehicle_count if current_vehicle_count else None,
         prev_maintenance_cost / previous_vehicle_count if previous_vehicle_count else None, "currency", "lower",
-        available=current_vehicle_count > 0 and maintenance_history, reason="Hakuna historia ya gharama za service au matairi ya kuthibitisha kipimo hiki.",
-        formula="(Gharama za service + matairi) ÷ idadi ya vyombo vyenye lengo kwenye kipindi."
+        available=current_vehicle_count > 0,
+        not_started=current_vehicle_count == 0,
+        reason="Hakuna chombo chenye lengo kwenye ripoti ya kipindi hiki. Bila gharama ya Service/Tyre iliyoingizwa, gharama iliyorekodiwa kwa kipindi ni TSh 0.",
+        formula="(Gharama za ServiceRecord + TyreRecord zilizorekodiwa kwenye kipindi) ÷ idadi ya vyombo vyenye lengo."
     )
 
     def preventive_compliance(period_start, period_end):
@@ -317,39 +321,22 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
             scheduled_date__range=(period_start, due_end)
         ).exclude(status="cancelled")
         planned_schedules = schedules.count()
+        # Ratiba huhesabiwa kuwa imekamilika ikifungwa kama completed au ikiwa
+        # service record yake imeunganishwa na ratiba hiyo kabla ya mwisho wa kipindi.
         completed_schedules = schedules.filter(
-            status="completed", completed_date__range=(period_start, due_end)
-        ).count()
-
-        challenges = Challenge.objects.filter(
-            vehicle__in=vehicles, created_at__date__range=(period_start, due_end)
-        )
-        planned_challenges = challenges.count()
-        completed_challenges = challenges.filter(
-            status="resolved", resolved_at__date__range=(period_start, due_end)
-        ).count()
-
-        # Service and tyre records are completed work. A service already linked
-        # to a calendar schedule is counted only through that schedule.
-        completed_services = ServiceRecord.objects.filter(
-            vehicle__in=vehicles, day__range=(period_start, due_end),
-            maintenance_schedule__isnull=True
-        ).count()
-        completed_tyres = TyreRecord.objects.filter(
-            vehicle__in=vehicles, day__range=(period_start, due_end)
-        ).count()
-
-        planned = planned_schedules + planned_challenges + completed_services + completed_tyres
-        completed = completed_schedules + completed_challenges + completed_services + completed_tyres
-        return completed / planned * 100 if planned else None
+            Q(status="completed", completed_date__lte=due_end)
+            | Q(service_record__day__lte=due_end)
+        ).distinct().count()
+        return completed_schedules / planned_schedules * 100 if planned_schedules else None
 
     preventive_current = preventive_compliance(sdate, edate)
     preventive_previous = preventive_compliance(psdate, pedate)
     metrics["preventive_maintenance_compliance"] = _metric(
         "preventive_maintenance_compliance", preventive_current,
         preventive_previous, available=preventive_current is not None,
-        reason="Hakuna preventive maintenance iliyopangwa na kufikia tarehe ya kutekelezwa katika kipindi hiki.",
-        formula="(Ratiba za kalenda zilizokamilika + changamoto zilizotatuliwa + service/tairi zilizofanyika) ÷ (ratiba zilizopangwa + changamoto zilizoingizwa + service/tairi zilizofanyika) × 100."
+        not_applicable=preventive_current is None,
+        reason="Hakuna ratiba ya preventive maintenance iliyopangwa na kufikia tarehe ya utekelezaji katika kipindi hiki.",
+        formula="Ratiba za preventive maintenance zilizokamilika (status completed au ServiceRecord iliyounganishwa) ÷ ratiba zote zilizofikia tarehe ya utekelezaji × 100."
     )
     return metrics
 
@@ -396,15 +383,15 @@ def _collection_metrics(current, previous, prior, owner, start, end):
     metrics["debt_collection_efficiency"] = _metric(
         "debt_collection_efficiency", paid / debt_base * 100 if debt_base else None,
         prev_paid / previous_debt_base * 100 if previous_debt_base else None,
-        available=debt_base > 0,
-        reason="Hakuna deni la mwanzo au deni jipya kwenye Madeni Yangu katika kipindi hiki.",
+        available=debt_base > 0, not_applicable=debt_base == 0,
+        reason="Hakuna deni la mwanzo wala deni jipya la kupima kwenye Madeni Yangu katika kipindi hiki.",
         formula="Malipo ya Madeni Yangu ÷ (salio la deni la mwanzo + madeni mapya) × 100."
     )
     metrics["outstanding_debt_ratio"] = _metric(
         "outstanding_debt_ratio", closing / debt_base * 100 if debt_base else None,
         prev_closing / previous_debt_base * 100 if previous_debt_base else None,
-        direction="lower", available=debt_base > 0,
-        reason="Hakuna deni la mwanzo au deni jipya kwenye Madeni Yangu.",
+        direction="lower", available=debt_base > 0, not_applicable=debt_base == 0,
+        reason="Hakuna deni la mwanzo wala deni jipya la kupima kwenye Madeni Yangu.",
         formula="Salio la Madeni Yangu mwisho wa kipindi ÷ (deni la mwanzo + madeni mapya) × 100."
     )
     return metrics
@@ -494,9 +481,21 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
                 driver_expected += vehicle_target * scheduled / vehicle_scheduled
             driver_collected += collected_by_period.get(period.id, 0)
 
+        confirmed_events = DriverReliabilityEvent.objects.filter(
+            driver_period__in=periods, status="confirmed",
+            event_date__range=(period_start, period_end),
+        ).select_related("driver_period")
+        incident_days = set()
+        for event in confirmed_events:
+            driver_period = event.driver_period
+            if driver_period.from_date <= event.event_date and (
+                driver_period.to_date is None or event.event_date <= driver_period.to_date
+            ):
+                incident_days.add((driver_period.id, event.event_date))
         return {
             "expected": driver_expected, "collected": driver_collected,
             "driver_days": driver_days, "driver_lost_days": min(driver_lost_days, driver_days),
+            "driver_incident_days": len(incident_days),
             "unlinked": unlinked,
             "returns_total": returns_total, "returns_confirmed": returns_confirmed,
         }
@@ -524,13 +523,13 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
     )
     metrics["driver_reliability"] = _metric(
         "driver_reliability",
-        (current_stats["driver_days"] - current_stats["driver_lost_days"]) / current_stats["driver_days"] * 100 if current_stats["driver_days"] else None,
-        (previous_stats["driver_days"] - previous_stats["driver_lost_days"]) / previous_stats["driver_days"] * 100 if previous_stats["driver_days"] else None,
+        (current_stats["driver_days"] - min(current_stats["driver_incident_days"], current_stats["driver_days"])) / current_stats["driver_days"] * 100 if current_stats["driver_days"] else None,
+        (previous_stats["driver_days"] - min(previous_stats["driver_incident_days"], previous_stats["driver_days"])) / previous_stats["driver_days"] * 100 if previous_stats["driver_days"] else None,
         direction="higher", available=current_stats["driver_days"] > 0,
-        reason="Hakuna siku za kazi za dereva katika kipindi hiki.",
-        formula="(Siku za kazi za dereva − Day Loss inayohusishwa na kipindi chake) ÷ siku za kazi za dereva × 100.",
-        impact="Hupima uwiano wa siku za kazi za dereva ambazo hazikupotea kutokana na Day Loss.",
-        action="Fuatilia sababu za Day Loss na punguza siku zinazopotea."
+        reason="Hakuna siku za kazi za dereva zilizopangwa katika kipindi hiki.",
+        formula="(Siku za kazi za dereva − siku zenye tukio lililothibitishwa) ÷ siku za kazi za dereva × 100. Matukio yanayojirudia siku moja huhesabiwa kama siku moja.",
+        impact="Hupima siku za kazi za dereva ambazo hazikuwa na tukio lililothibitishwa.",
+        action="Thibitisha matukio yenye ushahidi kupitia rekodi za Driver Reliability."
     )
     return metrics
 
@@ -718,8 +717,8 @@ def _debt_kpis(owner, end, previous_end):
         ),
         "debt_aging": _metric(
             "debt_aging", ag, ag_prev, "percent", "lower",
-            available=ag is not None,
-            reason="Hakuna salio la deni linalobaki kwa tarehe ya kipimo.",
+            available=ag is not None, not_applicable=ag is None,
+            reason="Hakuna salio la deni linalosubiri kwa tarehe ya kipimo; hakuna deni la kuzeeka.",
             formula="Salio la madeni yaliyo zaidi ya siku 90 tangu yalipoingia ÷ salio lote la madeni × 100.",
             impact="Huonyesha sehemu ya madeni iliyokaa muda mrefu bila kulipwa.",
             action="Fuatilia madeni ya zaidi ya siku 90 kwanza."
