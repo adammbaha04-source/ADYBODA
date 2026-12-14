@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
 from fleet.models import DriverPeriod, DriverReliabilityEvent, KPISetting, Membership, Return, Vehicle
+from fleet.personal_debts import PersonalDebt
 
 User = get_user_model()
 
@@ -175,6 +176,16 @@ class EnterpriseKPISummaryTests(APITestCase):
         self.assertEqual(metrics["debt_aging"]["data_status"], "not_applicable")
         self.assertEqual(metrics["profit_to_debt_coverage"]["data_status"], "not_applicable")
         self.assertEqual(metrics["preventive_maintenance_compliance"]["data_status"], "not_applicable")
+
+    def test_profit_to_debt_coverage_includes_debts_without_due_date(self):
+        PersonalDebt.objects.create(
+            owner=self.owner, creditor="Fundi", amount=100000,
+            date_incurred=date(2026, 2, 1), due_date=None,
+        )
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metric = next(row for row in response.data["metrics"] if row["code"] == "profit_to_debt_coverage")
+        self.assertEqual(metric["data_status"], "available")
+        self.assertEqual(metric["value"], 0.0)
 
     def test_driver_reliability_uses_only_confirmed_driver_events(self):
         period = DriverPeriod.objects.create(
