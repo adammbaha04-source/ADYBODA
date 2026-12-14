@@ -14,7 +14,8 @@ class FinancialPositionTests(APITestCase):
         self.owner = User.objects.create_user("fin_owner", password="test-password")
         self.other = User.objects.create_user("fin_other", password="test-password")
         self.vehicle = Vehicle.objects.create(
-            owner=self.owner, name="FP-01", daily_target=16000, working_days_count=6
+            owner=self.owner, name="FP-01", daily_target=16000, working_days_count=6,
+            market_value=6000000,
         )
         self.client.force_authenticate(self.owner)
 
@@ -56,6 +57,8 @@ class FinancialPositionTests(APITestCase):
         response = self.client.get("/api/financial-position/summary/?as_of=2026-11-30")
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["cash_balance"], 1000000)
+        self.assertEqual(response.data["fixed_assets_book_value"], 6000000)
+        self.assertEqual(response.data["total_assets"], 7000000)
         self.assertEqual(response.data["current_liabilities"], 300000)
         self.assertEqual(response.data["unknown_maturity_liabilities"], 200000)
         self.assertEqual(response.data["total_liabilities"], 500000)
