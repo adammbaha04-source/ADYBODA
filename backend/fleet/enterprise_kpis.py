@@ -258,10 +258,10 @@ def _fleet_metrics(current, previous, owner, start, end, vehicle_id):
             (row.vehicle_id, row.day) for row in rows
             if row.day in scheduled.get(row.vehicle_id, set())
         }
-        return len(worked), denominator, bool(rows)
+        return len(worked), denominator
 
-    current_workdays, current_scheduled_days, has_current_returns = recorded_workdays(current, sdate, edate)
-    previous_workdays, previous_scheduled_days, has_previous_returns = recorded_workdays(previous, psdate, pedate)
+    current_workdays, current_scheduled_days = recorded_workdays(current, sdate, edate)
+    previous_workdays, previous_scheduled_days = recorded_workdays(previous, psdate, pedate)
     scheduled_days_current = sum(len(_scheduled_dates(vehicle, sdate, edate)) for vehicle in vehicle_rows)
     scheduled_days_previous = sum(len(_scheduled_dates(vehicle, psdate, pedate)) for vehicle in vehicle_rows)
 
