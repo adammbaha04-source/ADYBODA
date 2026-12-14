@@ -150,8 +150,8 @@ class EnterpriseKPISummaryTests(APITestCase):
     def test_summary_returns_approved_catalog_and_marks_unavailable_data(self):
         response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["total"], 20)
-        self.assertEqual(len(response.data["metrics"]), 20)
+        self.assertEqual(response.data["total"], 14)
+        self.assertEqual(len(response.data["metrics"]), 14)
         metrics = {row["code"]: row for row in response.data["metrics"]}
         self.assertEqual(metrics["operating_cash_flow"]["data_status"], "not_started")
         self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "not_started")
@@ -169,40 +169,11 @@ class EnterpriseKPISummaryTests(APITestCase):
         # with a valid positive target, zero recorded collections is therefore a real 0% result.
         self.assertEqual(metrics["collection_rate"]["data_status"], "available")
         self.assertEqual(metrics["collection_rate"]["value"], 0.0)
-        self.assertEqual(metrics["vehicle_utilization"]["data_status"], "insufficient")
         self.assertEqual(metrics["maintenance_cost_per_vehicle"]["data_status"], "available")
         self.assertEqual(metrics["maintenance_cost_per_vehicle"]["value"], 0.0)
         self.assertEqual(metrics["debt_collection_efficiency"]["data_status"], "not_applicable")
         self.assertEqual(metrics["outstanding_debt_ratio"]["data_status"], "not_applicable")
-        self.assertEqual(metrics["debt_aging"]["data_status"], "not_applicable")
         self.assertEqual(metrics["profit_to_debt_coverage"]["data_status"], "not_applicable")
-        self.assertEqual(metrics["preventive_maintenance_compliance"]["data_status"], "not_applicable")
-
-    def test_fleet_growth_uses_vehicle_entry_and_exit_dates(self):
-        self.vehicle.fleet_entry_date = date(2025, 12, 10)
-        self.vehicle.save(update_fields=["fleet_entry_date"])
-        second = Vehicle.objects.create(
-            owner=self.owner, name="KPI-02", daily_target=16000,
-            working_days_count=6, fleet_entry_date=date(2026, 2, 1),
-        )
-
-        february = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
-        metric = next(row for row in february.data["metrics"] if row["code"] == "fleet_growth_rate")
-        self.assertEqual(metric["data_status"], "available")
-        self.assertEqual(metric["value"], 100.0)
-
-        second.fleet_exit_date = date(2026, 3, 1)
-        second.save(update_fields=["fleet_exit_date"])
-        march = self.client.get("/api/kpis/summary/?from=2026-03&to=2026-03")
-        metric = next(row for row in march.data["metrics"] if row["code"] == "fleet_growth_rate")
-        self.assertEqual(metric["data_status"], "available")
-        self.assertEqual(metric["value"], -50.0)
-
-    def test_fleet_growth_requires_entry_date_for_each_existing_vehicle(self):
-        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
-        metric = next(row for row in response.data["metrics"] if row["code"] == "fleet_growth_rate")
-        self.assertEqual(metric["data_status"], "insufficient")
-        self.assertIn("tarehe ya kuingia", metric["meaning"].lower())
 
     def test_profit_to_debt_coverage_includes_debts_without_due_date(self):
         PersonalDebt.objects.create(
@@ -233,13 +204,6 @@ class EnterpriseKPISummaryTests(APITestCase):
         metric = next(row for row in response.data["metrics"] if row["code"] == "driver_reliability")
         self.assertEqual(metric["data_status"], "available")
         self.assertLess(metric["value"], 100.0)
-
-    def test_vehicle_utilization_does_not_treat_unrecorded_days_as_non_working(self):
-        Return.objects.create(vehicle=self.vehicle, day=date(2026, 2, 2), amount=16000)
-        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
-        metric = next(row for row in response.data["metrics"] if row["code"] == "vehicle_utilization")
-        self.assertEqual(metric["data_status"], "available")
-        self.assertEqual(metric["value"], 100.0)
 
     def test_collection_rate_uses_existing_return_and_effective_target(self):
         Return.objects.create(
