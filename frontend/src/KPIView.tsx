@@ -7,6 +7,25 @@ import AppDialog from "./AppDialog";
 type Props = { data: ReportV3; previous: ReportV3 | null; period: string };
 type DataView = "performance" | "readiness";
 
+const HIDDEN_KPI_CODES = new Set([
+  "vehicle_utilization",
+  "preventive_maintenance_compliance",
+  "debt_aging",
+  "driver_target_achievement",
+  "driver_collection_compliance",
+  "fleet_growth_rate",
+]);
+
+const visibleKPIResponse = (response: EnterpriseKPIResponse): EnterpriseKPIResponse => {
+  const metrics = response.metrics.filter((metric) => !HIDDEN_KPI_CODES.has(metric.code));
+  return {
+    ...response,
+    metrics,
+    total: metrics.length,
+    available: metrics.filter((metric) => metric.data_status === "available").length,
+  };
+};
+
 const DATA_GUIDE: Record<string, { needed: string; source: string; owner: string; next: string }> = {
   vehicle_utilization: { needed: "Rejesho la siku ambazo chombo kilifanya kazi na Day Loss za siku ambazo hakikufanya kazi.", source: "Collection + Day Loss", owner: "Owner / Manager", next: "Hifadhi rejesho kwa siku zilizofanya kazi na rekodi Day Loss kwa siku zilizopotea; siku zisizo na rekodi hazitachukuliwa moja kwa moja kuwa siku za kutofanya kazi." },
   driver_reliability: { needed: "Matukio ya dereva yenye ushahidi na uthibitisho wa Owner / Manager.", source: "Driver Reliability", owner: "Owner / Manager", next: "Rekodi tukio lenye ushahidi na lithibitishe; matukio pending au rejected hayaathiri KPI." },
@@ -167,7 +186,7 @@ export default function KPIView({ data, period }: Props) {
     try {
       await createEnterpriseKPITarget(selectedKpi, targetValue, effectiveFrom);
       const refreshed = await getEnterpriseKPIs(data.from, data.to, data.vehicle_id);
-      setResult(refreshed);
+      setResult(visibleKPIResponse(refreshed));
       setTargetMessage("Lengo limehifadhiwa. Historia ya lengo la awali imehifadhiwa.");
       setTargetValue("");
     } catch (reason) {
@@ -182,7 +201,7 @@ export default function KPIView({ data, period }: Props) {
     setLoading(true);
     setError("");
     getEnterpriseKPIs(data.from, data.to, data.vehicle_id)
-      .then((response) => { if (!ignore) setResult(response); })
+      .then((response) => { if (!ignore) setResult(visibleKPIResponse(response)); })
       .catch((reason: Error) => { if (!ignore) setError(reason.message || "Imeshindikana kupakia KPI."); })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
