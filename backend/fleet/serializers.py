@@ -113,6 +113,12 @@ class VehicleSerializer(serializers.ModelSerializer):
             wd = attrs.get("working_days_count", getattr(self.instance, "working_days_count", 6))
             attrs["working_days_count"] = wd
             attrs["active_days"] = list(range(min(7, wd)))
+        fleet_entry = attrs.get("fleet_entry_date", getattr(self.instance, "fleet_entry_date", None))
+        fleet_exit = attrs.get("fleet_exit_date", getattr(self.instance, "fleet_exit_date", None))
+        if fleet_exit and not fleet_entry:
+            raise serializers.ValidationError({"fleet_entry_date": "Weka kwanza tarehe gari lilipoingia kwenye biashara."})
+        if fleet_entry and fleet_exit and fleet_exit <= fleet_entry:
+            raise serializers.ValidationError({"fleet_exit_date": "Tarehe ya kutoka lazima iwe baada ya tarehe ya kuingia."})
         start = attrs.get("income_start", getattr(self.instance, "income_start", None))
         end = attrs.get("income_end", getattr(self.instance, "income_end", None))
         if start and end and start > end:
