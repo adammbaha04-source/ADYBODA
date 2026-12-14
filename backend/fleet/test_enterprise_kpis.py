@@ -150,8 +150,8 @@ class EnterpriseKPISummaryTests(APITestCase):
     def test_summary_returns_approved_catalog_and_marks_unavailable_data(self):
         response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["total"], 21)
-        self.assertEqual(len(response.data["metrics"]), 21)
+        self.assertEqual(response.data["total"], 20)
+        self.assertEqual(len(response.data["metrics"]), 20)
         metrics = {row["code"]: row for row in response.data["metrics"]}
         self.assertEqual(metrics["operating_cash_flow"]["data_status"], "not_started")
         self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "not_started")
@@ -161,6 +161,8 @@ class EnterpriseKPISummaryTests(APITestCase):
         self.assertNotIn("driver_turnover_rate", metrics)
         self.assertNotIn("return_on_capital_employed", metrics)
         self.assertNotIn("asset_growth_rate", metrics)
+        self.assertNotIn("return_on_assets", metrics)
+        self.assertIn("return_on_investment", metrics)
         self.assertNotIn("revenue_growth", metrics)
         self.assertNotIn("operating_surplus_margin", metrics)
         self.assertNotIn("operating_expense_ratio", metrics)
@@ -176,6 +178,39 @@ class EnterpriseKPISummaryTests(APITestCase):
         self.assertEqual(metrics["debt_aging"]["data_status"], "not_applicable")
         self.assertEqual(metrics["profit_to_debt_coverage"]["data_status"], "not_applicable")
         self.assertEqual(metrics["preventive_maintenance_compliance"]["data_status"], "not_applicable")
+
+    def test_debt_to_asset_uses_vehicle_market_values_only(self):
+        self.vehicle.market_value = 1_000_000
+        self.vehicle.save(update_fields=["market_value"])
+        PersonalDebt.objects.create(
+            owner=self.owner, creditor="Fundi", amount=200_000,
+            date_incurred=date(2026, 2, 1), due_date=None,
+        )
+
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metric = next(row for row in response.data["metrics"] if row["code"] == "debt_to_asset_ratio")
+
+        self.assertEqual(metric["data_status"], "available")
+        self.assertEqual(metric["value"], 20.0)
+        self.assertIn("thamani ya sokoni ya magari", metric["formula"])
+
+    def test_roi_uses_vehicle_value_plus_accumulated_profit_in_investment_base(self):
+        self.vehicle.market_value = 100_000
+        self.vehicle.save(update_fields=["market_value"])
+        created = self.client.post(
+            "/api/returns/",
+            {"vehicle": self.vehicle.id, "day": "2026-02-02", "amount": 20_000},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metrics = {row["code"]: row for row in response.data["metrics"]}
+        roi = metrics["return_on_investment"]
+
+        self.assertEqual(roi["data_status"], "available")
+        self.assertIn("thamani ya sokoni ya magari + faida yote iliyokusanywa", roi["formula"])
+        self.assertNotIn("return_on_assets", metrics)
 
     def test_profit_to_debt_coverage_includes_debts_without_due_date(self):
         PersonalDebt.objects.create(
