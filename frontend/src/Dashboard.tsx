@@ -47,6 +47,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [error, setError] = useState("");
   const [me, setMe] = useState<MeProfile | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [connectionOnline, setConnectionOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
   const [periodMode, setPeriodMode] = useState<"month" | "week">("month");
   const [week, setWeek] = useState(1);
 
@@ -161,11 +162,12 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         <div className="ab-title">{view === "debt" ? (debtSection === "owner" ? "Madeni Yangu" : "Madeni ya Madereva") : menu.find((m) => m.key === view)?.label ?? ""}</div>
         <div className="ab-actions">
           <NotificationBell vehicles={vehicles} />
-          <ModernUX vehicles={vehicles} menu={menu} onNavigate={go} onOpenVehicle={(v) => { setDetailId(v.id); setView("vehicles"); }} />
+          <ModernUX vehicles={vehicles} menu={menu} onNavigate={go} onOnlineChange={setConnectionOnline} onOpenVehicle={(v) => { setDetailId(v.id); setView("vehicles"); }} />
           <div className="ab-user">
           <button type="button" className="ab-avatar" aria-label="Akaunti yangu" onClick={() => setAvatarOpen((v) => !v)}>
             {avatarSrc ? <img src={avatarSrc} alt="" /> : <span>{initial}</span>}
           </button>
+          <span className={"ab-status-dot " + (connectionOnline ? "online" : "offline")} role="status" aria-label={connectionOnline ? "Online" : "Offline"} title={connectionOnline ? "Online" : "Offline"} />
           {avatarOpen && (
             <div className="avatar-menu">
               <div className="am-name">{me?.full_name || me?.username || "Mtumiaji"}</div>

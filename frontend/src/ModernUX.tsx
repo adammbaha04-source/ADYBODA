@@ -8,12 +8,17 @@ type Props = {
   menu: MenuItem[];
   onNavigate: (view: View) => void;
   onOpenVehicle: (vehicle: Vehicle) => void;
+  onOnlineChange: (online: boolean) => void;
 };
 
-export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: Props) {
+export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle, onOnlineChange }: Props) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [online, setOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
+
+  useEffect(() => {
+    onOnlineChange(online);
+  }, [online, onOnlineChange]);
 
   useEffect(() => {
     const onlineNow = () => setOnline(true);
@@ -70,11 +75,6 @@ export default function ModernUX({ vehicles, menu, onNavigate, onOpenVehicle }: 
       <button type="button" className="ux-search-trigger" aria-label="Tafuta" title="Global Search" onClick={() => setSearchOpen(true)}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" strokeWidth="2"/><path d="m16 16 5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
       </button>
-
-      <div className="ux-connection" role="status" aria-live="polite">
-        <span className={online ? "is-online" : "is-offline"}/>
-        {online ? "Online" : "Offline"}
-      </div>
 
       {searchOpen && (
         <div className="ux-search-overlay" role="dialog" aria-modal="true" aria-label="Global search" onMouseDown={(e) => { if (e.target === e.currentTarget) setSearchOpen(false); }}>
