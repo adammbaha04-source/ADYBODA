@@ -59,20 +59,38 @@ export default function PeriodBar({ month, onMonth, showWeek, mode, onMode, week
 }
 
 const CSS = `
-.pb{margin:10px 0 16px;padding:22px 24px 20px;border:1px solid rgba(255,255,255,.12);border-radius:28px;color:#fff;background:linear-gradient(135deg,#102f59 0%,#173f73 55%,#12325f 100%);box-shadow:0 12px 28px rgba(16,43,80,.2);overflow:hidden}
-.pb-row{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:14px}
-.pb .pb-row>.pb-nav{display:flex!important;align-items:center;justify-content:center;width:72px!important;height:80px!important;min-height:0!important;padding:0!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:50%!important;color:#fff!important;background:rgba(255,255,255,.13)!important;box-shadow:none!important;font-size:40px!important;font-weight:500!important;line-height:1!important}
+/* Compact shared period selector used by the Vehicles dashboard (not VehicleDetail). */
+.pb{margin:8px 0 12px;padding:12px 14px 13px;border:1px solid rgba(255,255,255,.12);border-radius:22px;color:#fff;background:linear-gradient(135deg,#102f59 0%,#173f73 55%,#12325f 100%);box-shadow:0 8px 18px rgba(16,43,80,.16);overflow:hidden}
+.pb-row{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:8px}
+.pb .pb-row>.pb-nav{display:flex!important;align-items:center;justify-content:center;width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:50%!important;color:#fff!important;background:rgba(255,255,255,.13)!important;box-shadow:none!important;font-size:27px!important;font-weight:600!important;line-height:1!important}
 .pb .pb-row>.pb-nav:hover{transform:none;background:rgba(255,255,255,.2)!important}
-.pb-month{position:relative;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:10px!important;min-width:0;height:80px;margin:0!important;padding:8px 12px!important;border:0!important;border-radius:999px!important;color:#122f59!important;background:#fff!important;box-shadow:0 5px 14px rgba(4,20,45,.12);overflow:hidden}
-.pb-calendar{font-size:30px;line-height:1}
-.pb-current{font-size:clamp(17px,4vw,25px);font-weight:900;line-height:1.2;color:#122f59;white-space:nowrap}
+.pb-month{position:relative;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-width:0;height:44px;margin:0!important;padding:5px 10px!important;border:0!important;border-radius:999px!important;color:#122f59!important;background:#fff!important;box-shadow:0 3px 9px rgba(4,20,45,.1);overflow:hidden}
+.pb-calendar{font-size:20px;line-height:1}
+.pb-current{font-size:clamp(14px,3.6vw,18px);font-weight:900;line-height:1.2;color:#122f59;white-space:nowrap}
 .pb-month input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
-.pb-seg{display:flex;gap:5px;margin-top:18px;padding:7px;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(255,255,255,.13)}
-.pb .pb-seg button{flex:1;min-height:70px;padding:12px 10px!important;border:0!important;border-radius:999px!important;font-size:21px!important;font-weight:900!important;color:#e7effb!important;background:transparent!important;box-shadow:none!important}
-.pb .pb-seg button.on{color:#fff!important;background:linear-gradient(100deg,#ff7a18,#ff6508)!important;box-shadow:0 4px 12px rgba(255,105,15,.24)!important}
-.pb-weeks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.pb .pb-weeks button{width:auto;min-height:38px;padding:8px 14px!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:999px!important;font-size:13px!important;font-weight:800!important;color:#eaf4ff!important;background:rgba(255,255,255,.12)!important;box-shadow:none!important}
+.pb-seg{display:flex;gap:4px;margin-top:10px;padding:4px;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(255,255,255,.13)}
+.pb .pb-seg button{flex:1;min-height:42px;padding:7px 9px!important;border:0!important;border-radius:999px!important;font-size:15px!important;font-weight:900!important;color:#e7effb!important;background:transparent!important;box-shadow:none!important}
+.pb .pb-seg button.on{color:#fff!important;background:linear-gradient(100deg,#ff7a18,#ff6508)!important;box-shadow:0 3px 8px rgba(255,105,15,.2)!important}
+.pb-weeks{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.pb .pb-weeks button{width:auto;min-height:32px;padding:6px 11px!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:999px!important;font-size:12px!important;font-weight:800!important;color:#eaf4ff!important;background:rgba(255,255,255,.12)!important;box-shadow:none!important}
 .pb .pb-weeks button.on{color:#12365d!important;background:#fde68a!important}
-@media(max-width:520px){.pb{padding:22px 22px 20px;border-radius:27px}.pb-row{grid-template-columns:72px minmax(0,1fr) 72px;gap:12px}.pb .pb-row>.pb-nav{width:72px!important;height:80px!important;font-size:38px!important}.pb-month{height:80px;gap:7px!important;padding:6px 8px!important}.pb-calendar{font-size:27px}.pb-current{font-size:clamp(16px,4.3vw,22px)}.pb-seg{margin-top:18px;padding:6px}.pb .pb-seg button{min-height:70px;font-size:20px!important}}
-@media(max-width:380px){.pb{padding:17px 14px}.pb-row{grid-template-columns:58px minmax(0,1fr) 58px;gap:8px}.pb .pb-row>.pb-nav{width:58px!important;height:66px!important;font-size:34px!important}.pb-month{height:66px;gap:5px!important}.pb-calendar{font-size:23px}.pb-current{font-size:15px}.pb .pb-seg button{min-height:58px;font-size:17px!important}}
+@media(max-width:520px){
+ .pb{padding:11px 12px 12px;border-radius:20px}
+ .pb-row{grid-template-columns:40px minmax(0,1fr) 40px;gap:7px}
+ .pb .pb-row>.pb-nav{width:40px!important;height:40px!important;min-height:40px!important;font-size:25px!important}
+ .pb-month{height:42px;gap:6px!important;padding:5px 8px!important}
+ .pb-calendar{font-size:19px}
+ .pb-current{font-size:clamp(14px,3.8vw,17px)}
+ .pb-seg{margin-top:9px;padding:4px}
+ .pb .pb-seg button{min-height:40px;font-size:14px!important}
+}
+@media(max-width:380px){
+ .pb{padding:9px 10px 10px}
+ .pb-row{grid-template-columns:36px minmax(0,1fr) 36px;gap:6px}
+ .pb .pb-row>.pb-nav{width:36px!important;height:36px!important;min-height:36px!important;font-size:22px!important}
+ .pb-month{height:38px;gap:4px!important;padding:4px 6px!important}
+ .pb-calendar{font-size:17px}
+ .pb-current{font-size:13px}
+ .pb .pb-seg button{min-height:36px;font-size:13px!important}
+}
 `;
