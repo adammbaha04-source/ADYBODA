@@ -178,6 +178,32 @@ class EnterpriseKPISummaryTests(APITestCase):
         self.assertEqual(metrics["profit_to_debt_coverage"]["data_status"], "not_applicable")
         self.assertEqual(metrics["preventive_maintenance_compliance"]["data_status"], "not_applicable")
 
+    def test_fleet_growth_uses_vehicle_entry_and_exit_dates(self):
+        self.vehicle.fleet_entry_date = date(2025, 12, 10)
+        self.vehicle.save(update_fields=["fleet_entry_date"])
+        second = Vehicle.objects.create(
+            owner=self.owner, name="KPI-02", daily_target=16000,
+            working_days_count=6, fleet_entry_date=date(2026, 2, 1),
+        )
+
+        february = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metric = next(row for row in february.data["metrics"] if row["code"] == "fleet_growth_rate")
+        self.assertEqual(metric["data_status"], "available")
+        self.assertEqual(metric["value"], 100.0)
+
+        second.fleet_exit_date = date(2026, 3, 1)
+        second.save(update_fields=["fleet_exit_date"])
+        march = self.client.get("/api/kpis/summary/?from=2026-03&to=2026-03")
+        metric = next(row for row in march.data["metrics"] if row["code"] == "fleet_growth_rate")
+        self.assertEqual(metric["data_status"], "available")
+        self.assertEqual(metric["value"], -50.0)
+
+    def test_fleet_growth_requires_entry_date_for_each_existing_vehicle(self):
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metric = next(row for row in response.data["metrics"] if row["code"] == "fleet_growth_rate")
+        self.assertEqual(metric["data_status"], "insufficient")
+        self.assertIn("tarehe ya kuingia", metric["meaning"].lower())
+
     def test_profit_to_debt_coverage_includes_debts_without_due_date(self):
         PersonalDebt.objects.create(
             owner=self.owner, creditor="Fundi", amount=100000,

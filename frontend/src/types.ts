@@ -17,6 +17,8 @@ export interface Vehicle {
   colour: string;
   engine_number: string;
   market_value: number | null;
+  fleet_entry_date: string | null;
+  fleet_exit_date: string | null;
   daily_target: number;
   working_days_count: number;
   include_week5: boolean;

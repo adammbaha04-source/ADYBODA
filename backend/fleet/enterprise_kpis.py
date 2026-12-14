@@ -580,18 +580,16 @@ def _financial_position_kpi_inputs(owner, as_of):
 
 
 def _active_vehicle_count(owner, as_of):
-    """Vehicles in the fleet on as_of, using the Asset Register acquisition and disposal dates."""
-    registers = {asset.vehicle_id: asset for asset in AssetRecord.objects.filter(owner=owner, vehicle__isnull=False)}
-    count = 0
-    for vehicle in Vehicle.objects.filter(owner=owner):
-        asset = registers.get(vehicle.id)
-        if asset is None:
-            count += 1
-            continue
-        disposed = asset.status == "disposed" and asset.disposed_date and asset.disposed_date <= as_of
-        if asset.acquisition_date <= as_of and not disposed:
-            count += 1
-    return count
+    """Count fleet vehicles using their own business-entry and exit dates."""
+    vehicles = list(Vehicle.objects.filter(owner=owner).values_list(
+        "fleet_entry_date", "fleet_exit_date"
+    ))
+    if any(entry is None for entry, _ in vehicles):
+        return None
+    return sum(
+        1 for entry, exit_date in vehicles
+        if entry <= as_of and (exit_date is None or exit_date > as_of)
+    )
 
 
 def _market_asset_base(owner, as_of, vehicle_id=None):
@@ -650,21 +648,21 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
         action="Punguza madeni au ongeza mali yenye thamani."
     )
 
-    # Fleet growth needs historical acquisition/disposal dates for every vehicle.
-    fleet_complete = not owner.vehicles.filter(asset_record__isnull=True).exists()
-    fleet_ok = fleet_complete and vehicle_id is None
+    # Fleet growth uses the dates saved directly on each Vehicle record.
+    fleet_ok = vehicle_id is None
     fc = _active_vehicle_count(owner, end) if fleet_ok else None
     fp = _active_vehicle_count(owner, previous_end) if fleet_ok else None
     fpr = _active_vehicle_count(owner, prior_end) if fleet_ok else None
-    fg = (fc - fp) / fp * 100 if fleet_ok and fp and fp > 0 else None
-    fg_prev = (fp - fpr) / fpr * 100 if fleet_ok and fpr and fpr > 0 else None
+    fleet_complete = fc is not None and fp is not None and fpr is not None
+    fg = (fc - fp) / fp * 100 if fleet_complete and fp and fp > 0 else None
+    fg_prev = (fp - fpr) / fpr * 100 if fleet_complete and fpr and fpr > 0 else None
     result["fleet_growth_rate"] = _metric(
         "fleet_growth_rate", fg, fg_prev, "percent", "higher",
         available=fg is not None,
-        reason="Kipimo hiki kinahitaji fleet nzima na tarehe za kuingiza/kutoa kila gari kwenye Asset Register.",
+        reason=("Weka tarehe ya kuingia kwenye biashara kwa kila gari. Tarehe ya kutoka hujazwa linapouzwa au kuondolewa." if not fleet_complete else "Hakuna magari yaliyokuwepo mwanzoni mwa kipindi cha kulinganisha; ukuaji hauwezi kukokotolewa kwa asilimia."),
         formula="(Idadi ya vyombo mwisho wa kipindi − idadi ya vyombo kipindi kilichotangulia) ÷ idadi ya vyombo kipindi kilichotangulia × 100.",
         impact="Hupima kama idadi ya vyombo vya biashara inakua au inapungua.",
-        action="Hakikisha kila gari lina tarehe sahihi ya kuingia na, likiondolewa, tarehe ya kutolewa."
+        action="Jaza tarehe za kuingia/kutoka moja kwa moja kwenye taarifa za kila gari."
     )
 
     profit_cur = _value(current, "profit")

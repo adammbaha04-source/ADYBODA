@@ -203,6 +203,7 @@ export const createReturn = (vehicleId: number, day: string, amount: number, isE
 export const deleteReturn = (id: number) => request<void>(`/returns/${id}/`, { method: "DELETE" });
 export type NewVehicleAssetDetails = {
   colour: string; engine_number: string; market_value: number | null;
+  fleet_entry_date: string; fleet_exit_date: string | null;
   acquisition_date: string; acquisition_cost: number; residual_value: number;
   useful_life_months: number; depreciation_method: "straight_line" | "none";
 };

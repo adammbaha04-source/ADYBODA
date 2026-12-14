@@ -37,6 +37,7 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
   const [colour, setColour] = useState("");
   const [engineNumber, setEngineNumber] = useState("");
   const [marketValue, setMarketValue] = useState("");
+  const [fleetEntryDate, setFleetEntryDate] = useState(todayYMD());
   const [purchaseDate, setPurchaseDate] = useState(todayYMD());
   const [purchasePrice, setPurchasePrice] = useState("");
   const [residualValue, setResidualValue] = useState("0");
@@ -70,6 +71,7 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
       const v = await createVehicle(name.trim().toUpperCase(), Number(amount), d, type, {
         colour: colour.trim(), engine_number: engineNumber.trim(),
         market_value: marketValue.trim() ? Number(marketValue) : null,
+        fleet_entry_date: fleetEntryDate, fleet_exit_date: null,
         acquisition_date: purchaseDate, acquisition_cost: Number(purchasePrice),
         residual_value: Number(residualValue), useful_life_months: Number(usefulLife),
         depreciation_method: "straight_line",
@@ -97,6 +99,7 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
       <label>Siku za kufanya kazi kwa wiki *<input type="number" inputMode="numeric" min={1} max={7} value={days} onChange={(e) => setDays(e.target.value)} required /></label>
       <label>Rangi ya chombo<input value={colour} onChange={(e) => setColour(e.target.value)} placeholder="Mfano: Njano" /></label>
       <label>Namba ya Engine<input value={engineNumber} onChange={(e) => setEngineNumber(e.target.value)} placeholder="Namba iliyo kwenye engine" /></label>
+      <label>Tarehe gari limeingia kwenye biashara *<input type="date" value={fleetEntryDate} onChange={(e) => setFleetEntryDate(e.target.value)} required /></label>
       <label>Tarehe ya kununua chombo *<input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} required /></label>
       <label>Bei ya kununulia (TSh) *<input type="number" inputMode="numeric" min={1} value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} required /></label>
       <label>Thamani ya sasa sokoni (TSh)<input type="number" inputMode="numeric" min={0} value={marketValue} onChange={(e) => setMarketValue(e.target.value)} placeholder="Hiari; makadirio ya sasa" /></label>
@@ -125,6 +128,8 @@ function EditVehicleInline({
   const [colour, setColour] = useState(vehicle.colour ?? "");
   const [engineNumber, setEngineNumber] = useState(vehicle.engine_number ?? "");
   const [marketValue, setMarketValue] = useState(vehicle.market_value == null ? "" : String(vehicle.market_value));
+  const [fleetEntryDate, setFleetEntryDate] = useState(vehicle.fleet_entry_date ?? "");
+  const [fleetExitDate, setFleetExitDate] = useState(vehicle.fleet_exit_date ?? "");
   const [amount, setAmount] = useState(String(vehicle.daily_target));
   const [days, setDays] = useState(String(vehicle.working_days_count));
   const [error, setError] = useState("");
@@ -138,6 +143,7 @@ function EditVehicleInline({
         name: name.trim().toUpperCase(), vehicle_type: type,
         colour: colour.trim(), engine_number: engineNumber.trim(),
         market_value: marketValue.trim() ? Number(marketValue) : null,
+        fleet_entry_date: fleetEntryDate || null, fleet_exit_date: fleetExitDate || null,
         daily_target: Number(amount), working_days_count: Number(days),
       });
       onSaved();
@@ -152,6 +158,8 @@ function EditVehicleInline({
         <label>Rangi ya chombo<input value={colour} onChange={(e) => setColour(e.target.value)} placeholder="Mfano: Njano" /></label>
         <label>Namba ya Engine<input value={engineNumber} onChange={(e) => setEngineNumber(e.target.value)} /></label>
         <label>Thamani ya sasa sokoni (TSh)<input type="number" min={0} value={marketValue} onChange={(e) => setMarketValue(e.target.value)} /></label>
+        <label>Tarehe gari limeingia kwenye biashara *<input type="date" value={fleetEntryDate} onChange={(e) => setFleetEntryDate(e.target.value)} required /></label>
+        <label>Tarehe ya kuuza/kutoa gari (si lazima)<input type="date" value={fleetExitDate} onChange={(e) => setFleetExitDate(e.target.value)} /></label>
         <div className="type-pick">
           {PRESETS.map((p) => (
             <label key={p.key} className={type === p.key ? "on" : ""}>
