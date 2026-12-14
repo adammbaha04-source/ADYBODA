@@ -82,6 +82,16 @@ function MetricCard({ metric }: { metric: EnterpriseKPIMetric }) {
         <span className="kpi-status">{metric.status_label}</span>
       </div>
       <strong className="kpi-value">{formatValue(metric)}</strong>
+      {metric.data_status === "available" && metric.change !== null && metric.previous_value !== null && (
+        <div className={`kpi-trend ${metric.change === 0 ? "neutral" : (
+          (metric.direction === "higher" && metric.change > 0) ||
+          (metric.direction === "lower" && metric.change < 0) ||
+          (metric.direction === "lower_abs" && Math.abs(metric.value ?? 0) < Math.abs(metric.previous_value))
+        ) ? "improved" : "declined"}`} aria-label="Mwelekeo ukilinganisha na kipindi kilichopita">
+          <span className="kpi-trend-arrow" aria-hidden="true">{metric.change > 0 ? "↑" : metric.change < 0 ? "↓" : "→"}</span>
+          <span>{metric.change === 0 ? "Hakuna mabadiliko" : `${Math.abs(metric.change).toFixed(1)}${metric.unit === "percent" ? " pointi" : metric.unit === "currency" ? " TSh" : ""} ${metric.change > 0 ? "juu" : "chini"} ya kipindi kilichopita`}</span>
+        </div>
+      )}
       <p className="kpi-meaning">{metric.meaning}</p>
       {metric.data_status === "available" ? (
         <div className="kpi-explain">
