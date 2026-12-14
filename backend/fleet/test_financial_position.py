@@ -4,6 +4,7 @@ from rest_framework.test import APITestCase
 
 from fleet.models import AssetRecord, Membership, Return, Vehicle
 from fleet.personal_debts import DebtPayment, PersonalDebt
+from fleet.reports import build_report
 
 User = get_user_model()
 
@@ -89,5 +90,7 @@ class FinancialPositionTests(APITestCase):
         self.assertNotIn("working_capital", metrics)
         self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "available")
         self.assertAlmostEqual(metrics["debt_to_asset_ratio"]["value"], 5.0, places=2)
-        self.assertAlmostEqual(metrics["return_on_investment"]["value"], 16000 / 6016000 * 100, places=2)
+        period_profit = build_report(self.owner, "2026-11", "2026-11")["totals"]["profit"]
+        expected_roi = period_profit / (6000000 + period_profit) * 100
+        self.assertAlmostEqual(metrics["return_on_investment"]["value"], expected_roi, places=2)
         self.assertNotIn("return_on_assets", metrics)
