@@ -123,3 +123,35 @@ html[data-theme="dark"] .vd-x { background: #0f172a; color: #e2e8f0; }
 
 .hist-summary { margin-bottom: 12px; }
 .hist-summary p { margin: 4px 0; }
+
+
+/* Vehicle detail page: restore contrast in the actual income-entry screen. */
+.vd-root .detail-top { margin: 8px 0 14px; }
+.vd-root .detail-top .back {
+  display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:9px 15px;
+  border:1px solid #d6e2ef;border-radius:999px;background:#fff;color:#12365d;
+  font-size:14px;font-weight:900;box-shadow:0 4px 12px rgba(16,43,80,.08);
+}
+.vd-root .vd-mnav-row {
+  display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;gap:10px;
+  margin:10px 0 16px;padding:16px;border:1px solid rgba(255,255,255,.14);
+  border-radius:25px;background:linear-gradient(135deg,#102f59 0%,#173f73 55%,#12325f 100%);
+  box-shadow:0 12px 26px rgba(16,43,80,.18);
+}
+.vd-root .vd-mnav-row .vd-mnav {
+  display:flex;align-items:center;justify-content:center;gap:4px;width:64px;max-width:none;min-width:0;
+  min-height:64px;padding:6px;border:1px solid rgba(255,255,255,.12);border-radius:50%;
+  background:rgba(255,255,255,.14);color:#fff;font-size:27px;font-weight:800;box-shadow:none;
+}
+.vd-root .vd-mnav-row .vd-mnav span { display:none; }
+.vd-root .vd-mnav-row .vd-mnav:disabled { opacity:.35; }
+.vd-root .vd-mnav-cur {
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:64px;padding:8px 12px;
+  border:0;border-radius:999px;background:#fff;color:#12365d;
+  font-size:clamp(16px,4vw,22px);font-weight:900;line-height:1.2;text-align:center;
+}
+@media(max-width:380px){
+  .vd-root .vd-mnav-row{grid-template-columns:54px minmax(0,1fr) 54px;gap:7px;padding:13px}
+  .vd-root .vd-mnav-row .vd-mnav{width:54px;min-height:56px}
+  .vd-root .vd-mnav-cur{min-height:56px;font-size:16px;padding:6px}
+}
