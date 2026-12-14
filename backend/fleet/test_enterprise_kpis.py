@@ -168,7 +168,13 @@ class EnterpriseKPISummaryTests(APITestCase):
         self.assertEqual(metrics["collection_rate"]["data_status"], "available")
         self.assertEqual(metrics["collection_rate"]["value"], 0.0)
         self.assertEqual(metrics["vehicle_utilization"]["data_status"], "insufficient")
-        self.assertEqual(metrics["maintenance_cost_per_vehicle"]["data_status"], "insufficient")
+        self.assertEqual(metrics["maintenance_cost_per_vehicle"]["data_status"], "available")
+        self.assertEqual(metrics["maintenance_cost_per_vehicle"]["value"], 0.0)
+        self.assertEqual(metrics["debt_collection_efficiency"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["outstanding_debt_ratio"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["debt_aging"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["profit_to_debt_coverage"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["preventive_maintenance_compliance"]["data_status"], "not_applicable")
 
     def test_collection_rate_uses_existing_return_and_effective_target(self):
         Return.objects.create(
