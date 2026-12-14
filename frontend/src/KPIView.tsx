@@ -57,23 +57,6 @@ const formatPreviousValue = (metric: EnterpriseKPIMetric) => {
   return "Haijapimwa";
 };
 
-const formatDelta = (metric: EnterpriseKPIMetric) => {
-  if (metric.change === null) return "Hakuna ulinganisho wa kipindi kilichopita";
-  const sign = metric.change > 0 ? "+" : "";
-  const improved = metric.direction === "higher"
-    ? metric.change > 0
-    : metric.direction === "lower"
-      ? metric.change < 0
-      : metric.direction === "lower_abs"
-        ? metric.value !== null && metric.previous_value !== null && Math.abs(metric.value) < Math.abs(metric.previous_value)
-        : null;
-  const trend = improved === null ? "" : improved ? " · Mwelekeo mzuri" : metric.change === 0 ? " · Hakuna mabadiliko" : " · Mwelekeo unahitaji uangalizi";
-  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita${trend}`;
-  if (metric.unit === "ratio") return `${sign}${metric.change.toFixed(2)} dhidi ya kipindi kilichopita${trend}`;
-  if (metric.unit === "currency") return `${sign}${tsh(metric.change)} dhidi ya kipindi kilichopita${trend}`;
-  return "Mabadiliko hayajapimwa";
-};
-
 
 const formatMetricNumber = (metric: EnterpriseKPIMetric, value: number) => {
   if (metric.unit === "currency") return tsh(value);
@@ -131,7 +114,7 @@ function MetricCard({ metric }: { metric: EnterpriseKPIMetric }) {
         ? Math.abs(metric.value ?? 0) < Math.abs(metric.previous_value ?? 0)
         : null;
   const trendClass = metric.change === null || metric.change === 0 ? "neutral" : improved ? "improved" : "declined";
-  const trendArrow = metric.change === null || metric.change === 0 ? "→" : improved ? "↑" : "↓";
+  const trendArrow = metric.change === null || metric.change === 0 ? "→" : metric.change > 0 ? "↑" : "↓";
 
   return (
     <article className={"kpi-card kpi-" + metric.status}>
@@ -150,10 +133,10 @@ function MetricCard({ metric }: { metric: EnterpriseKPIMetric }) {
           {metric.change !== null && metric.previous_value !== null && (
             <p className={"kpi-trend " + trendClass}>
               <span className="kpi-trend-arrow" aria-hidden="true">{trendArrow}</span>
-              {metric.change === 0 ? "Haijabadilika" : "Ime" + (metric.change > 0 ? "panda" : "shuka") + " kwa " + formatMetricNumber(metric, Math.abs(metric.change)) + " dhidi ya kipindi kilichopita."}
+              {metric.change === 0 ? "Haijabadilika" : "Thamani ime" + (metric.change > 0 ? "panda" : "shuka") + " kwa " + formatMetricNumber(metric, Math.abs(metric.change)) + " dhidi ya kipindi kilichopita."}
             </p>
           )}
-          {metric.impact && <p className="kpi-reason"><b>Ufafanuzi:</b> {metric.impact}</p>}
+          {metric.impact && <p className="kpi-reason"><b>Inaashiria:</b> {metric.impact}</p>}
           {metric.action && <p className="kpi-advice"><b>Ushauri:</b> {metric.action}</p>}
         </>
       ) : (
