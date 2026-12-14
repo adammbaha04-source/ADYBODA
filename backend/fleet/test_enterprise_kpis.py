@@ -2,7 +2,7 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from fleet.models import DriverPeriod, DriverReliabilityEvent, KPISetting, LostDays, Membership, Return, Vehicle
+from fleet.models import DriverPeriod, DriverReliabilityEvent, KPISetting, Membership, Return, Vehicle
 
 User = get_user_model()
 
