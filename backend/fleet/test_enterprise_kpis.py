@@ -2,7 +2,8 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from fleet.models import DriverPeriod, KPISetting, Membership, Return, Vehicle
+from fleet.models import DriverPeriod, DriverReliabilityEvent, KPISetting, Membership, Return, Vehicle
+from fleet.personal_debts import PersonalDebt
 
 User = get_user_model()
 
@@ -168,7 +169,50 @@ class EnterpriseKPISummaryTests(APITestCase):
         self.assertEqual(metrics["collection_rate"]["data_status"], "available")
         self.assertEqual(metrics["collection_rate"]["value"], 0.0)
         self.assertEqual(metrics["vehicle_utilization"]["data_status"], "insufficient")
-        self.assertEqual(metrics["maintenance_cost_per_vehicle"]["data_status"], "insufficient")
+        self.assertEqual(metrics["maintenance_cost_per_vehicle"]["data_status"], "available")
+        self.assertEqual(metrics["maintenance_cost_per_vehicle"]["value"], 0.0)
+        self.assertEqual(metrics["debt_collection_efficiency"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["outstanding_debt_ratio"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["debt_aging"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["profit_to_debt_coverage"]["data_status"], "not_applicable")
+        self.assertEqual(metrics["preventive_maintenance_compliance"]["data_status"], "not_applicable")
+
+    def test_profit_to_debt_coverage_includes_debts_without_due_date(self):
+        PersonalDebt.objects.create(
+            owner=self.owner, creditor="Fundi", amount=100000,
+            date_incurred=date(2026, 2, 1), due_date=None,
+        )
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metric = next(row for row in response.data["metrics"] if row["code"] == "profit_to_debt_coverage")
+        self.assertEqual(metric["data_status"], "available")
+        self.assertEqual(metric["value"], -100.0)
+
+    def test_driver_reliability_uses_only_confirmed_driver_events(self):
+        period = DriverPeriod.objects.create(
+            vehicle=self.vehicle, driver_name="Juma",
+            from_date=date(2026, 2, 1), to_date=date(2026, 2, 28),
+        )
+        DriverReliabilityEvent.objects.create(
+            driver_period=period, event_date=date(2026, 2, 2),
+            event_type="late_handover", severity="high",
+            evidence="Handover was confirmed late.", status="confirmed",
+        )
+        DriverReliabilityEvent.objects.create(
+            driver_period=period, event_date=date(2026, 2, 3),
+            event_type="missed_collection", severity="medium",
+            evidence="Pending report, not confirmed.", status="pending",
+        )
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metric = next(row for row in response.data["metrics"] if row["code"] == "driver_reliability")
+        self.assertEqual(metric["data_status"], "available")
+        self.assertLess(metric["value"], 100.0)
+
+    def test_vehicle_utilization_does_not_treat_unrecorded_days_as_non_working(self):
+        Return.objects.create(vehicle=self.vehicle, day=date(2026, 2, 2), amount=16000)
+        response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
+        metric = next(row for row in response.data["metrics"] if row["code"] == "vehicle_utilization")
+        self.assertEqual(metric["data_status"], "available")
+        self.assertEqual(metric["value"], 100.0)
 
     def test_collection_rate_uses_existing_return_and_effective_target(self):
         Return.objects.create(

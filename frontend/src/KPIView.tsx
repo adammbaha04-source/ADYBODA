@@ -8,6 +8,8 @@ type Props = { data: ReportV3; previous: ReportV3 | null; period: string };
 type DataView = "performance" | "readiness";
 
 const DATA_GUIDE: Record<string, { needed: string; source: string; owner: string; next: string }> = {
+  vehicle_utilization: { needed: "Rejesho la siku ambazo chombo kilifanya kazi na Day Loss za siku ambazo hakikufanya kazi.", source: "Collection + Day Loss", owner: "Owner / Manager", next: "Hifadhi rejesho kwa siku zilizofanya kazi na rekodi Day Loss kwa siku zilizopotea; siku zisizo na rekodi hazitachukuliwa moja kwa moja kuwa siku za kutofanya kazi." },
+  driver_reliability: { needed: "Matukio ya dereva yenye ushahidi na uthibitisho wa Owner / Manager.", source: "Driver Reliability", owner: "Owner / Manager", next: "Rekodi tukio lenye ushahidi na lithibitishe; matukio pending au rejected hayaathiri KPI." },
   operating_cash_flow: { needed: "Makusanyo na matumizi yaliyorekodiwa katika kipindi.", source: "Collection + Expenditure", owner: "Owner / Manager", next: "Hakikisha makusanyo na matumizi yote ya kipindi yameingizwa; hakuna fomu mpya inayohitajika." },
   debt_collection_efficiency: { needed: "Deni la mwanzo, madeni mapya na malipo yaliyofanyika katika kipindi.", source: "Madeni Yangu", owner: "Owner / Manager", next: "Hakikisha kila deni na kila malipo yake vimehifadhiwa kwenye Madeni Yangu." },
   outstanding_debt_ratio: { needed: "Salio la deni mwisho wa kipindi, deni la mwanzo na madeni mapya.", source: "Madeni Yangu", owner: "Owner / Manager", next: "Sasisha madeni na malipo yake kwenye rekodi zilizopo." },
@@ -90,6 +92,7 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
   const ready = metrics.filter((metric) => metric.data_status === "available");
   const incomplete = metrics.filter((metric) => metric.data_status === "insufficient");
   const notStarted = metrics.filter((metric) => metric.data_status === "not_started");
+  const notApplicable = metrics.filter((metric) => metric.data_status === "not_applicable");
   const needsAttention = [...incomplete, ...notStarted];
 
   return (
@@ -102,12 +105,13 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
         </div>
       </div>
       <div className="kpi-readiness-summary">
-        <div><span>Tayari kuhesabiwa</span><b>{ready.length} / {metrics.length}</b></div>
+        <div><span>Tayari kuhesabiwa</span><b>{ready.length} / {metrics.length - notApplicable.length}</b></div>
         <div><span>Taarifa hazijakamilika</span><b>{incomplete.length}</b></div>
         <div><span>Bado haijaanza</span><b>{notStarted.length}</b></div>
+        <div><span>Haitumiki kipindi hiki</span><b>{notApplicable.length}</b></div>
       </div>
       {needsAttention.length === 0 ? (
-        <p className="kpi-readiness-empty">Taarifa za KPI zote kwenye kipindi hiki zinatosha kuhesabiwa.</p>
+        <p className="kpi-readiness-empty">{notApplicable.length ? "Hakuna KPI inayosubiri taarifa; baadhi hazitumiki kwenye kipindi hiki." : "Taarifa za KPI zote kwenye kipindi hiki zinatosha kuhesabiwa."}</p>
       ) : (
         <div className="kpi-readiness-list">
           {needsAttention.map((metric) => {
@@ -130,6 +134,7 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
           })}
         </div>
       )}
+      {notApplicable.length > 0 && <p className="kpi-readiness-note">KPI {notApplicable.map((metric) => metric.title).join(", ")} hazitumiki kwenye kipindi hiki kwa sababu hakuna shughuli ya kupima; hii si taarifa iliyopotea.</p>}
       <p className="kpi-readiness-note">Kituo hiki kinaelekeza mahitaji ya data; hakibadilishi rekodi zilizopo wala kuunda madeni, matumizi au makusanyo mapya. Fomu mpya zitaongezwa baada ya kuthibitisha kuwa data haipo kwenye sehemu nyingine.</p>
     </section>
   );
