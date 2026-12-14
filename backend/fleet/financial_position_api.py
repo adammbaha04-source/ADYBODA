@@ -48,9 +48,12 @@ class FinancialPositionSummaryView(APIView):
         ).order_by("-as_of_date", "-id").first()
 
         assets = list(AssetRecord.objects.filter(
-            owner=owner, acquisition_date__lte=as_of
-        ).select_related("vehicle"))
-        fixed_assets = sum(asset.book_value(as_of) for asset in assets)
+            owner=owner, acquisition_date__lte=as_of, vehicle__isnull=True
+        ))
+        vehicle_values = list(owner.vehicles.filter(
+            market_value__gt=0
+        ).values_list("market_value", flat=True))
+        fixed_assets = sum(asset.book_value(as_of) for asset in assets) + sum(vehicle_values)
 
         debts = list(PersonalDebt.objects.filter(owner=owner, date_incurred__lte=as_of).prefetch_related("payments"))
         current = non_current = unknown_maturity = total_liabilities = 0
@@ -73,8 +76,7 @@ class FinancialPositionSummaryView(APIView):
             else:
                 non_current += balance
 
-        registered_vehicle_ids = [asset.vehicle_id for asset in assets if asset.vehicle_id]
-        missing_vehicles = owner.vehicles.exclude(id__in=registered_vehicle_ids).count()
+        missing_vehicles = owner.vehicles.count() - owner.vehicles.filter(market_value__gt=0).count()
         cash = snapshot.cash_balance if snapshot else None
         total_assets = fixed_assets + cash if cash is not None else None
         equity = total_assets - total_liabilities if total_assets is not None else None
@@ -87,7 +89,7 @@ class FinancialPositionSummaryView(APIView):
         if snapshot is None:
             limitations.append("Hakuna rekodi ya salio la fedha kufikia tarehe hii.")
         if missing_vehicles:
-            limitations.append(f"{missing_vehicles} chombo/vyombo havijaunganishwa kwenye Asset Register.")
+            limitations.append(f"{missing_vehicles} chombo/vyombo havina thamani ya sasa sokoni iliyojazwa kwenye fomu ya gari.")
         if unknown_maturity:
             limitations.append("Baadhi ya madeni hayana due date; yameonyeshwa tofauti.")
         limitations.extend([
