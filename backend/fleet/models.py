@@ -10,6 +10,8 @@ class Vehicle(models.Model):
     colour = models.CharField(max_length=30, blank=True, default="")
     engine_number = models.CharField(max_length=80, blank=True, default="")
     market_value = models.PositiveBigIntegerField(null=True, blank=True)
+    fleet_entry_date = models.DateField(null=True, blank=True)
+    fleet_exit_date = models.DateField(null=True, blank=True)
     daily_target = models.PositiveIntegerField()              # TZS, whole shillings
     working_days_count = models.PositiveSmallIntegerField(default=6)
     include_week5 = models.BooleanField(default=False)
