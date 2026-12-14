@@ -2,7 +2,7 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from fleet.models import AssetRecord, Membership, Vehicle
+from fleet.models import AssetRecord, Membership, Return, Vehicle
 from fleet.personal_debts import DebtPayment, PersonalDebt
 
 User = get_user_model()
@@ -81,6 +81,7 @@ class FinancialPositionTests(APITestCase):
             owner=self.owner, creditor="Fundi", category="fundi", amount=300000,
             date_incurred=date(2026, 1, 1), due_date=date(2027, 1, 1),
         )
+        Return.objects.create(vehicle=self.vehicle, day=date(2026, 11, 2), amount=16000)
         response = self.client.get("/api/kpis/summary/?from=2026-11&to=2026-11")
         self.assertEqual(response.status_code, 200, response.data)
         metrics = {item["code"]: item for item in response.data["metrics"]}
@@ -88,3 +89,5 @@ class FinancialPositionTests(APITestCase):
         self.assertNotIn("working_capital", metrics)
         self.assertEqual(metrics["debt_to_asset_ratio"]["data_status"], "available")
         self.assertAlmostEqual(metrics["debt_to_asset_ratio"]["value"], 5.0, places=2)
+        self.assertAlmostEqual(metrics["return_on_investment"]["value"], 16000 / 6016000 * 100, places=2)
+        self.assertNotIn("return_on_assets", metrics)
