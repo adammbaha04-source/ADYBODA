@@ -35,7 +35,7 @@ class VehicleSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Vehicle
-        fields = ["id", "name", "vehicle_type", "colour", "engine_number", "market_value", "daily_target", "working_days_count",
+        fields = ["id", "name", "vehicle_type", "colour", "engine_number", "market_value", "fleet_entry_date", "fleet_exit_date", "daily_target", "working_days_count",
                   "include_week5", "no_carry_months", "driver_periods",
                   "active_days", "income_start", "income_end", "driver_account",
                   "debt_limit", "acquisition_date", "acquisition_cost", "residual_value",
