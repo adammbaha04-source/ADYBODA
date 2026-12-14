@@ -42,9 +42,17 @@ export default function AssetsPage() {
   }
   useEffect(() => { void refresh(); }, []);
 
-  const totals = useMemo(() => assets.filter(a => a.status === "active").reduce((s, a) => ({
-    cost: s.cost + a.acquisition_cost, book: s.book + a.book_value, count: s.count + 1,
-  }), { cost: 0, book: 0, count: 0 }), [assets]);
+  const nonVehicleAssets = useMemo(() => assets.filter(a => a.category !== "vehicle"), [assets]);
+  const totals = useMemo(() => {
+    const other = nonVehicleAssets.filter(a => a.status === "active").reduce((s, a) => ({
+      cost: s.cost + a.acquisition_cost, book: s.book + a.book_value, count: s.count + 1,
+    }), { cost: 0, book: 0, count: 0 });
+    const fleet = vehicles.reduce((s, v) => ({
+      book: s.book + (v.market_value || 0),
+      count: s.count + 1,
+    }), { book: 0, count: 0 });
+    return { cost: other.cost, book: other.book + fleet.book, count: other.count + fleet.count };
+  }, [nonVehicleAssets, vehicles]);
 
   function reset() {
     setEditing(null); setFormOpen(false); setName(""); setCategory("vehicle"); setVehicle(""); setAssetCode("");
@@ -101,12 +109,12 @@ export default function AssetsPage() {
   return <main className="assets-page">
     <header className="assets-heading">
       <div><span className="assets-eyebrow">ADYBAJAJI • FINANCIAL FOUNDATION</span><h1>Daftari la Mali</h1>
-        <p>Rekodi mali za biashara na thamani yake ya kihasibu. Magari yanaunganishwa na orodha ya Vehicles iliyopo.</p></div>
+        <p>Magari huingia moja kwa moja kwa thamani ya sasa sokoni unayojaza kwenye fomu ya gari. Mali nyingine huhesabiwa kwa thamani yake ya kihasibu.</p></div>
     </header>
     <section className="assets-summary">
       <article><span>Mali hai</span><strong>{totals.count}</strong><small>Idadi ya rekodi</small></article>
-      <article><span>Gharama ya ununuzi</span><strong>{money(totals.cost)}</strong><small>Jumla ya mali hai</small></article>
-      <article><span>Book value</span><strong>{money(totals.book)}</strong><small>Baada ya depreciation</small></article>
+      <article><span>Thamani ya mali nyingine</span><strong>{money(totals.cost)}</strong><small>Gharama ya ununuzi</small></article>
+      <article><span>Jumla ya thamani ya mali</span><strong>{money(totals.book)}</strong><small>Magari kwa bei ya soko + mali nyingine baada ya depreciation</small></article>
     </section>
     <button type="button" className="assets-primary" onClick={startNew}>+ Sajili mali mpya</button>
     {formOpen && <AppDialog title={editing ? "Hariri mali" : "Sajili mali mpya"} onClose={reset} size="large">
@@ -133,10 +141,16 @@ export default function AssetsPage() {
     </section>
     </AppDialog>}
     <section className="assets-list-card">
-      <div className="assets-section-title"><div><h2>Mali zilizosajiliwa</h2><p>Book value huhesabiwa kwa straight-line depreciation kulingana na tarehe ya ununuzi.</p></div></div>
-      {loading ? <p>Inapakia mali...</p> : assets.length === 0 ? <p className="assets-empty">Bado hakuna mali iliyosajiliwa. Anza kwa kuongeza chombo au mali nyingine hapo juu.</p> :
+      <div className="assets-section-title"><div><h2>Magari ya biashara</h2><p>Thamani hii inasasishwa moja kwa moja kila unapohifadhi au kuhariri gari kwenye sehemu ya Vehicles.</p></div></div>
+      {vehicles.length === 0 ? <p className="assets-empty">Hakuna gari lililosajiliwa bado.</p> :
+        <div className="assets-table-wrap"><table className="assets-table"><thead><tr><th>Chombo</th><th>Aina</th><th>Rangi</th><th>Thamani ya sasa sokoni</th></tr></thead>
+          <tbody>{vehicles.map(v => <tr key={v.id}><td><b>{v.name}</b></td><td>{v.vehicle_type}</td><td>{v.colour || "—"}</td><td>{v.market_value ? money(v.market_value) : <span className="assets-status-disposed">Haijawekwa</span>}</td></tr>)}</tbody></table></div>}
+    </section>
+    <section className="assets-list-card">
+      <div className="assets-section-title"><div><h2>Mali nyingine zilizosajiliwa</h2><p>Book value huhesabiwa kwa straight-line depreciation kulingana na tarehe ya ununuzi. Magari yameonyeshwa hapo juu na hayahesabiwi mara mbili.</p></div></div>
+      {loading ? <p>Inapakia mali...</p> : nonVehicleAssets.length === 0 ? <p className="assets-empty">Hakuna mali nyingine zilizosajiliwa.</p> :
         <div className="assets-table-wrap"><table className="assets-table"><thead><tr><th>Mali</th><th>Aina</th><th>Tarehe</th><th>Gharama</th><th>Book value</th><th>Hali</th><th>Vitendo</th></tr></thead>
-          <tbody>{assets.map(a => <tr key={a.id}><td><b>{a.name}</b><small>{a.vehicle_name || a.asset_code || "—"}</small></td>
+          <tbody>{nonVehicleAssets.map(a => <tr key={a.id}><td><b>{a.name}</b><small>{a.vehicle_name || a.asset_code || "—"}</small></td>
             <td>{CATEGORY[a.category]}</td><td>{a.acquisition_date}</td><td>{money(a.acquisition_cost)}</td><td>{money(a.book_value)}</td>
             <td><span className={a.status === "active" ? "assets-status-active" : "assets-status-disposed"}>{a.status === "active" ? "Hai" : "Imeondolewa"}</span></td>
             <td><div className="assets-row-actions"><button type="button" onClick={() => startEdit(a)}>Hariri</button>
