@@ -90,6 +90,7 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
   const ready = metrics.filter((metric) => metric.data_status === "available");
   const incomplete = metrics.filter((metric) => metric.data_status === "insufficient");
   const notStarted = metrics.filter((metric) => metric.data_status === "not_started");
+  const notApplicable = metrics.filter((metric) => metric.data_status === "not_applicable");
   const needsAttention = [...incomplete, ...notStarted];
 
   return (
@@ -105,6 +106,7 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
         <div><span>Tayari kuhesabiwa</span><b>{ready.length} / {metrics.length}</b></div>
         <div><span>Taarifa hazijakamilika</span><b>{incomplete.length}</b></div>
         <div><span>Bado haijaanza</span><b>{notStarted.length}</b></div>
+        <div><span>Haitumiki kipindi hiki</span><b>{notApplicable.length}</b></div>
       </div>
       {needsAttention.length === 0 ? (
         <p className="kpi-readiness-empty">Taarifa za KPI zote kwenye kipindi hiki zinatosha kuhesabiwa.</p>
@@ -130,6 +132,7 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
           })}
         </div>
       )}
+      {notApplicable.length > 0 && <p className="kpi-readiness-note">KPI {notApplicable.map((metric) => metric.title).join(", ")} hazitumiki kwenye kipindi hiki kwa sababu hakuna shughuli ya kupima; hii si taarifa iliyopotea.</p>}
       <p className="kpi-readiness-note">Kituo hiki kinaelekeza mahitaji ya data; hakibadilishi rekodi zilizopo wala kuunda madeni, matumizi au makusanyo mapya. Fomu mpya zitaongezwa baada ya kuthibitisha kuwa data haipo kwenye sehemu nyingine.</p>
     </section>
   );
