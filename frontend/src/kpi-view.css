@@ -95,3 +95,32 @@
 .kpi-trend.improved{background:#dcfce7;color:#166534}
 .kpi-trend.declined{background:#fee2e2;color:#991b1b}
 .kpi-trend.neutral{background:#f1f5f9;color:#475569}
+
+/* Compact KPI cards: key values stay on one row and explanations stay brief. */
+.kpi-card{padding:12px;display:flex;flex-direction:column;gap:8px}
+.kpi-card-top{align-items:center}
+.kpi-card h3{font-size:12px}
+.kpi-quick-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.kpi-quick-values>div{min-width:0;padding:8px 7px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc}
+.kpi-quick-values>div.current{border-color:#99b8d6;background:#eff6ff}
+.kpi-quick-values span{display:block;margin-bottom:4px;color:#64748b;font-size:9px;font-weight:800;line-height:1.2}
+.kpi-quick-values b{display:block;color:#172b4d;font-size:12px;font-weight:900;line-height:1.25;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.kpi-quick-values .current b{font-size:14px;color:#0f2a55}
+.kpi-meaning,.kpi-reason,.kpi-advice,.kpi-unavailable p{margin:0;color:#475569;font-size:11px;line-height:1.45}
+.kpi-meaning{color:#243b5a}
+.kpi-meaning b,.kpi-reason b,.kpi-advice b{color:#0f2a55}
+.kpi-trend{margin:0;padding:0;background:transparent;font-size:10px;line-height:1.35}
+.kpi-trend.improved,.kpi-trend.declined,.kpi-trend.neutral{background:transparent}
+.kpi-trend.improved{color:#15803d}.kpi-trend.declined{color:#dc2626}.kpi-trend.neutral{color:#64748b}
+.kpi-trend-arrow{font-size:14px}
+.kpi-advice{padding-top:6px;border-top:1px solid #e8edf3}
+.kpi-unavailable{display:flex;flex-direction:column;gap:6px}
+@media(max-width:640px){
+  .kpi-grid{grid-template-columns:1fr}
+  .kpi-card{padding:11px;gap:7px}
+  .kpi-quick-values{gap:5px}
+  .kpi-quick-values>div{padding:7px 6px}
+  .kpi-quick-values span{font-size:8px}
+  .kpi-quick-values b{font-size:11px}
+  .kpi-quick-values .current b{font-size:13px}
+}

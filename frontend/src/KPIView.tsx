@@ -57,59 +57,92 @@ const formatPreviousValue = (metric: EnterpriseKPIMetric) => {
   return "Haijapimwa";
 };
 
-const formatDelta = (metric: EnterpriseKPIMetric) => {
-  if (metric.change === null) return "Hakuna ulinganisho wa kipindi kilichopita";
-  const sign = metric.change > 0 ? "+" : "";
-  const improved = metric.direction === "higher"
+
+const formatMetricNumber = (metric: EnterpriseKPIMetric, value: number) => {
+  if (metric.unit === "currency") return tsh(value);
+  if (metric.unit === "percent") return value.toFixed(1) + "%";
+  if (metric.unit === "ratio") return value.toFixed(2) + " : 1";
+  return value.toFixed(1);
+};
+
+const getMetricMeaning = (metric: EnterpriseKPIMetric) => {
+  const value = metric.value;
+  if (value === null) return metric.meaning;
+  switch (metric.code) {
+    case "budget_variance":
+      return value > 0 ? "Matumizi yamezidi bajeti kwa " + Math.abs(value).toFixed(1) + "%."
+        : value < 0 ? "Matumizi yako chini ya bajeti kwa " + Math.abs(value).toFixed(1) + "%."
+        : "Matumizi yako sawa kabisa na bajeti.";
+    case "operating_cash_flow":
+      return value >= 0 ? "Baada ya matumizi yaliyolipwa, biashara imebakiwa na " + tsh(value) + "."
+        : "Matumizi yaliyolipwa yamezidi makusanyo kwa " + tsh(Math.abs(value)) + ".";
+    case "vehicle_availability":
+      return "Kati ya siku 100 za kazi zilizopangwa, chombo kilikuwa tayari kwa wastani wa siku " + value.toFixed(1) + ".";
+    case "downtime_rate":
+      return "Kati ya siku 100 za kazi zilizopangwa, siku " + value.toFixed(1) + " zilipotea kutokana na Day Loss.";
+    case "maintenance_cost_per_vehicle":
+      return "Kila chombo kimetumia wastani wa " + tsh(value) + " kwa service na matairi katika kipindi hiki.";
+    case "collection_rate":
+      return "Kwa kila TSh 100 ya lengo la makusanyo, biashara imekusanya TSh " + value.toFixed(1) + ".";
+    case "revenue_per_vehicle":
+      return "Kila chombo kimekusanya wastani wa " + tsh(value) + " katika kipindi hiki.";
+    case "debt_collection_efficiency":
+      return "Kwa kila TSh 100 ya deni la mwanzo pamoja na madeni mapya, TSh " + value.toFixed(1) + " zimelipwa.";
+    case "outstanding_debt_ratio":
+      return "Kwa kila TSh 100 ya deni la mwanzo pamoja na madeni mapya, TSh " + value.toFixed(1) + " bado hazijalipwa.";
+    case "late_payment_rate":
+      return "Kati ya marejesho 100 yaliyofikia muda wa kulipa, " + value.toFixed(1) + " yalichelewa.";
+    case "driver_reliability":
+      return "Kati ya siku 100 za kazi za dereva, siku " + value.toFixed(1) + " hazikuwa na tukio lililothibitishwa.";
+    case "debt_to_asset_ratio":
+      return "Kwa kila TSh 100 ya thamani ya magari, biashara ina TSh " + value.toFixed(1) + " za madeni yaliyobaki.";
+    case "profit_to_debt_coverage":
+      return "Kwa kila TSh 100 ya madeni yaliyofikia muda wa kulipwa, faida ya kipindi ni TSh " + value.toFixed(1) + ".";
+    case "return_on_investment":
+      return "Kwa kila TSh 100 ya uwekezaji, biashara imezalisha faida ya TSh " + value.toFixed(1) + " katika kipindi hiki.";
+    default:
+      return metric.meaning;
+  }
+};
+
+function MetricCard({ metric }: { metric: EnterpriseKPIMetric }) {
+  const improved = metric.change === null ? null : metric.direction === "higher"
     ? metric.change > 0
     : metric.direction === "lower"
       ? metric.change < 0
       : metric.direction === "lower_abs"
-        ? metric.value !== null && metric.previous_value !== null && Math.abs(metric.value) < Math.abs(metric.previous_value)
+        ? Math.abs(metric.value ?? 0) < Math.abs(metric.previous_value ?? 0)
         : null;
-  const trend = improved === null ? "" : improved ? " · Mwelekeo mzuri" : metric.change === 0 ? " · Hakuna mabadiliko" : " · Mwelekeo unahitaji uangalizi";
-  if (metric.unit === "percent") return `${sign}${metric.change.toFixed(1)} pointi za asilimia dhidi ya kipindi kilichopita${trend}`;
-  if (metric.unit === "ratio") return `${sign}${metric.change.toFixed(2)} dhidi ya kipindi kilichopita${trend}`;
-  if (metric.unit === "currency") return `${sign}${tsh(metric.change)} dhidi ya kipindi kilichopita${trend}`;
-  return "Mabadiliko hayajapimwa";
-};
+  const trendClass = metric.change === null || metric.change === 0 ? "neutral" : improved ? "improved" : "declined";
+  const trendArrow = metric.change === null || metric.change === 0 ? "→" : metric.change > 0 ? "↑" : "↓";
 
-function MetricCard({ metric }: { metric: EnterpriseKPIMetric }) {
   return (
-    <article className={`kpi-card kpi-${metric.status}`}>
+    <article className={"kpi-card kpi-" + metric.status}>
       <div className="kpi-card-top">
         <h3>{metric.title}</h3>
         <span className="kpi-status">{metric.status_label}</span>
       </div>
-      <strong className="kpi-value">{formatValue(metric)}</strong>
-      {metric.data_status === "available" && metric.change !== null && metric.previous_value !== null && (
-        <div className={`kpi-trend ${metric.change === 0 ? "neutral" : (
-          (metric.direction === "higher" && metric.change > 0) ||
-          (metric.direction === "lower" && metric.change < 0) ||
-          (metric.direction === "lower_abs" && Math.abs(metric.value ?? 0) < Math.abs(metric.previous_value))
-        ) ? "improved" : "declined"}`} aria-label="Mwelekeo ukilinganisha na kipindi kilichopita">
-          <span className="kpi-trend-arrow" aria-hidden="true">{metric.change > 0 ? "↑" : metric.change < 0 ? "↓" : "→"}</span>
-          <span>{metric.change === 0 ? "Hakuna mabadiliko" : `${Math.abs(metric.change).toFixed(1)}${metric.unit === "percent" ? " pointi" : metric.unit === "currency" ? " TSh" : ""} ${metric.change > 0 ? "juu" : "chini"} ya kipindi kilichopita`}</span>
-        </div>
-      )}
-      <p className="kpi-meaning">{metric.meaning}</p>
       {metric.data_status === "available" ? (
-        <div className="kpi-explain">
-          <p><b>Kipindi kilichopita:</b> {formatPreviousValue(metric)} · <b>Mabadiliko:</b> {formatDelta(metric)}</p>
-          {metric.target !== null && (
-            <p><b>Lengo la biashara:</b> {metric.unit === "currency" ? tsh(metric.target) : `${metric.target.toFixed(1)}%`}
-              {metric.target_gap !== null && <> · <b>Pengo:</b> {metric.target_gap > 0 ? "+" : ""}{metric.unit === "currency" ? tsh(metric.target_gap) : `${metric.target_gap.toFixed(1)} pointi`}</>}
+        <>
+          <div className="kpi-quick-values">
+            <div className="current"><span>Sasa</span><b>{formatValue(metric)}</b></div>
+            <div><span>Kipindi kilichopita</span><b>{formatPreviousValue(metric)}</b></div>
+            <div><span>Lengo</span><b>{metric.target === null ? "Halijawekwa" : formatMetricNumber(metric, metric.target)}</b></div>
+          </div>
+          <p className="kpi-meaning"><b>Maana:</b> {getMetricMeaning(metric)}</p>
+          {metric.change !== null && metric.previous_value !== null && (
+            <p className={"kpi-trend " + trendClass}>
+              <span className="kpi-trend-arrow" aria-hidden="true">{trendArrow}</span>
+              {metric.change === 0 ? "Haijabadilika" : "Thamani ime" + (metric.change > 0 ? "panda" : "shuka") + " kwa " + formatMetricNumber(metric, Math.abs(metric.change)) + " dhidi ya kipindi kilichopita."}
             </p>
           )}
-          {metric.impact && <p><b>Inaashiria:</b> {metric.impact}</p>}
-          {metric.action && <p><b>Hatua:</b> {metric.action}</p>}
-          <small className="kpi-detail"><b>Hesabu:</b> {metric.formula}</small>
-        </div>
+          {metric.impact && <p className="kpi-reason"><b>Inaashiria:</b> {metric.impact}</p>}
+          {metric.action && <p className="kpi-advice"><b>Ushauri:</b> {metric.action}</p>}
+        </>
       ) : (
-        <div className="kpi-explain">
+        <div className="kpi-unavailable">
           <p>{metric.impact || "Kipimo hiki bado hakiwezi kuhesabiwa kwa usahihi."}</p>
           {metric.action && <p><b>Kinachohitajika:</b> {metric.action}</p>}
-          <small className="kpi-detail">{metric.formula}</small>
         </div>
       )}
     </article>
