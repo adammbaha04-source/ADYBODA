@@ -10,8 +10,8 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 
 from fleet.models import (
-    AssetRecord, DriverPeriod, DriverReliabilityEvent, FinancialPositionSnapshot, KPISetting, LostDays,
-    MaintenanceSchedule, PersonalExpense, Return, ServiceRecord, TyreRecord, Vehicle,
+    AssetRecord, DriverPeriod, DriverReliabilityEvent, FinancialPositionSnapshot, InsuranceRecord, KPISetting, LostDays,
+    MaintenanceSchedule, PaymentRecord, PersonalExpense, Return, ServiceRecord, TyreRecord, Vehicle,
 )
 from fleet.reports import build_report
 from fleet.engine import in_income_window, month_weeks, months_between, resolve_week, week_span
@@ -605,9 +605,17 @@ def _market_asset_base(owner, as_of, vehicle_id=None):
         Return.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
         ServiceRecord.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
         TyreRecord.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
+        InsuranceRecord.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
+        PaymentRecord.objects.filter(vehicle__owner=owner).order_by("day").values_list("day", flat=True).first(),
         PersonalExpense.objects.filter(owner=owner).order_by("day").values_list("day", flat=True).first(),
+        PersonalDebt.objects.filter(owner=owner).order_by("date_incurred").values_list("date_incurred", flat=True).first(),
     ]
     first_dates = [value for value in first_dates if value and value <= as_of]
+    first_lost_month = LostDays.objects.filter(
+        vehicle__owner=owner, month__lte=as_of.strftime("%Y-%m")
+    ).order_by("month").values_list("month", flat=True).first()
+    if first_lost_month:
+        first_dates.append(_month_start(first_lost_month))
     first_month = min(first_dates).strftime("%Y-%m") if first_dates else as_of.strftime("%Y-%m")
     historical = build_report(owner, first_month, as_of.strftime("%Y-%m"), vehicle_id)
     retained_profit = float(historical["totals"].get("profit") or 0)
