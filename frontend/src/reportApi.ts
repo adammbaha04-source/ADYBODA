@@ -94,7 +94,7 @@ export interface EnterpriseKPIMetric {
   previous_value: number | null;
   change: number | null;
   unit: "percent" | "currency" | "ratio" | "not_started";
-  status: "good" | "watch" | "poor" | "neutral" | "insufficient" | "not_started";
+  status: "good" | "watch" | "poor" | "neutral" | "insufficient" | "not_started" | "not_applicable";
   status_label: string;
   target: number | null;
   target_gap: number | null;
@@ -103,7 +103,7 @@ export interface EnterpriseKPIMetric {
   impact: string;
   action: string;
   formula: string;
-  data_status: "available" | "insufficient" | "not_started";
+  data_status: "available" | "insufficient" | "not_started" | "not_applicable";
 }
 export interface EnterpriseKPIResponse {
   from: string;
