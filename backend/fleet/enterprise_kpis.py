@@ -554,11 +554,12 @@ def _financial_position_kpi_inputs(owner, as_of):
         as_of_date__gte=as_of - timedelta(days=CASH_SNAPSHOT_MAX_AGE_DAYS),
     ).order_by("-as_of_date", "-id").first()
     assets = list(AssetRecord.objects.filter(
-        owner=owner, acquisition_date__lte=as_of
+        owner=owner, acquisition_date__lte=as_of, vehicle__isnull=True
     ))
-    fixed_assets = sum(asset.book_value(as_of) for asset in assets)
-    # Gari lisilo na rekodi kwenye Asset Register kabisa: register haijakamilika.
-    missing_vehicles = owner.vehicles.filter(asset_record__isnull=True).count()
+    vehicle_values = list(owner.vehicles.filter(market_value__gt=0).values_list("market_value", flat=True))
+    fixed_assets = sum(asset.book_value(as_of) for asset in assets) + sum(vehicle_values)
+    # Kila gari lazima liwe na thamani ya sasa sokoni ili mali za fleet zikamilike.
+    missing_vehicles = owner.vehicles.count() - owner.vehicles.filter(market_value__gt=0).count()
 
     rows = _debt_balances(owner, as_of)
     current_liabilities = sum(row["balance"] for row in rows if row["current"])
