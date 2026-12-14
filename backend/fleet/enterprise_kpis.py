@@ -62,13 +62,11 @@ KPI_CATALOG = [
     ("driver_reliability", "Driver Performance", "Driver Reliability", "percent", "higher",
      "Siku za kazi za dereva zisizoathiriwa na Day Loss dhidi ya siku zake za kazi."),
     ("debt_to_asset_ratio", "Debt & Liquidity", "Debt-to-Asset Ratio", "percent", "lower",
-     "Jumla ya Madeni Yangu dhidi ya thamani za magari pamoja na faida iliyokusanywa."),
+     "Jumla ya Madeni Yangu dhidi ya jumla ya thamani ya sokoni ya magari."),
     ("profit_to_debt_coverage", "Debt & Liquidity", "Profit-to-Debt Coverage", "percent", "higher",
      "Faida ya mwezi dhidi ya madeni yaliyofikia tarehe ya kulipwa mwezi huo."),
-    ("return_on_assets", "Strategic Growth", "Return on Assets (ROA)", "percent", "higher",
-     "Faida ya kipindi dhidi ya thamani za magari pamoja na faida iliyokusanywa."),
     ("return_on_investment", "Strategic Growth", "Return on Investment (ROI)", "percent", "higher",
-     "Faida ya kipindi (profit) dhidi ya thamani ya sokoni ya magari yote, ambayo ndiyo mtaji mkuu wa biashara."),
+     "Faida ya kipindi dhidi ya thamani ya magari pamoja na faida yote iliyokusanywa."),
     ("fleet_growth_rate", "Strategic Growth", "Fleet Growth Rate", "percent", "higher",
      "Mabadiliko ya idadi ya vyombo vilivyo kwenye fleet kati ya vipindi viwili."),
 ]
@@ -596,7 +594,7 @@ def _active_vehicle_count(owner, as_of):
 
 
 def _market_asset_base(owner, as_of, vehicle_id=None):
-    """Vehicle market values plus cumulative recorded profit retained after recorded owner spending."""
+    """Investment value: current vehicle market values plus cumulative recorded profit."""
     vehicles = Vehicle.objects.filter(owner=owner)
     if vehicle_id:
         vehicles = vehicles.filter(pk=vehicle_id)
@@ -628,8 +626,8 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
     if vehicle_id is None:
         current_debt = sum(row["balance"] for row in _debt_balances(owner, end))
         previous_debt = sum(row["balance"] for row in _debt_balances(owner, previous_end))
-        dta = current_debt / current_assets * 100 if current_assets else None
-        dta_prev = previous_debt / previous_assets * 100 if previous_assets else None
+        dta = current_debt / current_vehicle_value * 100 if current_vehicle_value else None
+        dta_prev = previous_debt / previous_vehicle_value * 100 if previous_vehicle_value else None
     else:
         dta = dta_prev = None
     result["debt_to_asset_ratio"] = _metric(
@@ -637,8 +635,8 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
         available=dta is not None, not_started=dta is None,
         reason=("Chagua fleet nzima na hakikisha kila gari lina thamani ya sokoni."
                 if vehicle_id is not None else
-                "Jaza thamani ya sokoni kwa kila gari; mali huhesabiwa kama thamani za magari pamoja na faida iliyokusanywa."),
-        formula="Jumla ya salio la Madeni Yangu ÷ (thamani ya magari + faida iliyokusanywa) × 100.",
+                "Jaza thamani ya sokoni kwa kila gari ili mfumo ujumlishe thamani ya magari yote."),
+        formula="Jumla ya salio la Madeni Yangu ÷ jumla ya thamani ya sokoni ya magari × 100.",
         impact="Huonyesha ni asilimia gani ya mali inayofunikwa na madeni yaliyobaki.",
         action="Punguza madeni au ongeza mali yenye thamani."
     )
@@ -662,25 +660,15 @@ def _position_and_strategic_kpis(owner, end, previous_end, prior_end, current, p
 
     profit_cur = _value(current, "profit")
     profit_prev = _value(previous, "profit")
-    roa = profit_cur / current_assets * 100 if current_assets else None
-    roa_prev = profit_prev / previous_assets * 100 if previous_assets else None
-    result["return_on_assets"] = _metric(
-        "return_on_assets", roa, roa_prev, "percent", "higher",
-        available=roa is not None, not_started=roa is None,
-        reason="Thamani ya magari au faida iliyokusanywa haitoshi kuunda jumla chanya ya mali.",
-        formula="Faida ya kipindi ÷ (thamani ya magari + faida iliyokusanywa) × 100.",
-        impact="Hupima faida ya kipindi ikilinganishwa na mali zote zinazotumika kwenye biashara.",
-        action="Kagua faida ya biashara na thamani ya mali za magari."
-    )
-
-    roi = profit_cur / current_vehicle_value * 100 if current_vehicle_value else None
-    roi_prev = profit_prev / previous_vehicle_value * 100 if previous_vehicle_value else None
+    # ROI uses the invested base: all vehicle market values plus cumulative recorded profit.
+    roi = profit_cur / current_assets * 100 if current_assets else None
+    roi_prev = profit_prev / previous_assets * 100 if previous_assets else None
     result["return_on_investment"] = _metric(
         "return_on_investment", roi, roi_prev, "percent", "higher",
         available=roi is not None,
         reason="Weka thamani ya sokoni (market_value) kwa kila chombo ili kupata mtaji mkuu wa biashara.",
-        formula="Faida ya kipindi ÷ jumla ya thamani ya sokoni ya magari × 100.",
-        impact="Hupima faida ya kipindi kama asilimia ya thamani ya magari yaliyowekezwa.",
+        formula="Faida ya kipindi ÷ (jumla ya thamani ya sokoni ya magari + faida yote iliyokusanywa) × 100.",
+        impact="Hupima faida ya kipindi kama asilimia ya thamani ya uwekezaji wa biashara, ikijumuisha faida iliyokusanywa.",
         action="Jaza thamani ya sokoni kwa kila gari."
     )
     return result
