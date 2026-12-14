@@ -210,7 +210,9 @@ def _financial_metrics(current, previous, prior, owner, start, end):
     )
 
     def profit_to_due_debt(window_start, window_end, report):
-        due_rows = PersonalDebt.objects.filter(owner=owner, due_date__range=(window_start, window_end))
+        due_rows = PersonalDebt.objects.filter(owner=owner).filter(
+            Q(due_date__isnull=True) | Q(due_date__range=(window_start, window_end))
+        )
         due_ids = list(due_rows.values_list("id", flat=True))
         due_balance = sum(row["balance"] for row in _debt_balances(owner, window_end)
                           if row["debt_id"] in due_ids)
@@ -454,7 +456,6 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             for row in returns.order_by().values("driver_period_id").annotate(v=Sum("amount"))
         }
         driver_days = 0
-        driver_lost_days = 0.0
         vehicle_report = {row["id"]: row for row in report.get("vehicles", [])}
         scheduled_by_vehicle = {
             vehicle.id: _scheduled_weekdays(vehicle, period_start, period_end)
@@ -467,14 +468,6 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
             last = min(period_end, period.to_date or period_end)
             scheduled = _scheduled_weekdays(period.vehicle, first, last)
             driver_days += scheduled
-            for month in months_between(f"{first.year:04d}-{first.month:02d}", f"{last.year:04d}-{last.month:02d}"):
-                month_start, month_end = _month_start(month), _month_end(month)
-                overlap_start, overlap_end = max(first, month_start), min(last, month_end)
-                vehicle_scheduled = _scheduled_weekdays(period.vehicle, month_start, month_end)
-                driver_scheduled = _scheduled_weekdays(period.vehicle, overlap_start, overlap_end)
-                lost = sum(row.days for row in LostDays.objects.filter(vehicle=period.vehicle, month=month))
-                if vehicle_scheduled:
-                    driver_lost_days += min(lost, vehicle_scheduled) * driver_scheduled / vehicle_scheduled
             vehicle_target = float(vehicle_report.get(period.vehicle_id, {}).get("target") or 0)
             vehicle_scheduled = scheduled_by_vehicle.get(period.vehicle_id, 0)
             if vehicle_scheduled:
@@ -494,7 +487,7 @@ def _driver_metrics(current, previous, owner, start, end, vehicle_id):
                 incident_days.add((driver_period.id, event.event_date))
         return {
             "expected": driver_expected, "collected": driver_collected,
-            "driver_days": driver_days, "driver_lost_days": min(driver_lost_days, driver_days),
+            "driver_days": driver_days,
             "driver_incident_days": len(incident_days),
             "unlinked": unlinked,
             "returns_total": returns_total, "returns_confirmed": returns_confirmed,
