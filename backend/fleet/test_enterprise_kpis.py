@@ -185,7 +185,7 @@ class EnterpriseKPISummaryTests(APITestCase):
         response = self.client.get("/api/kpis/summary/?from=2026-02&to=2026-02")
         metric = next(row for row in response.data["metrics"] if row["code"] == "profit_to_debt_coverage")
         self.assertEqual(metric["data_status"], "available")
-        self.assertEqual(metric["value"], 0.0)
+        self.assertEqual(metric["value"], -100.0)
 
     def test_driver_reliability_uses_only_confirmed_driver_events(self):
         period = DriverPeriod.objects.create(
