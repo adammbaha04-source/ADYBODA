@@ -105,13 +105,13 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
         </div>
       </div>
       <div className="kpi-readiness-summary">
-        <div><span>Tayari kuhesabiwa</span><b>{ready.length} / {metrics.length}</b></div>
+        <div><span>Tayari kuhesabiwa</span><b>{ready.length} / {metrics.length - notApplicable.length}</b></div>
         <div><span>Taarifa hazijakamilika</span><b>{incomplete.length}</b></div>
         <div><span>Bado haijaanza</span><b>{notStarted.length}</b></div>
         <div><span>Haitumiki kipindi hiki</span><b>{notApplicable.length}</b></div>
       </div>
       {needsAttention.length === 0 ? (
-        <p className="kpi-readiness-empty">Taarifa za KPI zote kwenye kipindi hiki zinatosha kuhesabiwa.</p>
+        <p className="kpi-readiness-empty">{notApplicable.length ? "Hakuna KPI inayosubiri taarifa; baadhi hazitumiki kwenye kipindi hiki." : "Taarifa za KPI zote kwenye kipindi hiki zinatosha kuhesabiwa."}</p>
       ) : (
         <div className="kpi-readiness-list">
           {needsAttention.map((metric) => {
