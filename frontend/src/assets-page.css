@@ -32,3 +32,17 @@
 .assets-error{background:#fee2e2;color:#991b1b}.assets-message{background:#ccfbf1;color:#115e59}
 .assets-empty,.assets-note{font-size:13px;color:var(--muted,#64748b);line-height:1.6}
 @media(max-width:640px){.assets-summary{grid-template-columns:1fr}.assets-form{grid-template-columns:1fr}.assets-heading h1{font-size:22px}.assets-form-actions{justify-content:stretch}.assets-form-actions button{width:100%}.assets-section-title{align-items:flex-start}}
+
+
+/* High-contrast page hero: clear title and supporting copy on mobile. */
+.assets-heading{
+  display:flex;align-items:center;min-height:190px;margin:8px 0 20px;padding:28px 30px;
+  border:1px solid #244c78;border-radius:24px;
+  background:linear-gradient(125deg,#102b50 0%,#174b78 58%,#087f86 100%);
+  color:#fff;box-shadow:0 14px 32px #102b5026;overflow:hidden;
+}
+.assets-heading>div{max-width:720px}
+.assets-eyebrow{display:inline-block;color:#5eead4;font-size:11px;font-weight:900;letter-spacing:.14em}
+.assets-heading h1{margin:10px 0 8px;color:#fff;font-size:clamp(25px,4.5vw,34px);line-height:1.18;font-weight:900;letter-spacing:-.025em}
+.assets-heading p{margin:0;color:#e2edf8;font-size:14px;line-height:1.65;max-width:620px}
+@media(max-width:640px){.assets-heading{min-height:170px;padding:23px 21px;border-radius:20px}.assets-heading h1{font-size:26px}.assets-heading p{font-size:13px}}
