@@ -1,0 +1,51 @@
+name: ADYBODA API Health Monitor
+
+on:
+  schedule:
+    # GitHub may start scheduled workflows a few minutes late.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adyboda-api-health-monitor
+  cancel-in-progress: true
+
+jobs:
+  health-check:
+    name: Check production API and database
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Request API health endpoint
+        env:
+          API_HEALTH_URL: https://adybajaj-api.onrender.com/api/health/
+        run: |
+          curl --fail --silent --show-error --location \
+            --max-time 30 \
+            --retry 2 \
+            --retry-all-errors \
+            --retry-delay 5 \
+            "$API_HEALTH_URL" \
+            --output "$RUNNER_TEMP/health.json"
+
+      - name: Verify API and database status
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+
+          health_file = os.path.join(os.environ["RUNNER_TEMP"], "health.json")
+          with open(health_file, encoding="utf-8") as response_file:
+              payload = json.load(response_file)
+
+          if payload.get("status") != "ok" or payload.get("database") != "awake":
+              print("Health check returned an unhealthy response.")
+              print(json.dumps(payload, ensure_ascii=False))
+              sys.exit(1)
+
+          print("ADYBODA API is healthy and the database connection is responding.")
+          PY
