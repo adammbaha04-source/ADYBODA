@@ -1,5 +1,4 @@
 """GitHub Actions OIDC-protected endpoint for production incident analysis."""
-import jwt
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
