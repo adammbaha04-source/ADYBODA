@@ -1,4 +1,4 @@
-name: ADYBODA API Health Monitor
+name: ADYBODA API and Frontend Monitor
 
 on:
   schedule:
@@ -15,11 +15,11 @@ concurrency:
 
 jobs:
   health-check:
-    name: Check production API and database
+    name: Check production frontend, API and database
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Request API health endpoint
+      - name: Request API health endpoint and measure response time
         env:
           API_HEALTH_URL: https://adybajaj-api.onrender.com/api/health/
         run: |
@@ -29,7 +29,8 @@ jobs:
             --retry-all-errors \
             --retry-delay 5 \
             "$API_HEALTH_URL" \
-            --output "$RUNNER_TEMP/health.json"
+            --output "$RUNNER_TEMP/health.json" \
+            --write-out '%{time_total}' > "$RUNNER_TEMP/api-response-time.txt"
 
       - name: Verify API and database status
         run: |
@@ -38,8 +39,8 @@ jobs:
           import os
           import sys
 
-          health_file = os.path.join(os.environ["RUNNER_TEMP"], "health.json")
-          with open(health_file, encoding="utf-8") as response_file:
+          temp = os.environ["RUNNER_TEMP"]
+          with open(os.path.join(temp, "health.json"), encoding="utf-8") as response_file:
               payload = json.load(response_file)
 
           if payload.get("status") != "ok" or payload.get("database") != "awake":
@@ -47,5 +48,22 @@ jobs:
               print(json.dumps(payload, ensure_ascii=False))
               sys.exit(1)
 
+          with open(os.path.join(temp, "api-response-time.txt"), encoding="utf-8") as time_file:
+              response_seconds = float(time_file.read().strip())
+
           print("ADYBODA API is healthy and the database connection is responding.")
+          print(f"API response time: {response_seconds:.3f} seconds")
           PY
+
+      - name: Check production frontend
+        env:
+          FRONTEND_URL: https://adyboda.pages.dev
+        run: |
+          curl --fail --silent --show-error --location \
+            --max-time 30 \
+            --retry 2 \
+            --retry-all-errors \
+            --retry-delay 5 \
+            "$FRONTEND_URL" \
+            --output /dev/null \
+            --write-out 'Frontend HTTP status: %{http_code}\nFrontend response time: %{time_total} seconds\n'
