@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from rest_framework.exceptions import APIException
 from fleet.ai_schemas import TOOLS
 from fleet.ai_tools import execute_tool
+from fleet.groq_usage import record_groq_error, record_groq_success
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 PRIMARY_MODEL = os.environ.get("AI_MODEL", "openai/gpt-oss-120b")
@@ -76,8 +77,17 @@ def _request_groq(api_key, model, messages):
     req = urllib.request.Request(GROQ_URL, data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}",
                  "User-Agent": "AdyBoda/2.0"}, method="POST")
-    with urllib.request.urlopen(req, timeout=60) as response:
-        return json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=60) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        record_groq_success("chat", model, data)
+        return data
+    except urllib.error.HTTPError as exc:
+        record_groq_error("chat", model, exc)
+        raise
+    except (urllib.error.URLError, TimeoutError) as exc:
+        record_groq_error("chat", model, exc)
+        raise
 
 
 def _clean_chart(chart):
