@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from fleet import views
 from fleet.ai_views import InsightsView
 from fleet.ai_chart_views import ChartView
+from fleet.incident_ai_views import IncidentAnalysisView
 from fleet.report_pdf_views import ReportPdfView
 from fleet.personal_debts_api import PersonalDebtViewSet
 from fleet.maintenance_views import MaintenanceScheduleViewSet
@@ -39,6 +40,7 @@ urlpatterns = [
     path("reports/pdf/", ReportPdfView.as_view()),
     path("ai/insights/", InsightsView.as_view()),
     path("ai/chart/", ChartView.as_view()),
+    path("monitoring/ai-diagnosis/", IncidentAnalysisView.as_view()),
     path("me/", views.MeProfileView.as_view()),
     path("auth/register/", views.register_owner),
     path("auth/google/", views.google_owner_auth),
