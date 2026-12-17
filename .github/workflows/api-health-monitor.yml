@@ -82,6 +82,21 @@ jobs:
                   persistent_failures.append(result)
 
           duration = round(time.monotonic() - total_started, 3)
+          report = {
+              "checked_at_utc": started_at,
+              "duration_seconds": duration,
+              "repository": os.environ.get("GITHUB_REPOSITORY"),
+              "run_id": os.environ.get("GITHUB_RUN_ID"),
+              "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "run_url": (
+                  os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+                  + "/" + os.environ.get("GITHUB_REPOSITORY", "")
+                  + "/actions/runs/" + os.environ.get("GITHUB_RUN_ID", "")
+              ),
+              "results": results,
+          }
+          with open("monitoring-report.json", "w", encoding="utf-8") as report_file:
+              json.dump(report, report_file, indent=2)
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           with open(summary_path, "a", encoding="utf-8") as summary:
               summary.write("# ADYBODA production monitoring\n\n")
@@ -105,7 +120,7 @@ jobs:
               else:
                   summary.write("\n## Status\nAll production checks passed.\n")
 
-          print(json.dumps({"checked_at_utc": started_at, "duration_seconds": duration, "results": results}, indent=2))
+          print(json.dumps(report, indent=2))
           for result in results:
               if result["classification"] == "transient_recovered":
                   print(f"::warning title=Transient incident::{result['check']} failed temporarily but recovered on retry.")
@@ -115,3 +130,12 @@ jobs:
           if persistent_failures:
               raise SystemExit(1)
           PY
+
+      - name: Archive incident history report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adyboda-monitoring-${{ github.run_number }}-${{ github.run_attempt }}
+          path: monitoring-report.json
+          if-no-files-found: warn
+          retention-days: 30
