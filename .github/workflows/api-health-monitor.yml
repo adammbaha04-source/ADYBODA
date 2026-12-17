@@ -10,6 +10,7 @@ permissions:
   contents: read
   id-token: write
   issues: write
+  actions: read
 
 concurrency:
   group: adyboda-api-health-monitor
@@ -345,6 +346,101 @@ jobs:
                 core.info('Keeping incident #' + openIssue.number + ' open: check recovered after retry; waiting for a fully healthy monitoring run.');
               }
             }
+      - name: Build incident analytics dashboard
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+            const reportPath = 'monitoring-report.json';
+            const report = fs.existsSync(reportPath)
+              ? JSON.parse(fs.readFileSync(reportPath, 'utf8'))
+              : { results: [] };
+
+            const [issueResponse, runResponse] = await Promise.all([
+              github.rest.issues.listForRepo({
+                owner, repo, state: 'all', per_page: 100,
+                sort: 'updated', direction: 'desc'
+              }),
+              github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: 'api-health-monitor.yml', per_page: 20
+              })
+            ]);
+
+            const incidentIssues = issueResponse.data.filter(issue =>
+              !issue.pull_request && String(issue.title || '').startsWith('[ADYBODA INCIDENT]')
+            );
+            const openIssues = incidentIssues.filter(issue => issue.state === 'open');
+            const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+            const recentlyResolved = incidentIssues.filter(issue =>
+              issue.state === 'closed' && issue.closed_at &&
+              new Date(issue.closed_at).getTime() >= since
+            );
+            const recurring = incidentIssues.filter(issue =>
+              /Incident recurred; issue reopened/i.test(issue.body || '')
+            );
+            const runs = runResponse.data.workflow_runs || [];
+            const completed = runs.filter(run => run.status === 'completed');
+            const durations = completed.map(run =>
+              Math.max(0, (new Date(run.updated_at) - new Date(run.created_at)) / 1000)
+            );
+            const averageDuration = durations.length
+              ? (durations.reduce((sum, value) => sum + value, 0) / durations.length).toFixed(1)
+              : 'n/a';
+            const successfulRuns = completed.filter(run => run.conclusion === 'success').length;
+            const failedRuns = completed.filter(run => run.conclusion === 'failure').length;
+            const services = ['API + database', 'Frontend'];
+            const rows = services.map(service => {
+              const matching = incidentIssues.filter(issue =>
+                issue.title === '[ADYBODA INCIDENT] ' + service
+              );
+              const current = (report.results || []).find(item => item.check === service);
+              const successful = (current?.attempts || []).filter(item => item.result === 'success');
+              const latest = successful.length ? successful[successful.length - 1] : null;
+              const response = latest ? latest.seconds + 's' : 'n/a';
+              return {
+                service,
+                open: matching.filter(issue => issue.state === 'open').length,
+                resolved: matching.filter(issue => issue.state === 'closed').length,
+                response
+              };
+            });
+
+            const summary = process.env.GITHUB_STEP_SUMMARY;
+            const lines = [
+              '',
+              '## Incident analytics · Last 30 days / recent runs',
+              '',
+              '| Open incidents | Resolved in 30 days | Services with recurrence | Recent runs reviewed |',
+              '|:---:|:---:|:---:|:---:|',
+              '| **' + openIssues.length + '** | **' + recentlyResolved.length + '** | **' + recurring.length + '** | **' + runs.length + '** |',
+              '',
+              '### Service trends',
+              '',
+              '| Service | Open incidents | Historical incident records | Latest response time |',
+              '|---|---:|---:|---:|',
+              ...rows.map(row => '| **' + row.service + '** | ' + row.open + ' | ' + (row.open + row.resolved) + ' | ' + row.response + ' |'),
+              '',
+              '### Monitoring run trend',
+              '',
+              '| Recent completed runs | Successful | Failed | Average run duration |',
+              '|:---:|:---:|:---:|:---:|',
+              '| **' + completed.length + '** | **' + successfulRuns + '** | **' + failedRuns + '** | **' + averageDuration + 's** |',
+              '',
+              'Recent run history: ' + (runs.length
+                ? runs.slice(0, 10).map(run =>
+                    '[' + run.run_number + ' · ' + run.conclusion + '](' + run.html_url + ')'
+                  ).join(' · ')
+                : 'No previous runs found.'),
+              '',
+              '> Analytics are based on GitHub incident issues and the latest monitoring report. Run-duration averages use the most recent completed workflow runs available (up to 20). Service response time is the current run measurement, not a historical average.',
+              ''
+            ];
+            fs.appendFileSync(summary, lines.join('\n'));
+            core.info('Incident analytics dashboard appended to the workflow summary.');
+
       - name: Archive incident history report
         if: always()
         uses: actions/upload-artifact@v4
