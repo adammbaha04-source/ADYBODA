@@ -147,5 +147,6 @@ REST_FRAMEWORK = {
         "login": "10/min",
         "register": "5/hour",
         "ai": "10/hour",
+        "incident_ai": "3/hour",
     },
 }

@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: adyboda-api-health-monitor
@@ -25,6 +26,7 @@ jobs:
           FRONTEND_URL: https://adyboda.pages.dev
         run: |
           python - <<'PY'
+          import html
           import json
           import os
           import time
@@ -119,6 +121,50 @@ jobs:
                   persistent_failures.append(result)
 
           duration = round(time.monotonic() - total_started, 3)
+          def request_ai_diagnosis(result):
+              """Request AI only for persistent incidents; failure never hides the deterministic report."""
+              token_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+              token_request_token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+              if not token_url or not token_request_token:
+                  return {"status": "unavailable", "message": "GitHub OIDC token is unavailable."}
+              try:
+                  from urllib.parse import urlencode
+                  separator = "&" if "?" in token_url else "?"
+                  oidc_req = urllib.request.Request(
+                      token_url + separator + urlencode({"audience": "adyboda-incident-analysis"}),
+                      headers={"Authorization": "Bearer " + token_request_token},
+                  )
+                  with urllib.request.urlopen(oidc_req, timeout=10) as response:
+                      oidc_token = json.loads(response.read().decode("utf-8"))["value"]
+                  payload = {
+                      "service": result["check"],
+                      "classification": result["classification"],
+                      "attempts": [
+                          {key: attempt[key] for key in ("result", "http_status", "error") if key in attempt}
+                          for attempt in result["attempts"]
+                      ],
+                  }
+                  req = urllib.request.Request(
+                      "https://adybajaj-api.onrender.com/api/monitoring/ai-diagnosis/",
+                      data=json.dumps(payload).encode("utf-8"),
+                      headers={
+                          "Content-Type": "application/json",
+                          "Authorization": "Bearer " + oidc_token,
+                          "User-Agent": "ADYBODA-Incident-Monitor/1.0",
+                      },
+                      method="POST",
+                  )
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      return json.loads(response.read().decode("utf-8"))
+              except Exception as exc:
+                  print(f"AI incident analysis unavailable: {type(exc).__name__}")
+                  return {"status": "unavailable", "message": "AI diagnosis unavailable; rule-based diagnosis remains available."}
+
+          # AI is invoked only for persistent failures, never for healthy or recovered checks.
+          for result in results:
+              if result["classification"] == "persistent_failure":
+                  result["ai_diagnosis"] = request_ai_diagnosis(result)
+
           report = {
               "checked_at_utc": started_at,
               "duration_seconds": duration,
@@ -172,6 +218,22 @@ jobs:
                   if diagnosis.get("performance_note"):
                       summary.write(f"  - **Performance:** {diagnosis['performance_note']}\n")
                   summary.write(f"  - **Rule-based confidence:** {diagnosis['confidence']}\n")
+              ai_results = [r for r in results if r.get("ai_diagnosis", {}).get("status") == "analyzed"]
+              def safe_summary_text(value):
+                  return html.escape(" ".join(str(value).replace("`", "'").split())[:500])
+
+              if ai_results:
+                  summary.write("\n## AI-assisted incident analysis (Groq)\n\n")
+                  for result in ai_results:
+                      ai = result["ai_diagnosis"]
+                      summary.write(f"- **{result['check']} — Possible cause:** {safe_summary_text(ai.get('cause', 'Not confirmed'))}\n")
+                      summary.write(f"  - **Possible impact:** {safe_summary_text(ai.get('impact', 'Not confirmed'))}\n")
+                      summary.write(f"  - **Confidence:** {safe_summary_text(ai.get('confidence', 'low'))}\n")
+                      summary.write(f"  - **Safe next steps:** {'; '.join(safe_summary_text(x) for x in ai.get('recommended_actions', []))}\n")
+                      summary.write(f"  - **Model:** {ai.get('model', 'n/a')}\n")
+              else:
+                  summary.write("\n## AI-assisted incident analysis\n\n")
+                  summary.write("No new AI analysis was produced. The deterministic diagnosis above remains authoritative; duplicate incidents and daily Free Tier limits may suppress AI calls.\n")
               summary.write("\n## Monitoring run\n\n")
               summary.write(f"- **Run:** [Open GitHub Actions run]({report['run_url']})\n")
               summary.write(f"- **Run number / attempt:** {os.environ.get('GITHUB_RUN_NUMBER', 'n/a')} / {report['run_attempt']}\n")
