@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import urllib.error
 import urllib.request
 from datetime import timedelta
 
@@ -77,7 +78,7 @@ def _fingerprint(incident):
         sort_keys=True,
         ensure_ascii=True,
     )
-    return "incident-" + hashlib.sha256(stable.encode("utf-8")).hexdigest()[:24]
+    return "incident-" + hashlib.sha256(stable.encode("utf-8")).hexdigest()[:22]
 
 
 def analyze_incident(incident):
