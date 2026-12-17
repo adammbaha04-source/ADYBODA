@@ -251,7 +251,7 @@ jobs:
               raise SystemExit(1)
           PY
 
-      - name: Create or update GitHub incident alerts
+      - name: Manage GitHub incident lifecycle
         if: always() && hashFiles('monitoring-report.json') != ''
         uses: actions/github-script@v7
         with:
@@ -261,58 +261,90 @@ jobs:
             const crypto = require('crypto');
             const report = JSON.parse(fs.readFileSync('monitoring-report.json', 'utf8'));
             const { owner, repo } = context.repo;
-            const incidents = (report.results || []).filter(item => item.classification === 'persistent_failure');
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner, repo, state: 'all', per_page: 100, sort: 'updated', direction: 'desc'
+            });
 
+            const incidents = (report.results || []);
             for (const incident of incidents) {
               const service = String(incident.check || 'Unknown service').slice(0, 80);
-              const attempts = incident.attempts || [];
-              const lastFailure = attempts.filter(item => item.result === 'failure').slice(-1)[0] || {};
-              const error = String(lastFailure.error || 'No error detail available').replace(/[\r\n\t]+/g, ' ').slice(0, 300);
-              const fingerprint = crypto.createHash('sha256')
-                .update(service + '|' + error.toLowerCase().replace(/\s+/g, ' ').trim())
-                .digest('hex').slice(0, 20);
-              const marker = '<!-- adyboda-incident:' + fingerprint + ' -->';
               const title = '[ADYBODA INCIDENT] ' + service;
+              const marker = '<!-- adyboda-incident:' + crypto.createHash('sha256')
+                .update(service.toLowerCase().trim()).digest('hex').slice(0, 20) + ' -->';
+              const matching = issues.filter(issue =>
+                !issue.pull_request && issue.title === title
+              );
+              const openIssue = matching.find(issue => issue.state === 'open');
+              const closedIssue = matching.find(issue => issue.state === 'closed');
+              const classification = incident.classification;
+              const attempts = incident.attempts || [];
+              const last = attempts[attempts.length - 1] || {};
+              const error = String(last.error || 'No error detail available')
+                .replace(/[\r\n\t]+/g, ' ').slice(0, 300);
               const runUrl = report.run_url || context.serverUrl + '/' + owner + '/' + repo + '/actions/runs/' + context.runId;
-              const body = [
+              const diagnosis = incident.diagnosis || {};
+              const historyFrom = body => {
+                const markerText = '### Lifecycle history';
+                const index = (body || '').indexOf(markerText);
+                return index >= 0 ? body.slice(index) : markerText + '\n';
+              };
+              const baseBody = [
                 marker,
                 '## Persistent production incident',
                 '',
                 '- **Service:** ' + service,
-                '- **First/last observed in this report:** ' + String(report.checked_at_utc || 'unknown'),
-                '- **Fingerprint:** `' + fingerprint + '`',
+                '- **Latest observation:** ' + String(report.checked_at_utc || 'unknown'),
+                '- **Classification:** ' + classification,
                 '- **Latest error:** ' + error,
                 '- **Attempts:** ' + attempts.length + '/3',
                 '- **Monitoring run:** ' + runUrl,
                 '',
                 '### Rule-based diagnosis',
-                String((incident.diagnosis || {}).cause || 'Not available'),
+                String(diagnosis.cause || 'Not available'),
                 '',
                 '### Recommended actions',
-                ...((incident.diagnosis || {}).recommended_actions || ['Inspect the service logs and verify the health endpoint.']).map(item => '- ' + String(item).slice(0, 300)),
+                ...((diagnosis.recommended_actions || ['Inspect service logs and verify the health endpoint.']).map(item => '- ' + String(item).slice(0, 300))),
                 '',
                 '### Handling policy',
-                'This alert records the incident only. It does not restart services, change configuration, run migrations, or modify production data.',
-                '',
-                '_Repeated observations with the same fingerprint update this issue instead of creating duplicate alerts._'
+                'This alert records incidents only. It does not restart services, change configuration, run migrations, or modify production data.'
               ].join('\n');
 
-              const { data: openIssues } = await github.rest.issues.listForRepo({
-                owner, repo, state: 'open', per_page: 100
-              });
-              const existing = openIssues.find(issue => !issue.pull_request && issue.body && issue.body.includes(marker));
-              if (existing) {
+              if (classification === 'persistent_failure') {
+                const previousHistory = historyFrom((openIssue || closedIssue || {}).body);
+                const body = baseBody + '\n\n' + previousHistory;
+                if (openIssue) {
+                  await github.rest.issues.update({
+                    owner, repo, issue_number: openIssue.number, body
+                  });
+                  core.info('Updated active incident #' + openIssue.number + ' for ' + service);
+                } else if (closedIssue) {
+                  const history = previousHistory + '- **' + String(report.checked_at_utc || 'unknown') + '** — Incident recurred; issue reopened. Monitoring run: ' + runUrl + '\n';
+                  await github.rest.issues.update({
+                    owner, repo, issue_number: closedIssue.number, state: 'open',
+                    body: baseBody + '\n\n' + history
+                  });
+                  core.warning('Reopened incident #' + closedIssue.number + ' for ' + service);
+                } else {
+                  const history = '### Lifecycle history\n- **' + String(report.checked_at_utc || 'unknown') + '** — Incident first detected. Monitoring run: ' + runUrl + '\n';
+                  const created = await github.rest.issues.create({
+                    owner, repo, title, body: baseBody + '\n\n' + history
+                  });
+                  core.warning('Created incident alert #' + created.data.number + ' for ' + service);
+                }
+              } else if (classification === 'healthy' && openIssue) {
+                const previousHistory = historyFrom(openIssue.body);
+                const history = previousHistory + '- **' + String(report.checked_at_utc || 'unknown') + '** — Service healthy; incident resolved and issue closed. Monitoring run: ' + runUrl + '\n';
                 await github.rest.issues.update({
-                  owner, repo, issue_number: existing.number, body
+                  owner, repo, issue_number: openIssue.number,
+                  state: 'closed',
+                  state_reason: 'completed',
+                  body: (openIssue.body || '') + '\n\n' + history.slice(previousHistory.length)
                 });
-                core.info('Updated existing incident alert #' + existing.number + ' for ' + service);
-              } else {
-                const created = await github.rest.issues.create({
-                  owner, repo, title, body
-                });
-                core.warning('Created incident alert #' + created.data.number + ' for ' + service);
+                core.info('Resolved and closed incident #' + openIssue.number + ' for ' + service);
+              } else if (classification === 'transient_recovered' && openIssue) {
+                core.info('Keeping incident #' + openIssue.number + ' open: check recovered after retry; waiting for a fully healthy monitoring run.');
               }
-
+            }
       - name: Archive incident history report
         if: always()
         uses: actions/upload-artifact@v4
