@@ -86,6 +86,30 @@ class IncidentAnalysisBudgetTests(TestCase):
 
 
 class IncidentEndpointAuthTests(TestCase):
+    def test_valid_monitor_identity_can_request_bounded_analysis(self):
+        client = APIClient()
+        with patch("fleet.incident_ai_views.verify_github_oidc", return_value={"repository": "adammbaha04-source/ADYBODA"}), \\
+             patch("fleet.incident_ai_views.analyze_incident", return_value={
+                 "status": "analyzed",
+                 "cause": "HTTP 503",
+                 "impact": "Huduma haipatikani.",
+                 "confidence": "medium",
+                 "recommended_actions": ["Kagua logs."],
+                 "model": "openai/gpt-oss-20b",
+             }):
+            response = client.post(
+                "/api/monitoring/ai-diagnosis/",
+                {
+                    "service": "API + database",
+                    "classification": "persistent_failure",
+                    "attempts": [{"result": "failure", "http_status": 503}],
+                },
+                format="json",
+                HTTP_AUTHORIZATION="Bearer valid-test-token",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "analyzed")
+
     def test_endpoint_rejects_invalid_oidc(self):
         client = APIClient()
         with patch("fleet.incident_ai_views.verify_github_oidc", side_effect=ValueError("bad token")):
