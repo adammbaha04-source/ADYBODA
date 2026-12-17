@@ -98,28 +98,47 @@ jobs:
           with open("monitoring-report.json", "w", encoding="utf-8") as report_file:
               json.dump(report, report_file, indent=2)
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-          with open(summary_path, "a", encoding="utf-8") as summary:
-              summary.write("# ADYBODA production monitoring\n\n")
-              summary.write(f"- **Checked at (UTC):** {started_at}\n")
-              summary.write(f"- **Total duration:** {duration} seconds\n")
-              for result in results:
-                  summary.write(f"\n## {result['check']}: {result['classification']}\n")
-                  for attempt in result["attempts"]:
-                      detail = attempt.get("error", f"HTTP {attempt.get('http_status')}")
-                      summary.write(f"- Attempt {attempt['attempt']}: {attempt['result']} — {detail}; {attempt['seconds']}s\n")
-                  if result["classification"] == "transient_recovered":
-                      summary.write("- **Analysis:** A temporary failure recovered on retry. Check service cold starts, network stability and recent logs if this repeats.\n")
-                  elif result["classification"] == "persistent_failure":
-                      summary.write("- **Analysis:** All three attempts failed. Inspect the affected service's deployment and logs, then verify database connectivity for API incidents. No automatic repair was attempted.\n")
-                  else:
-                      summary.write("- **Analysis:** Service responded successfully.\n")
-              if persistent_failures:
-                  summary.write("\n## Action required\nOne or more production checks failed all retries. GitHub Actions will mark this run as failed and can notify repository watchers according to their notification settings.\n")
-              elif any(r["classification"] == "transient_recovered" for r in results):
-                  summary.write("\n## Warning\nA temporary failure recovered automatically on retry. Monitor for recurrence.\n")
-              else:
-                  summary.write("\n## Status\nAll production checks passed.\n")
+          overall = (
+              "CRITICAL" if persistent_failures
+              else ("WARNING" if any(r["classification"] == "transient_recovered" for r in results)
+                    else "HEALTHY")
+          )
+          status_icon = {"HEALTHY": "🟢", "WARNING": "🟡", "CRITICAL": "🔴"}[overall]
+          passed = sum(r["classification"] == "healthy" for r in results)
+          recovered_count = sum(r["classification"] == "transient_recovered" for r in results)
+          failed_count = len(persistent_failures)
 
+          with open(summary_path, "a", encoding="utf-8") as summary:
+              summary.write("# ADYBODA · Production Health Dashboard\n\n")
+              summary.write(f"> {status_icon} **Overall status: {overall}** &nbsp; · &nbsp; Checked: {started_at} &nbsp; · &nbsp; Duration: **{duration}s**\n\n")
+              summary.write("| Services healthy | Recovered after retry | Persistent incidents | Total duration |\n")
+              summary.write("|:---:|:---:|:---:|:---:|\n")
+              summary.write(f"| **{passed}/{len(results)}** | **{recovered_count}** | **{failed_count}** | **{duration}s** |\n\n")
+              summary.write("## Service status\n\n")
+              summary.write("| Service | Status | Response time | Attempts | Latest result |\n")
+              summary.write("|---|---|---:|---:|---|\n")
+              for result in results:
+                  classification = result["classification"]
+                  icon = {"healthy": "🟢 Healthy", "transient_recovered": "🟡 Recovered", "persistent_failure": "🔴 Failed"}[classification]
+                  successful = [a for a in result["attempts"] if a["result"] == "success"]
+                  latest = successful[-1] if successful else result["attempts"][-1]
+                  response_time = f"{latest['seconds']}s"
+                  latest_result = f"HTTP {latest['http_status']}" if "http_status" in latest else latest.get("error", "Request failed")
+                  summary.write(f"| **{result['check']}** | {icon} | {response_time} | {len(result['attempts'])}/3 | {latest_result} |\n")
+              summary.write("\n## Diagnostic insights & recommended actions\n\n")
+              for result in results:
+                  classification = result["classification"]
+                  if classification == "healthy":
+                      summary.write(f"- **{result['check']}:** Responding normally. Continue routine monitoring.\n")
+                  elif classification == "transient_recovered":
+                      summary.write(f"- **{result['check']}:** A temporary failure recovered on retry. If repeated, inspect cold starts, network stability and recent deployment logs.\n")
+                  else:
+                      summary.write(f"- **{result['check']}:** Failed all three attempts. Inspect service deployment/logs; for API incidents also verify database connectivity. No automatic repair was attempted.\n")
+              summary.write("\n## Monitoring run\n\n")
+              summary.write(f"- **Run:** [Open GitHub Actions run]({report['run_url']})\n")
+              summary.write(f"- **Run number / attempt:** {os.environ.get('GITHUB_RUN_NUMBER', 'n/a')} / {report['run_attempt']}\n")
+              summary.write("- **Incident report:** The structured JSON report is attached below as a 30-day artifact.\n")
+              summary.write("\n---\n*ADYBODA automated monitoring · Checks run every 15 minutes.*\n\n")
           print(json.dumps(report, indent=2))
           for result in results:
               if result["classification"] == "transient_recovered":
