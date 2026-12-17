@@ -219,6 +219,9 @@ jobs:
                       summary.write(f"  - **Performance:** {diagnosis['performance_note']}\n")
                   summary.write(f"  - **Rule-based confidence:** {diagnosis['confidence']}\n")
               ai_results = [r for r in results if r.get("ai_diagnosis", {}).get("status") == "analyzed"]
+              def safe_summary_text(value):
+                  return html.escape(" ".join(str(value).replace("`", "'").split())[:500])
+
               if ai_results:
                   summary.write("\n## AI-assisted incident analysis (Groq)\n\n")
                   for result in ai_results:
