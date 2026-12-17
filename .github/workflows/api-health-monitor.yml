@@ -26,6 +26,7 @@ jobs:
           FRONTEND_URL: https://adyboda.pages.dev
         run: |
           python - <<'PY'
+          import html
           import json
           import os
           import time
@@ -222,10 +223,10 @@ jobs:
                   summary.write("\n## AI-assisted incident analysis (Groq)\n\n")
                   for result in ai_results:
                       ai = result["ai_diagnosis"]
-                      summary.write(f"- **{result['check']} — Possible cause:** {ai.get('cause', 'Not confirmed')}\n")
-                      summary.write(f"  - **Possible impact:** {ai.get('impact', 'Not confirmed')}\n")
-                      summary.write(f"  - **Confidence:** {ai.get('confidence', 'low')}\n")
-                      summary.write(f"  - **Safe next steps:** {'; '.join(ai.get('recommended_actions', []))}\n")
+                      summary.write(f"- **{result['check']} — Possible cause:** {safe_summary_text(ai.get('cause', 'Not confirmed'))}\n")
+                      summary.write(f"  - **Possible impact:** {safe_summary_text(ai.get('impact', 'Not confirmed'))}\n")
+                      summary.write(f"  - **Confidence:** {safe_summary_text(ai.get('confidence', 'low'))}\n")
+                      summary.write(f"  - **Safe next steps:** {'; '.join(safe_summary_text(x) for x in ai.get('recommended_actions', []))}\n")
                       summary.write(f"  - **Model:** {ai.get('model', 'n/a')}\n")
               else:
                   summary.write("\n## AI-assisted incident analysis\n\n")
