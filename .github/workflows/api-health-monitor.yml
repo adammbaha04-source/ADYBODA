@@ -383,9 +383,12 @@ jobs:
             );
             const runs = runResponse.data.workflow_runs || [];
             const completed = runs.filter(run => run.status === 'completed');
-            const durations = completed.map(run =>
-              Math.max(0, (new Date(run.updated_at) - new Date(run.created_at)) / 1000)
-            );
+            // Measure execution time from runner start to completion; created_at includes queue wait.
+            const durations = completed
+              .filter(run => run.run_started_at && run.updated_at)
+              .map(run => Math.max(0,
+                (new Date(run.updated_at) - new Date(run.run_started_at)) / 1000
+              ));
             const averageDuration = durations.length
               ? (durations.reduce((sum, value) => sum + value, 0) / durations.length).toFixed(1)
               : 'n/a';
@@ -429,11 +432,11 @@ jobs:
               '|:---:|:---:|:---:|:---:|',
               '| **' + completed.length + '** | **' + successfulRuns + '** | **' + failedRuns + '** | **' + averageDuration + 's** |',
               '',
-              'Recent run history: ' + (runs.length
-                ? runs.slice(0, 10).map(run =>
+              'Recent completed run history: ' + (completed.length
+                ? completed.slice(0, 10).map(run =>
                     '[' + run.run_number + ' · ' + run.conclusion + '](' + run.html_url + ')'
                   ).join(' · ')
-                : 'No previous runs found.'),
+                : 'No completed runs found.'),
               '',
               '> Analytics are based on GitHub incident issues and the latest monitoring report. Run-duration averages use the most recent completed workflow runs available (up to 20). Service response time is the current run measurement, not a historical average.',
               ''
