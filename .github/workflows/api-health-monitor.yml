@@ -161,17 +161,17 @@ jobs:
                   latest = successful[-1] if successful else result["attempts"][-1]
                   response_time = f"{latest['seconds']}s"
                   latest_result = f"HTTP {latest['http_status']}" if "http_status" in latest else latest.get("error", "Request failed")
-                  summary.write(f"| **{result['check']}** | {icon} | {response_time} | {len(result['attempts'])}/3 | {latest_result} |\\n")
-              summary.write("\\n## Diagnostic insights & recommended actions\\n\\n")
+                  summary.write(f"| **{result['check']}** | {icon} | {response_time} | {len(result['attempts'])}/3 | {latest_result} |\n")
+              summary.write("\n## Diagnostic insights & recommended actions\n\n")
               for result in results:
                   diagnosis = result["diagnosis"]
                   classification = result["classification"].replace("_", " ").title()
-                  summary.write(f"- **{result['check']} — {classification}:** {diagnosis['cause']}\\n")
-                  summary.write(f"  - **Possible impact:** {diagnosis['impact']}\\n")
-                  summary.write(f"  - **Recommended next steps:** {'; '.join(diagnosis['recommended_actions'])}\\n")
+                  summary.write(f"- **{result['check']} — {classification}:** {diagnosis['cause']}\n")
+                  summary.write(f"  - **Possible impact:** {diagnosis['impact']}\n")
+                  summary.write(f"  - **Recommended next steps:** {'; '.join(diagnosis['recommended_actions'])}\n")
                   if diagnosis.get("performance_note"):
-                      summary.write(f"  - **Performance:** {diagnosis['performance_note']}\\n")
-                  summary.write(f"  - **Rule-based confidence:** {diagnosis['confidence']}\\n")
+                      summary.write(f"  - **Performance:** {diagnosis['performance_note']}\n")
+                  summary.write(f"  - **Rule-based confidence:** {diagnosis['confidence']}\n")
               summary.write("\n## Monitoring run\n\n")
               summary.write(f"- **Run:** [Open GitHub Actions run]({report['run_url']})\n")
               summary.write(f"- **Run number / attempt:** {os.environ.get('GITHUB_RUN_NUMBER', 'n/a')} / {report['run_attempt']}\n")
