@@ -280,13 +280,13 @@ jobs:
               const attempts = incident.attempts || [];
               const last = attempts[attempts.length - 1] || {};
               const error = String(last.error || 'No error detail available')
-                .replace(/[\\r\\n\\t]+/g, ' ').slice(0, 300);
+                .replace(/[\r\n\t]+/g, ' ').slice(0, 300);
               const runUrl = report.run_url || context.serverUrl + '/' + owner + '/' + repo + '/actions/runs/' + context.runId;
               const diagnosis = incident.diagnosis || {};
               const historyFrom = body => {
                 const markerText = '### Lifecycle history';
                 const index = (body || '').indexOf(markerText);
-                return index >= 0 ? body.slice(index) : markerText + '\\n';
+                return index >= 0 ? body.slice(index) : markerText + '\n';
               };
               const baseBody = [
                 marker,
@@ -307,38 +307,38 @@ jobs:
                 '',
                 '### Handling policy',
                 'This alert records incidents only. It does not restart services, change configuration, run migrations, or modify production data.'
-              ].join('\\n');
+              ].join('\n');
 
               if (classification === 'persistent_failure') {
                 const previousHistory = historyFrom((openIssue || closedIssue || {}).body);
-                const body = baseBody + '\\n\\n' + previousHistory;
+                const body = baseBody + '\n\n' + previousHistory;
                 if (openIssue) {
                   await github.rest.issues.update({
                     owner, repo, issue_number: openIssue.number, body
                   });
                   core.info('Updated active incident #' + openIssue.number + ' for ' + service);
                 } else if (closedIssue) {
-                  const history = previousHistory + '- **' + String(report.checked_at_utc || 'unknown') + '** — Incident recurred; issue reopened. Monitoring run: ' + runUrl + '\\n';
+                  const history = previousHistory + '- **' + String(report.checked_at_utc || 'unknown') + '** — Incident recurred; issue reopened. Monitoring run: ' + runUrl + '\n';
                   await github.rest.issues.update({
                     owner, repo, issue_number: closedIssue.number, state: 'open',
-                    body: baseBody + '\\n\\n' + history
+                    body: baseBody + '\n\n' + history
                   });
                   core.warning('Reopened incident #' + closedIssue.number + ' for ' + service);
                 } else {
-                  const history = '### Lifecycle history\\n- **' + String(report.checked_at_utc || 'unknown') + '** — Incident first detected. Monitoring run: ' + runUrl + '\\n';
+                  const history = '### Lifecycle history\n- **' + String(report.checked_at_utc || 'unknown') + '** — Incident first detected. Monitoring run: ' + runUrl + '\n';
                   const created = await github.rest.issues.create({
-                    owner, repo, title, body: baseBody + '\\n\\n' + history
+                    owner, repo, title, body: baseBody + '\n\n' + history
                   });
                   core.warning('Created incident alert #' + created.data.number + ' for ' + service);
                 }
               } else if (classification === 'healthy' && openIssue) {
                 const previousHistory = historyFrom(openIssue.body);
-                const history = previousHistory + '- **' + String(report.checked_at_utc || 'unknown') + '** — Service healthy; incident resolved and issue closed. Monitoring run: ' + runUrl + '\\n';
+                const history = previousHistory + '- **' + String(report.checked_at_utc || 'unknown') + '** — Service healthy; incident resolved and issue closed. Monitoring run: ' + runUrl + '\n';
                 await github.rest.issues.update({
                   owner, repo, issue_number: openIssue.number,
                   state: 'closed',
                   state_reason: 'completed',
-                  body: (openIssue.body || '') + '\\n\\n' + history.slice(previousHistory.length)
+                  body: (openIssue.body || '') + '\n\n' + history.slice(previousHistory.length)
                 });
                 core.info('Resolved and closed incident #' + openIssue.number + ' for ' + service);
               } else if (classification === 'transient_recovered' && openIssue) {
