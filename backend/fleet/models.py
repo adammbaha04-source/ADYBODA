@@ -426,3 +426,25 @@ class GoogleIdentity(models.Model):
 
 # Phase 2C: point-in-time business cash balance.
 from fleet.financial_position import FinancialPositionSnapshot  # noqa: E402, F401
+
+
+class AiUsageEvent(models.Model):
+    """Metadata-only audit of Groq Free Tier usage; never stores prompts or API keys."""
+    STATUSES = [
+        ("success", "Success"),
+        ("rate_limited", "Rate limited"),
+        ("http_error", "HTTP error"),
+        ("network_error", "Network error"),
+    ]
+    feature = models.CharField(max_length=32, db_index=True)
+    model = models.CharField(max_length=100)
+    status = models.CharField(max_length=20, choices=STATUSES, db_index=True)
+    http_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    prompt_tokens = models.PositiveIntegerField(default=0)
+    completion_tokens = models.PositiveIntegerField(default=0)
+    total_tokens = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["created_at", "status"], name="fleet_ai_usage_date_status")]
