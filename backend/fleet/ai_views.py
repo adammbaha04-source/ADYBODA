@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
+from fleet.groq_usage import record_groq_error, record_groq_success
 from rest_framework.views import APIView
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -56,9 +57,17 @@ def _call_groq(api_key, model, report_text):
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    return data["choices"][0]["message"]["content"].strip()
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        record_groq_success("insights", model, data)
+        return data["choices"][0]["message"]["content"].strip()
+    except urllib.error.HTTPError as exc:
+        record_groq_error("insights", model, exc)
+        raise
+    except (urllib.error.URLError, TimeoutError) as exc:
+        record_groq_error("insights", model, exc)
+        raise
 
 
 class InsightsView(APIView):
