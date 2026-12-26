@@ -83,13 +83,13 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
 
   return (
     <div className="lg-page">
-      <header className="lg-hero"><h1 className="sr-only">AdyBajaj</h1><p className="sr-only">Simamia magari yako, mapato, madeni, matengenezo na timu yako kwa sehemu moja.</p></header>
+      <header className="lg-hero"><div className="lg-brand-lockup"><h1 className="lg-brand">U360</h1><p className="lg-brand-tagline">Usafiri wako, mapato yako</p></div></header>
       <main className="lg-card">
         <span className="lg-avatar" aria-hidden="true"><PersonIcon /></span>
         {step === "setup" ? (
           <>
             <h2 className="lg-title">Taarifa za biashara</h2>
-            <p className="lg-sub">Akaunti yako imefunguliwa. Kamilisha taarifa hizi ili kuanza kutumia AdyBajaji.</p>
+            <p className="lg-sub">Akaunti yako imefunguliwa. Kamilisha taarifa hizi ili kuanza kutumia Usafiri360.</p>
             <form onSubmit={doBusinessSetup} className="lg-form">
               <p className="lg-note">Hatua hii ni tofauti na kufungua akaunti. Taarifa zako zitahifadhiwa kwenye wasifu wa biashara yako.</p>
               <label className="lg-field"><span className="lg-input"><UserIcon /><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Jina la biashara" aria-label="Jina la biashara" autoComplete="organization" required /></span></label>
@@ -100,7 +100,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
           </>
         ) : (
           <>
-            <h2 className="lg-title">{mode === "login" ? "Karibu AdyBajaji" : "Fungua akaunti"}</h2>
+            <h2 className="lg-title">{mode === "login" ? "Karibu U360" : "Fungua akaunti"}</h2>
             <p className="lg-sub">{mode === "login" ? "Ingia kwenye akaunti yako ili kuendelea" : "Unda akaunti yako kwanza. Taarifa za biashara utajaza hatua inayofuata."}</p>
             <div className="lg-tabs" role="tablist">
               <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "on" : ""} onClick={() => switchMode("login")}><TabUsers /><span>Ingia</span></button>
