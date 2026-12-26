@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Dashboard from "./Dashboard";
+import LandingPage from "./LandingPage";
 import Login from "./Login";
 import SplashScreen from "./SplashScreen";
 import { clearToken, getMe, getToken } from "./api";
@@ -21,6 +22,7 @@ function expired(): boolean {
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
+  const [showLogin, setShowLogin] = useState(false);
   const [loggedIn, setLoggedIn] = useState(() => {
     if (getToken() === null) return false;
     if (expired()) { clearToken(); return false; }
@@ -46,6 +48,7 @@ export default function App() {
   const logout = useCallback(() => {
     clearToken();
     setLoggedIn(false);
+    setShowLogin(false);
   }, []);
 
   useEffect(() => {
@@ -83,7 +86,11 @@ export default function App() {
   }, [loggedIn, logout]);
 
   if (showSplash) return <SplashScreen />;
-  if (!loggedIn) return <Login onDone={() => setLoggedIn(true)} />;
+  if (!loggedIn) {
+    return showLogin
+      ? <Login onDone={() => setLoggedIn(true)} />
+      : <LandingPage onLogin={() => setShowLogin(true)} />;
+  }
   if (onboardingRequired === null) return <div className="app-loading">Inapakia akaunti...</div>;
   if (onboardingRequired) return <Login initialStep="setup" onDone={() => setOnboardingRequired(false)} />;
   return <Dashboard onLogout={logout} />;
