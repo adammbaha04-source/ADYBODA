@@ -19,8 +19,7 @@ export default function LandingPage({ onLogin }: Props) {
     <div className="u360-page">
       <header className="u360-header">
         <a className="u360-brand" href="#mwanzo" aria-label="Usafiri360 mwanzo">
-          <span className="u360-brand-mark"><span className="u360-mark-u">U</span><span className="u360-mark-360">360</span></span>
-          <span className="u360-brand-name">Usafiri<span>360</span></span>
+          <img className="u360-logo-image" src="/usafiri360-logo.svg" alt="Usafiri360 — Usafiri wako, mapato yako" />
         </a>
         <nav className="u360-nav" aria-label="Urambazaji mkuu">
           <a href="#huduma">Vipengele</a>
@@ -109,7 +108,7 @@ export default function LandingPage({ onLogin }: Props) {
       </main>
 
       <footer className="u360-footer">
-        <a className="u360-brand" href="#mwanzo"><span className="u360-brand-mark"><span className="u360-mark-u">U</span><span className="u360-mark-360">360</span></span><span className="u360-brand-name">Usafiri<span>360</span></span></a>
+        <a className="u360-brand" href="#mwanzo"><img className="u360-logo-image u360-logo-footer" src="/usafiri360-logo.svg" alt="Usafiri360" /></a>
         <p>Mradi wa teknolojia katika hatua ya majaribio na maboresho.</p>
         <span>© {new Date().getFullYear()} Usafiri360</span>
       </footer>
