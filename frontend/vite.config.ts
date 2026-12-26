@@ -12,8 +12,9 @@ export default defineConfig({
       includeAssets: ["icon-192.png", "icon-512.png", "apple-touch-icon.png", "login-hero.jpg", "login-footer.jpg"],
       workbox: {
         globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico}"],
-        // Never serve API responses from cache. Money and vehicle data must always be live.
-        navigateFallbackDenylist: [/^\/api\//],
+        // Never serve API responses or SEO files through the SPA app-shell fallback.
+        // This keeps sitemap.xml and robots.txt available as their real files.
+        navigateFallbackDenylist: [/^\/api\//, /^\/(sitemap\.xml|robots\.txt)$/i],
         runtimeCaching: [
           { urlPattern: /\/api\//, handler: "NetworkOnly" },
         ],
