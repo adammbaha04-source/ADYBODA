@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://usafiri360.co.tz/sitemap.xml
