@@ -332,35 +332,32 @@
 @media (max-width: 360px) { .lg-password-rules { grid-template-columns: 1fr; } }
 
 
-/* U360 login identity: replace the old AdyBajaj poster header with a clean green wordmark. */
+/* Keep the original transport-photo poster, including the bajaji image,
+   while displaying the Usafiri360 logo clearly over its old branding. */
 .lg-hero {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 874 / 350;
-  background: radial-gradient(ellipse at 50% 35%, #164b34 0%, #0b2b1d 52%, #06170f 100%);
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 874 / 470;
+  background: #0b2a63 url("/login-hero.jpg") center top / 100% auto no-repeat;
 }
 .lg-brand-lockup {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 22px 16px 34px;
-  text-align: center;
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: clamp(112px, 32vw, 168px);
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .94);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .42);
 }
-.lg-brand {
-  margin: 0;
-  color: #35d07f;
-  font-size: clamp(58px, 13vw, 82px);
-  line-height: 1;
-  font-weight: 900;
-  letter-spacing: -0.075em;
-  text-shadow: 0 8px 28px rgba(24, 196, 108, .22);
-}
-.lg-brand-tagline {
-  margin: 8px 0 0;
-  color: #e6fff0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: .09em;
+.lg-brand-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 122px;
+  object-fit: contain;
 }
