@@ -49,7 +49,7 @@ export default function LandingPage({ onLogin }: Props) {
             <div className="u360-orbit u360-orbit-two" />
             <div className="u360-dashboard-preview">
               <div className="u360-preview-top">
-                <div className="u360-preview-brand"><span>U</span> Usafiri< b>360</b></div>
+                <div className="u360-preview-brand"><span>U</span> Usafiri<b>360</b></div>
                 <div className="u360-preview-avatar">A</div>
               </div>
               <div className="u360-preview-welcome"><div><small>MUHTASARI WA BIASHARA</small><strong>Karibu tena 👋</strong></div><span className="u360-preview-period">Wiki hii⌄</span></div>
