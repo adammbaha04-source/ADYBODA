@@ -83,7 +83,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
 
   return (
     <div className="lg-page">
-      <header className="lg-hero"><div className="lg-brand-lockup"><h1 className="lg-brand">U360</h1><p className="lg-brand-tagline">Usafiri wako, mapato yako</p></div></header>
+      <header className="lg-hero"><div className="lg-brand-lockup"><img className="lg-brand-image" src="/usafiri360-logo.svg" alt="Usafiri360 — Usafiri wako, mapato yako" /></div></header>
       <main className="lg-card">
         <span className="lg-avatar" aria-hidden="true"><PersonIcon /></span>
         {step === "setup" ? (
