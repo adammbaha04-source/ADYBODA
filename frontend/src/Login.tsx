@@ -140,7 +140,6 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
           </>
         )}
       </main>
-      <footer className="lg-footer"><h2 className="sr-only">Ripoti za mapato, usalama wa juu, usimamizi wa timu, msaada mara moja</h2></footer>
     </div>
   );
 }

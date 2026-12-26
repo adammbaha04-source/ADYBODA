@@ -361,3 +361,36 @@
   max-height: 122px;
   object-fit: contain;
 }
+
+
+/* Logo-only login header: clean, centered branding without the old poster. */
+.lg-hero {
+  width: 100%;
+  max-width: 560px;
+  height: 190px;
+  aspect-ratio: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #062b2b 0%, #0b2a63 100%);
+  overflow: hidden;
+}
+.lg-brand-lockup {
+  position: static;
+  transform: none;
+  display: grid;
+  place-items: center;
+  width: clamp(150px, 42vw, 180px);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.lg-brand-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 150px;
+  object-fit: contain;
+}
+.lg-card { margin-top: -24px; }
