@@ -88,7 +88,7 @@ export default function App() {
   if (showSplash) return <SplashScreen />;
   if (!loggedIn) {
     return showLogin
-      ? <Login onDone={() => setLoggedIn(true)} />
+      ? <div className="u360-login-screen"><button className="u360-back-home" onClick={() => setShowLogin(false)}>← Rudi kwenye ukurasa wa mwanzo</button><Login onDone={() => setLoggedIn(true)} /></div>
       : <LandingPage onLogin={() => setShowLogin(true)} />;
   }
   if (onboardingRequired === null) return <div className="app-loading">Inapakia akaunti...</div>;
