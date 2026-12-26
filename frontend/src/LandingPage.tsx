@@ -18,7 +18,7 @@ export default function LandingPage({ onLogin }: Props) {
   return (
     <div className="u360-page">
       <header className="u360-header">
-        <a className="u360-brand" href="# mwanzo" aria-label="Usafiri360 mwanzo">
+        <a className="u360-brand" href="#mwanzo" aria-label="Usafiri360 mwanzo">
           <span className="u360-brand-mark">U<span>360</span></span>
           <span className="u360-brand-name">Usafiri<span>360</span></span>
         </a>
