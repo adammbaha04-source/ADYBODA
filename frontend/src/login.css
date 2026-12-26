@@ -330,3 +330,37 @@
 .lg-password-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: -8px; color: #9a6470; font-size: 12px; }
 .lg-password-rules span.ok { color: #15803d; font-weight: 700; }
 @media (max-width: 360px) { .lg-password-rules { grid-template-columns: 1fr; } }
+
+
+/* U360 login identity: replace the old AdyBajaj poster header with a clean green wordmark. */
+.lg-hero {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 874 / 350;
+  background: radial-gradient(ellipse at 50% 35%, #164b34 0%, #0b2b1d 52%, #06170f 100%);
+}
+.lg-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 22px 16px 34px;
+  text-align: center;
+}
+.lg-brand {
+  margin: 0;
+  color: #35d07f;
+  font-size: clamp(58px, 13vw, 82px);
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -0.075em;
+  text-shadow: 0 8px 28px rgba(24, 196, 108, .22);
+}
+.lg-brand-tagline {
+  margin: 8px 0 0;
+  color: #e6fff0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .09em;
+}
