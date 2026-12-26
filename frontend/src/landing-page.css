@@ -112,3 +112,5 @@
 @media(prefers-reduced-motion:no-preference){.u360-visual-glow{animation:u360-breathe 7s ease-in-out infinite alternate}.u360-float-top{animation:u360-float 5s ease-in-out infinite}.u360-float-bottom{animation:u360-float 6s ease-in-out infinite reverse}.u360-feature{will-change:transform}}
 @keyframes u360-breathe{from{transform:scale(.96);opacity:.75}to{transform:scale(1.05);opacity:1}}
 @keyframes u360-float{0%,100%{translate:0 0}50%{translate:0 -7px}}
+
+.u360-logo-image{display:block;width:158px;height:58px;object-fit:contain;object-position:left center;border-radius:6px}.u360-logo-footer{width:135px;height:50px}.u360-brand{gap:0}@media(max-width:600px){.u360-logo-image{width:126px;height:48px}.u360-logo-footer{width:120px;height:44px}}
