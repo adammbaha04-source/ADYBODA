@@ -394,3 +394,297 @@
   object-fit: contain;
 }
 .lg-card { margin-top: -24px; }
+
+
+/* U360 native-app inspired login refresh and one-at-a-time transport slider. */
+.lg-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0 0 max(20px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% -15%, rgba(17, 185, 104, .2), transparent 52%),
+    linear-gradient(180deg, #061d1b 0%, #092b27 42%, #eef4f1 42%, #eef4f1 100%);
+  color: #102b24;
+}
+
+.lg-showcase {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  padding: max(18px, env(safe-area-inset-top)) 18px 26px;
+  overflow: hidden;
+  border-radius: 0 0 32px 32px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 50% 64%, rgba(13, 190, 111, .19), transparent 48%),
+    linear-gradient(145deg, #061e1b 0%, #073c31 56%, #06251f 100%);
+  box-shadow: 0 18px 36px rgba(2, 31, 24, .24);
+}
+
+.lg-showcase-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+}
+
+.lg-showcase-logo {
+  display: block;
+  width: clamp(108px, 31vw, 148px);
+  max-height: 62px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.lg-showcase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid rgba(133, 245, 188, .24);
+  border-radius: 999px;
+  background: rgba(5, 24, 20, .38);
+  color: #d8fce8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+.lg-showcase-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #27e879;
+  box-shadow: 0 0 10px rgba(39, 232, 121, .85);
+}
+
+.lg-slider-window {
+  position: relative;
+  width: 100%;
+  height: clamp(166px, 49vw, 224px);
+  margin: 8px auto 0;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.lg-slider-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 820ms cubic-bezier(.22, .78, .22, 1);
+  will-change: transform;
+}
+
+.lg-transport-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.lg-vehicle-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  animation: lg-vehicle-enter 700ms ease both;
+}
+
+.lg-vehicle-art {
+  display: block;
+  width: min(100%, 390px);
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 12px 12px rgba(0, 0, 0, .2));
+}
+
+.lg-vehicle-bodaboda .lg-vehicle-art { width: min(88%, 350px); }
+.lg-vehicle-daladala .lg-vehicle-art { width: min(100%, 400px); }
+
+@keyframes lg-vehicle-enter {
+  from { opacity: .48; transform: translateY(8px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.lg-slider-arrow {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0 0 3px;
+  transform: translateY(-50%);
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 50%;
+  background: rgba(2, 18, 15, .5);
+  color: #fff;
+  font: inherit;
+  font-size: 27px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lg-slider-prev { left: 2px; }
+.lg-slider-next { right: 2px; }
+
+.lg-showcase-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-top: -2px;
+  text-align: center;
+}
+
+.lg-showcase-caption strong {
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+
+.lg-showcase-caption span {
+  color: #b7d8cc;
+  font-size: 12px;
+}
+
+.lg-slider-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.lg-slider-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: rgba(222, 255, 239, .38);
+  transition: width .25s ease, background .25s ease;
+  cursor: pointer;
+}
+
+.lg-slider-dots button.active {
+  width: 22px;
+  background: #28df82;
+}
+
+.lg-card {
+  width: calc(100% - 24px);
+  max-width: 480px;
+  margin: -13px auto 0;
+  padding: 25px 20px 25px;
+  border: 1px solid rgba(17, 91, 62, .07);
+  border-radius: 28px;
+  background: #fff;
+  color: #102b24;
+  box-shadow: 0 16px 38px rgba(8, 48, 35, .12);
+  z-index: 1;
+}
+
+.lg-avatar { display: none; }
+
+.lg-title {
+  color: #102b24;
+  font-size: 25px;
+  letter-spacing: -.025em;
+}
+
+.lg-sub {
+  margin: 5px 0 17px;
+  color: #71827a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.lg-tabs {
+  gap: 5px;
+  padding: 5px;
+  margin-bottom: 17px;
+  background: #edf4ef;
+}
+
+.lg-tabs button {
+  height: 46px;
+  color: #557065;
+  font-size: 15px;
+}
+
+.lg-tabs button.on {
+  background: linear-gradient(135deg, #079653, #12b96b);
+  color: #fff;
+  box-shadow: 0 7px 17px rgba(7, 150, 83, .2);
+}
+
+.lg-form { gap: 12px; }
+
+.lg-input {
+  height: 54px;
+  gap: 10px;
+  padding: 0 15px;
+  border: 1px solid #dce8e0;
+  border-radius: 15px;
+  color: #527064;
+  background: #fbfdfb;
+}
+
+.lg-input:focus-within {
+  border-color: #10a866;
+  box-shadow: 0 0 0 3px rgba(16, 168, 102, .12);
+}
+
+.lg-input input { color: #18372b; }
+.lg-input input::placeholder { color: #93a59b; }
+.lg-eye { color: #527064; }
+
+.lg-submit {
+  height: 54px;
+  margin-top: 2px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #078c50, #12b96b);
+  box-shadow: 0 9px 19px rgba(7, 150, 83, .2);
+  font-size: 17px;
+}
+
+.lg-switch { margin-top: 4px; color: #71827a; }
+.lg-link { color: #079653; }
+.lg-or { margin: 17px 0 10px; color: #91a197; }
+.lg-or::before, .lg-or::after { background: #e3ece6; }
+.lg-note { color: #71827a; }
+.lg-password-rules { color: #a06b6b; }
+.lg-password-rules span.ok { color: #078c50; }
+
+@media (max-width: 380px) {
+  .lg-showcase { padding-left: 14px; padding-right: 14px; padding-bottom: 22px; }
+  .lg-showcase-pill { font-size: 9px; padding: 7px 9px; }
+  .lg-card { padding: 22px 16px 22px; }
+  .lg-slider-window { height: 168px; }
+}
+
+@media (max-height: 740px) {
+  .lg-slider-window { height: 148px; }
+  .lg-showcase { padding-bottom: 19px; }
+  .lg-slider-dots { margin-top: 9px; }
+  .lg-card { padding-top: 20px; padding-bottom: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-slider-track, .lg-slider-dots button { transition: none; }
+  .lg-vehicle-stage { animation: none; }
+}
