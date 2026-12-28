@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 type Slide = { name: string; detail: string; image: string; alt: string };
 
 const slides: Slide[] = [
-  { name: "Bajaji", detail: "Usimamizi wa bajaji zako", image: "/u360-bajaji.webp", alt: "Bajaji ya bluu" },
-  { name: "Bodaboda", detail: "Fuatilia shughuli za bodaboda", image: "/u360-bodaboda.webp", alt: "Dereva wa bodaboda akiwa na abiria" },
-  { name: "Daladala", detail: "Dhibiti mapato ya daladala", image: "/u360-daladala.webp", alt: "Daladala ya bluu na nyeupe" },
+  { name: "Huduma za Usafiri360", detail: "Simamia huduma zako za usafiri sehemu moja", image: "/U360-hufuma.png", alt: "Huduma za Usafiri360" },
+  { name: "Mapato", detail: "Fuatilia mapato ya biashara yako kwa urahisi", image: "/U360-mapato.png", alt: "Usimamizi wa mapato wa Usafiri360" },
+  { name: "Ripoti", detail: "Pata picha halisi ya mwenendo wa biashara yako", image: "/U360-repoti.png", alt: "Ripoti za biashara za Usafiri360" },
+  { name: "Service", detail: "Panga na fuatilia matengenezo ya vyombo vyako", image: "/U360-service.png", alt: "Usimamizi wa service wa Usafiri360" },
 ];
 
 export default function LoginTransportSlider() {
@@ -20,7 +21,7 @@ export default function LoginTransportSlider() {
 
   const go = (direction: number) => setActive((current) => (current + direction + slides.length) % slides.length);
 
-  return <section className="lg-showcase" aria-label="Aina za vyombo vinavyosimamiwa na U360" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+  return <section className="lg-showcase" aria-label="Vipengele vya Usafiri360" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
     <div className="lg-showcase-top">
       <img src="/usafiri360-logo.svg" alt="U360 — Usafiri wako, mapato yako" className="lg-showcase-logo" />
       <span className="lg-showcase-pill"><i /> Mfumo wa usimamizi wa usafiri</span>
@@ -34,14 +35,14 @@ export default function LoginTransportSlider() {
           </div>
         </div>)}
       </div>
-      <button type="button" className="lg-slider-arrow lg-slider-prev" onClick={() => go(-1)} aria-label="Usafiri uliotangulia">‹</button>
-      <button type="button" className="lg-slider-arrow lg-slider-next" onClick={() => go(1)} aria-label="Usafiri unaofuata">›</button>
+      <button type="button" className="lg-slider-arrow lg-slider-prev" onClick={() => go(-1)} aria-label="Picha iliyotangulia">‹</button>
+      <button type="button" className="lg-slider-arrow lg-slider-next" onClick={() => go(1)} aria-label="Picha inayofuata">›</button>
     </div>
     <div className="lg-showcase-caption" aria-live="polite">
       <strong>{slides[active].name}</strong>
       <span>{slides[active].detail}</span>
     </div>
-    <div className="lg-slider-dots" aria-label="Chagua aina ya usafiri">
+    <div className="lg-slider-dots" aria-label="Chagua kipengele">
       {slides.map((slide, index) => <button type="button" key={slide.name} onClick={() => setActive(index)} className={active === index ? "active" : ""} aria-label={`Onyesha ${slide.name}`} aria-pressed={active === index} />)}
     </div>
   </section>;
