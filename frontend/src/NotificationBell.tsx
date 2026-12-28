@@ -21,7 +21,7 @@ function getReadAlertIds(): string[] {
   } catch { return []; }
 }
 
-export default function NotificationBell({ vehicles }: { vehicles: Vehicle[] }) {
+export default function NotificationBell({ vehicles, onOpenMaintenance }: { vehicles: Vehicle[]; onOpenMaintenance: () => void }) {
   const [open,setOpen] = useState(false);
   const [payments,setPayments] = useState<(PaymentRecord & {vehicleId:number; vehicleName:string})[]>([]);
   const [insurances,setInsurances] = useState<(InsuranceRecord & {vehicleId:number; vehicleName:string})[]>([]);
@@ -57,7 +57,7 @@ export default function NotificationBell({ vehicles }: { vehicles: Vehicle[] }) 
     getPushConfig().then(config => { if (live && config.enabled) setPushPublicKey(config.public_key); }).catch(() => {});
     const refresh = () => listMaintenanceNotifications().then(setServerMaintenance).catch(() => {});
     const timer = window.setInterval(refresh, 60000);
-    if ("serviceWorker" in navigator && Notification.permission === "granted") {
+    if ("serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
       navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => { if (live && sub) setPushState("enabled"); }).catch(() => {});
     }
     return () => { live = false; window.clearInterval(timer); };
@@ -126,7 +126,7 @@ export default function NotificationBell({ vehicles }: { vehicles: Vehicle[] }) 
       <section className="ab-notify-panel">
         <div className="ab-notify-head"><div><b>Arifa</b><small>Matukio yanayohitaji uangalizi</small></div><span>{unreadCount} mpya</span></div>
         {pushPublicKey && <button type="button" disabled={pushState!=="idle"} onClick={enablePush} style={{margin:"10px 12px",padding:"9px 12px",borderRadius:9,border:0,background:"#e6f5ef",color:"#087a53",fontWeight:700}}>{pushState==="enabled"?"✓ Arifa za simu zimewashwa":pushState==="working"?"Inawezesha...":"Washa arifa kwenye simu"}</button>}
-        {!loaded ? <p className="ab-notify-empty">Inapakia arifa...</p> : error ? <p className="ab-notify-empty">{error}</p> : allAlerts.length===0 ? <p className="ab-notify-empty">Hakuna arifa mpya kwa sasa.</p> : <div className="ab-notify-list">{allAlerts.map(a=><article className="ab-notify-row" key={a.id}><i className={a.kind}/><div><b>{a.title}</b><p>{a.vehicle} · {a.detail}</p></div><time>{fmt(a.date)}</time></article>)}</div>}
+        {!loaded ? <p className="ab-notify-empty">Inapakia arifa...</p> : error ? <p className="ab-notify-empty">{error}</p> : allAlerts.length===0 ? <p className="ab-notify-empty">Hakuna arifa mpya kwa sasa.</p> : <div className="ab-notify-list">{allAlerts.map(a=><article className={"ab-notify-row"+(a.id.startsWith("server-maint-")?" ab-notify-maintenance":"")} key={a.id} onClick={a.id.startsWith("server-maint-")?onOpenMaintenance:undefined} role={a.id.startsWith("server-maint-")?"button":undefined} tabIndex={a.id.startsWith("server-maint-")?0:undefined}><i className={a.kind}/><div><b>{a.title}</b><p>{a.vehicle} · {a.detail}</p></div><time>{fmt(a.date)}</time></article>)}</div>}
       </section>
     </>}
   </div>;
