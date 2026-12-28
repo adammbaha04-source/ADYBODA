@@ -1,9 +1,21 @@
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
+from django.utils import timezone
 from django.db import migrations, models
 import django.db.models.deletion
 
+
+def grandfather_existing_tokens(apps, schema_editor):
+    Token = apps.get_model("authtoken", "Token")
+    AuthTokenExpiry = apps.get_model("fleet", "AuthTokenExpiry")
+    expires_at = timezone.now() + timedelta(days=90)
+    existing = AuthTokenExpiry.objects.values_list("token_id", flat=True)
+    AuthTokenExpiry.objects.bulk_create([
+        AuthTokenExpiry(token_id=token_id, expires_at=expires_at)
+        for token_id in Token.objects.exclude(pk__in=existing).values_list("pk", flat=True)
+    ], ignore_conflicts=True)
 
 class Migration(migrations.Migration):
     dependencies = [
@@ -29,4 +41,5 @@ class Migration(migrations.Migration):
             ],
             options={"ordering": ["-last_seen_at"]},
         ),
+        migrations.RunPython(grandfather_existing_tokens, migrations.RunPython.noop),
     ]
