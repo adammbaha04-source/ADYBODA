@@ -18,3 +18,27 @@ services:
         value: adybajaj-api.onrender.com
       - key: DATABASE_URL
         sync: false
+
+  - type: cron
+    name: usafiri360-maintenance-reminders
+    runtime: python
+    rootDir: backend
+    plan: starter
+    schedule: "0 3 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py send_maintenance_reminders
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DATABASE_URL
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:admin@usafiri360.co.tz
