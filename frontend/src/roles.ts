@@ -10,8 +10,6 @@ export interface MenuItem { key: View; label: string; icon: string; }
 
 export const MENU: MenuItem[] = [
   { key: "vehicles", label: "Vehicles", icon: "🚗" },
-  { key: "assets", label: "Mali za Biashara", icon: "🏢" },
-  { key: "financial", label: "Hali ya Fedha", icon: "💰" },
   { key: "budget", label: "Bajeti", icon: "🎯" },
   { key: "income", label: "Matumizi", icon: "💵" },
   { key: "service", label: "Service", icon: "🔧" },
@@ -28,7 +26,7 @@ export const MENU: MenuItem[] = [
 ];
 
 const ALLOWED: Record<Role, View[]> = {
-  owner: MENU.map((m) => m.key),
+  owner: [...MENU.map((m) => m.key), "assets", "financial"],
   manager: ["vehicles", "service", "maintenance", "changamoto", "tools", "profile", "settings"],
   driver: ["vehicles", "changamoto", "tools", "profile", "settings"],
 };
