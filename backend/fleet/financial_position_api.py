@@ -27,13 +27,32 @@ class FinancialPositionSnapshotViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return FinancialPositionSnapshot.objects.filter(owner=self.request.user)
 
+    def _save_with_reconciliation(self, serializer, exclude_id=None, owner=None):
+        owner = owner or self.request.user
+        as_of = serializer.validated_data.get("as_of_date", getattr(serializer.instance, "as_of_date", None))
+        before = _cash_balance(owner, as_of, exclude_id)
+        entered = serializer.validated_data.get("cash_balance", getattr(serializer.instance, "cash_balance", 0))
+        reason = serializer.validated_data.get("adjustment_reason", getattr(serializer.instance, "adjustment_reason", ""))
+        spent = max(0, before - int(entered))
+        matched = None
+        if spent and reason in ("asset_purchase", "construction"):
+            categories = ["property"] if reason == "construction" else ["vehicle", "equipment", "other"]
+            matched = AssetRecord.objects.filter(
+                owner=owner, category__in=categories, acquisition_cost=spent,
+                acquisition_date__lte=as_of,
+            ).order_by("-acquisition_date", "-id").first()
+        serializer.save(
+            **({"owner": owner} if exclude_id is None else {}),
+            profit_baseline=_cumulative_profit(owner, as_of),
+            adjustment_amount=spent,
+            matched_asset=matched,
+        )
+
     def perform_create(self, serializer):
-        as_of = serializer.validated_data["as_of_date"]
-        serializer.save(owner=self.request.user, profit_baseline=_cumulative_profit(self.request.user, as_of))
+        self._save_with_reconciliation(serializer)
 
     def perform_update(self, serializer):
-        as_of = serializer.validated_data.get("as_of_date", serializer.instance.as_of_date)
-        serializer.save(profit_baseline=_cumulative_profit(self.request.user, as_of))
+        self._save_with_reconciliation(serializer, exclude_id=serializer.instance.pk)
 
 
 def _cumulative_profit(owner, as_of):
@@ -56,6 +75,28 @@ def _cumulative_profit(owner, as_of):
     if start_month > end_month:
         return 0
     return int(build_report(owner, start_month, end_month)["totals"]["profit"] or 0)
+
+
+def _cash_balance(owner, as_of, exclude_snapshot_id=None):
+    """Cash baseline before a new/manual snapshot, including only later profit and investments."""
+    profit = _cumulative_profit(owner, as_of)
+    snapshots = FinancialPositionSnapshot.objects.filter(owner=owner, as_of_date__lte=as_of)
+    if exclude_snapshot_id:
+        snapshots = snapshots.exclude(pk=exclude_snapshot_id)
+    snapshot = snapshots.order_by("-as_of_date", "-id").first()
+    if snapshot:
+        baseline = snapshot.profit_baseline
+        if baseline is None:
+            baseline = _cumulative_profit(owner, snapshot.as_of_date)
+        invested = owner.vehicles.filter(
+            capital_source="profit", fleet_entry_date__gt=snapshot.as_of_date,
+            fleet_entry_date__lte=as_of,
+        ).aggregate(total=Sum("profit_invested_amount"))["total"] or 0
+        return max(0, snapshot.cash_balance + profit - int(baseline or 0) - invested)
+    invested = owner.vehicles.filter(
+        capital_source="profit", fleet_entry_date__lte=as_of,
+    ).aggregate(total=Sum("profit_invested_amount"))["total"] or 0
+    return max(0, profit - invested)
 
 
 class FinancialPositionSummaryView(APIView):
@@ -152,6 +193,8 @@ class FinancialPositionSummaryView(APIView):
             ).aggregate(total=Sum("profit_invested_amount"))["total"] or 0),
             "cash_adjustment_reason": snapshot.adjustment_reason if snapshot else "",
             "cash_adjustment_note": snapshot.adjustment_note if snapshot else "",
+            "cash_adjustment_amount": snapshot.adjustment_amount if snapshot else 0,
+            "cash_matched_asset": snapshot.matched_asset.name if snapshot and snapshot.matched_asset_id else None,
             "fixed_assets_book_value": fixed_assets,
             "total_assets": total_assets,
             "current_assets": current_assets,
