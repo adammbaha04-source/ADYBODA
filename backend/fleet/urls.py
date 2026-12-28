@@ -9,6 +9,7 @@ from fleet.personal_debts_api import PersonalDebtViewSet
 from fleet.maintenance_views import MaintenanceScheduleViewSet
 from fleet.kpi_views import EnterpriseKPIView
 from fleet.financial_position_api import FinancialPositionSnapshotViewSet, FinancialPositionSummaryView
+from fleet.notification_views import MaintenanceNotificationListView, MaintenanceNotificationReadView, PushConfigView, PushSubscriptionView
 
 router = DefaultRouter()
 router.register("vehicles", views.VehicleViewSet, basename="vehicle")
@@ -32,6 +33,10 @@ router.register("financial-position", FinancialPositionSnapshotViewSet, basename
 
 urlpatterns = [
     path("financial-position/summary/", FinancialPositionSummaryView.as_view()),
+    path("notifications/maintenance/", MaintenanceNotificationListView.as_view()),
+    path("notifications/maintenance/<int:pk>/read/", MaintenanceNotificationReadView.as_view()),
+    path("push/config/", PushConfigView.as_view()),
+    path("push/subscriptions/", PushSubscriptionView.as_view()),
 ] + router.urls + [
     path("budgets/", views.BudgetPlanView.as_view()),
     path("expense-summary/", views.ExpenseSummaryView.as_view()),
