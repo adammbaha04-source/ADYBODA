@@ -40,6 +40,8 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
   const [fleetEntryDate, setFleetEntryDate] = useState(todayYMD());
   const [purchaseDate, setPurchaseDate] = useState(todayYMD());
   const [purchasePrice, setPurchasePrice] = useState("");
+  const [capitalSource, setCapitalSource] = useState<"" | "profit" | "loan" | "personal" | "external">("");
+  const [profitInvestedAmount, setProfitInvestedAmount] = useState("");
   const [residualValue, setResidualValue] = useState("0");
   const [usefulLife, setUsefulLife] = useState("60");
   const preset = PRESETS.find((p) => p.key === type) ?? PRESETS[0];
@@ -64,7 +66,7 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
     if (!d || d < 1 || d > 7) { setError("Siku za kazi kwa wiki ziwe kati ya 1 na 7."); return; }
     setBusy(true); setError("");
     try {
-      if (!purchaseDate || Number(purchasePrice) <= 0 || Number(residualValue) < 0 || Number(residualValue) > Number(purchasePrice) || Number(usefulLife) <= 0) {
+      if (!purchaseDate || Number(purchasePrice) <= 0 || !capitalSource || Number(residualValue) < 0 || Number(residualValue) > Number(purchasePrice) || Number(usefulLife) <= 0 || (capitalSource === "profit" && (Number(profitInvestedAmount) < 0 || Number(profitInvestedAmount) > Number(purchasePrice)))) {
         setError("Kagua tarehe ya ununuzi, bei, residual value na muda wa matumizi.");
         setBusy(false); return;
       }
@@ -75,7 +77,7 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
         acquisition_date: purchaseDate, acquisition_cost: Number(purchasePrice),
         residual_value: Number(residualValue), useful_life_months: Number(usefulLife),
         depreciation_method: "straight_line",
-      });
+      }, capitalSource, capitalSource === "profit" ? Number(profitInvestedAmount || purchasePrice) : 0);
       if (driverName.trim()) await changeDriver(v.id, driverName.trim(), driverPhone.trim(), startDate);
       onSaved();
     } catch (err) { setError((err as Error).message); }
@@ -101,7 +103,20 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
       <label>Namba ya Engine<input value={engineNumber} onChange={(e) => setEngineNumber(e.target.value)} placeholder="Namba iliyo kwenye engine" /></label>
       <label>Tarehe gari limeingia kwenye biashara *<input type="date" value={fleetEntryDate} onChange={(e) => setFleetEntryDate(e.target.value)} required /></label>
       <label>Tarehe ya kununua chombo *<input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} required /></label>
-      <label>Bei ya kununulia (TSh) *<input type="number" inputMode="numeric" min={1} value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} required /></label>
+      <label>Bei ya kununulia (TSh) *<input type="number" inputMode="numeric" min={1} value={purchasePrice} onChange={(e) => { setPurchasePrice(e.target.value); if (capitalSource === "profit") setProfitInvestedAmount(e.target.value); }} required /></label>
+      <label>Chanzo cha fedha za kununua chombo *
+        <select value={capitalSource} onChange={(e) => { const source = e.target.value as "profit" | "loan" | "personal" | "external"; setCapitalSource(source); setProfitInvestedAmount(source === "profit" ? purchasePrice : "0"); }} required>
+          <option value="">Chagua chanzo cha fedha</option>
+          <option value="profit">Faida ya biashara</option>
+          <option value="loan">Mkopo</option>
+          <option value="personal">Akiba binafsi</option>
+          <option value="external">Fedha za nje ya biashara</option>
+        </select>
+      </label>
+      {capitalSource === "profit" && <label>Kiasi kilichotoka kwenye faida (TSh)
+        <input type="number" inputMode="numeric" min={0} max={Number(purchasePrice) || undefined} value={profitInvestedAmount} onChange={(e) => setProfitInvestedAmount(e.target.value)} placeholder={purchasePrice || "Kiasi cha faida"} required />
+        <small>Kwa chaguo-msingi ni bei yote ya ununuzi; unaweza kubadilisha.</small>
+      </label>}
       <label>Thamani ya sasa sokoni (TSh)<input type="number" inputMode="numeric" min={0} value={marketValue} onChange={(e) => setMarketValue(e.target.value)} placeholder="Hiari; makadirio ya sasa" /></label>
       <label>Thamani ya mwisho baada ya uchakavu (TSh)<input type="number" inputMode="numeric" min={0} value={residualValue} onChange={(e) => setResidualValue(e.target.value)} required /></label>
       <label>Muda wa matumizi (miezi) *<input type="number" min={1} value={usefulLife} onChange={(e) => setUsefulLife(e.target.value)} required /></label>

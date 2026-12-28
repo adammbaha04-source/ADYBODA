@@ -5,8 +5,8 @@ from fleet.financial_position import FinancialPositionSnapshot
 class FinancialPositionSnapshotSerializer(serializers.ModelSerializer):
     class Meta:
         model = FinancialPositionSnapshot
-        fields = ["id", "as_of_date", "cash_balance", "note", "created_at", "updated_at"]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        fields = ["id", "as_of_date", "cash_balance", "profit_baseline", "adjustment_reason", "adjustment_note", "adjustment_amount", "matched_asset", "matched_personal_expense", "note", "created_at", "updated_at"]
+        read_only_fields = ["id", "profit_baseline", "adjustment_amount", "matched_asset", "matched_personal_expense", "created_at", "updated_at"]
 
     def validate_cash_balance(self, value):
         if value < 0:

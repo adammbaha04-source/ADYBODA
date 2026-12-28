@@ -32,6 +32,8 @@ class VehicleSerializer(serializers.ModelSerializer):
     residual_value = serializers.IntegerField(write_only=True, required=False, min_value=0)
     useful_life_months = serializers.IntegerField(write_only=True, required=False, allow_null=True, min_value=1)
     depreciation_method = serializers.ChoiceField(write_only=True, choices=AssetRecord.DEPRECIATION_METHODS, required=False)
+    capital_source = serializers.ChoiceField(choices=[("profit", "Faida ya biashara"), ("loan", "Mkopo"), ("personal", "Akiba binafsi"), ("external", "Fedha za nje")], required=False)
+    profit_invested_amount = serializers.IntegerField(min_value=0, required=False)
 
     class Meta:
         model = Vehicle
@@ -39,7 +41,7 @@ class VehicleSerializer(serializers.ModelSerializer):
                   "include_week5", "no_carry_months", "driver_periods",
                   "active_days", "income_start", "income_end", "driver_account",
                   "debt_limit", "acquisition_date", "acquisition_cost", "residual_value",
-                  "useful_life_months", "depreciation_method"]
+                  "useful_life_months", "depreciation_method", "capital_source", "profit_invested_amount"]
         read_only_fields = ["no_carry_months"]
 
     @transaction.atomic
@@ -104,6 +106,12 @@ class VehicleSerializer(serializers.ModelSerializer):
         ))
         if has_date != has_cost or (has_asset_detail and not (has_date and has_cost)):
             raise serializers.ValidationError({"acquisition_cost": "Weka tarehe ya kununua na bei ya kununulia kwa pamoja ili kusajili mali."})
+        if attrs.get("capital_source", getattr(self.instance, "capital_source", "external")) != "profit":
+            attrs["profit_invested_amount"] = 0
+        elif has_cost:
+            attrs["profit_invested_amount"] = attrs.get("profit_invested_amount", attrs["acquisition_cost"])
+            if attrs["profit_invested_amount"] > attrs["acquisition_cost"]:
+                raise serializers.ValidationError({"profit_invested_amount": "Kiasi kilichotoka kwenye faida hakiwezi kuzidi bei ya ununuzi."})
         if has_cost and attrs.get("residual_value", 0) > attrs["acquisition_cost"]:
             raise serializers.ValidationError({"residual_value": "Thamani ya mwisho haiwezi kuzidi bei ya kununulia."})
         # Idadi ya siku za kazi inafuata siku zilizowashwa.

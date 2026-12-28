@@ -207,8 +207,15 @@ export type NewVehicleAssetDetails = {
   acquisition_date: string; acquisition_cost: number; residual_value: number;
   useful_life_months: number; depreciation_method: "straight_line" | "none";
 };
-export const createVehicle = (name: string, dailyTarget: number, workingDaysCount: number, vehicleType: string, asset: NewVehicleAssetDetails) =>
-  request<Vehicle>("/vehicles/", { method: "POST", body: JSON.stringify({ name, vehicle_type: vehicleType, daily_target: dailyTarget, working_days_count: workingDaysCount, ...asset }) });
+export const createVehicle = (
+  name: string, dailyTarget: number, workingDaysCount: number, vehicleType: string,
+  asset: NewVehicleAssetDetails, capitalSource: "profit" | "loan" | "personal" | "external",
+  profitInvestedAmount = 0,
+) => request<Vehicle>("/vehicles/", { method: "POST", body: JSON.stringify({
+  name, vehicle_type: vehicleType, daily_target: dailyTarget, working_days_count: workingDaysCount,
+  ...asset, capital_source: capitalSource,
+  profit_invested_amount: capitalSource === "profit" ? profitInvestedAmount : 0,
+}) });
 export const updateVehicle = (id: number, data: Partial<Vehicle>) => request<Vehicle>(`/vehicles/${id}/`, { method: "PATCH", body: JSON.stringify(data) });
 export const listLostDays = (vehicleId: number) => request<LostDays[]>("/lost-days/").then((rows) => rows.filter((r) => r.vehicle === vehicleId));
 
