@@ -125,21 +125,31 @@ export function clearToken(): void {
   localStorage.removeItem(REFRESH_KEY);
   clearApiCache();
 }
-async function rotateSession(): Promise<boolean> {
-  const refresh = getRefreshToken();
-  if (!refresh) return false;
-  try {
-    const response = await _fetch(`${API_BASE}/api/auth/refresh/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...deviceHeaders() },
-      body: JSON.stringify({ refresh_token: refresh }),
-    });
-    if (!response.ok) return false;
+let refreshPromise: Promise<boolean> | null = null;
+function rotateSession(): Promise<boolean> {
+  if (refreshPromise) return refreshPromise;
+  const current = (async (): Promise<boolean> => {
+    const refresh = getRefreshToken();
+    if (!refresh) return false;
+    let response: Response;
+    try {
+      response = await _fetch(`${API_BASE}/api/auth/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...deviceHeaders() },
+        body: JSON.stringify({ refresh_token: refresh }),
+      });
+    } catch (err) {
+      throw new NetworkError(err instanceof Error ? err.message : String(err));
+    }
+    if (response.status === 401 || response.status === 403) return false;
+    if (!response.ok) throw new NetworkError(`Seva haikuweza kuhuisha session (${response.status}). Jaribu tena.`);
     const data = await response.json() as { token: string; refresh_token: string };
     saveCredentials(data);
     clearApiCache();
     return true;
-  } catch { return false; }
+  })();
+  refreshPromise = current;
+  return current.finally(() => { if (refreshPromise === current) refreshPromise = null; });
 }
 
 // ---- Cache ya GET (haraka kwenye kubadili tabs) ----
@@ -201,7 +211,15 @@ async function requestRaw<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res = await send(token);
   const canRefresh = res.status === 401 && getRefreshToken() !== null &&
     !["/auth/token/", "/auth/google/", "/auth/register/", "/auth/refresh/"].includes(path);
-  if (canRefresh && await rotateSession()) res = await send(getToken());
+  if (canRefresh) {
+    try {
+      if (await rotateSession()) res = await send(getToken());
+      else clearToken();
+    } catch (err) {
+      if (err instanceof NetworkError) throw err;
+      clearToken();
+    }
+  }
 
   if (res.status === 401) {
     clearToken();
