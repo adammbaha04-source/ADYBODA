@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getMe, patchMe, listDeviceSessions, revokeDeviceSession, logoutAllDevices, type MeProfile, type DeviceSessionInfo } from "./api";
+import { getMe, patchMe, listDeviceSessions, revokeDeviceSession, logoutAllDevices, type MeProfile, type DeviceSessionInfo, clearToken } from "./api";
 import { BACKGROUND_LABELS, PALETTES, applyAppearance } from "./theme";
 
 const ACCENTS = ["#f97316", "#6366f1", "#0ea5e9", "#10b981", "#ec4899", "#8b5cf6", "#eab308"];
@@ -57,7 +57,7 @@ export default function SettingsPage({ onLogout }: { onLogout: () => void }) {
         <button type="button" className="logout-btn" disabled={deviceBusy} onClick={async () => {
           if (!confirm("Hii itatoa vifaa VYOTE, pamoja na hiki unachotumia sasa. Unaendelea?")) return;
           setDeviceBusy(true);
-          try { await logoutAllDevices(); onLogout(); }
+          try { await logoutAllDevices(); clearToken(); onLogout(); }
           catch (e) { setError((e as Error).message); }
           finally { setDeviceBusy(false); }
         }}>Toka kwenye vifaa vyote</button>
