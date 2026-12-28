@@ -52,7 +52,7 @@ class FinancialPositionSnapshotViewSet(viewsets.ModelViewSet):
         self._save_with_reconciliation(serializer)
 
     def perform_update(self, serializer):
-        self._save_with_reconciliation(serializer, exclude_id=serializer.instance.pk)
+        self._save_with_reconciliation(serializer)
 
 
 def _cumulative_profit(owner, as_of):
