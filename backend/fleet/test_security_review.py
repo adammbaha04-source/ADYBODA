@@ -82,6 +82,35 @@ class SecurityReviewTests(TestCase):
         self.assertFalse(Token.objects.filter(user=self.driver).exists())
         self.assertEqual(self.client_as(self.driver).get("/api/me/").status_code, 401)
 
+    def test_team_creation_rejects_weak_passwords(self):
+        response = self.client_as(self.owner).post(
+            "/api/team/",
+            {"username": "newdriver", "password": "123456", "role": "driver"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(get_user_model().objects.filter(username="newdriver").exists())
+
+    def test_team_creation_accepts_strong_password(self):
+        response = self.client_as(self.owner).post(
+            "/api/team/",
+            {"username": "newdriver", "password": "N3w!StaffPass2026", "role": "driver"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        user = get_user_model().objects.get(username="newdriver")
+        self.assertTrue(user.check_password("N3w!StaffPass2026"))
+
+    def test_weak_staff_password_change_is_rejected_without_revoking_token(self):
+        response = self.client_as(self.owner).patch(
+            f"/api/team/{self.drv_m.id}/",
+            {"password": "123456"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(Token.objects.filter(user=self.driver).exists())
+        self.assertTrue(self.driver.check_password("secret123"))
+
     def test_me_endpoint_works(self):
         r = self.client_as(self.driver).get("/api/me/")
         self.assertEqual(r.status_code, 200)
