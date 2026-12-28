@@ -57,8 +57,21 @@ export default function NotificationBell({ vehicles, onOpenMaintenance }: { vehi
     getPushConfig().then(config => { if (live && config.enabled) setPushPublicKey(config.public_key); }).catch(() => {});
     const refresh = () => listMaintenanceNotifications().then(setServerMaintenance).catch(() => {});
     const timer = window.setInterval(refresh, 60000);
-    if ("serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
-      navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => { if (live && sub) setPushState("enabled"); }).catch(() => {});
+    if ("serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted" && "PushManager" in window) {
+      // A browser subscription may already exist even when it was never saved
+      // to this user's backend account. Re-sync it before showing "enabled".
+      navigator.serviceWorker.ready
+        .then(reg => reg.pushManager.getSubscription())
+        .then(async sub => {
+          if (!live || !sub) return;
+          await savePushSubscription(sub);
+          if (live) setPushState("enabled");
+        })
+        .catch((e: Error) => {
+          if (!live) return;
+          setPushState("idle");
+          setError(e.message || "Imeshindikana kusawazisha arifa za simu.");
+        });
     }
     return () => { live = false; window.clearInterval(timer); };
   }, []);
