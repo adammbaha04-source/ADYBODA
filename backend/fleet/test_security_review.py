@@ -80,10 +80,19 @@ class SecurityReviewTests(TestCase):
         self.assertFalse(Token.objects.filter(user=self.driver).exists())
         self.assertEqual(self.client_as(self.driver).get("/api/me/").status_code, 401)
 
-    def test_password_change_revokes_tokens(self):
+    def test_password_change_revokes_tokens_and_device_sessions(self):
+        session = DeviceSession.objects.create(
+            user=self.driver, device_id="driver-phone", device_name="Phone",
+            access_token_hash=hashlib.sha256(b"driver-access").hexdigest(),
+            refresh_token_hash=hashlib.sha256(b"driver-refresh").hexdigest(),
+            expires_at=timezone.now() + timedelta(days=30),
+            refresh_expires_at=timezone.now() + timedelta(days=90),
+        )
         r = self.client_as(self.owner).patch(f"/api/team/{self.drv_m.id}/", {"password": "newpass123"}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Token.objects.filter(user=self.driver).exists())
+        session.refresh_from_db()
+        self.assertIsNotNone(session.revoked_at)
         self.assertEqual(self.client_as(self.driver).get("/api/me/").status_code, 401)
 
     def test_team_creation_rejects_weak_passwords(self):
@@ -155,6 +164,8 @@ class SecurityReviewTests(TestCase):
         self.assertGreater(remaining.total_seconds(), 29 * 24 * 60 * 60)
         self.assertLessEqual(remaining.total_seconds(), 30 * 24 * 60 * 60)
         self.assertTrue(response.json().get("refresh_token"))
+        refresh_remaining = session.refresh_expires_at - timezone.now()
+        self.assertGreater(refresh_remaining.total_seconds(), 89 * 24 * 60 * 60)
 
 
     def test_refresh_rotates_access_and_refresh_tokens(self):
