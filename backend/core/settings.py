@@ -116,7 +116,9 @@ if not DEBUG:
 # CORS: app yako tu inaruhusiwa kuongea na API hii.
 # Domain nyingine: weka CORS_EXTRA_ORIGINS kwenye Render, zitenganishe kwa koma.
 CORS_ALLOWED_ORIGINS = [
-    "https://adyboda.pages.dev",
+    "https://adyboda.pages.dev",  # legacy frontend
+    "https://usafiri360.co.tz",
+    "https://www.usafiri360.co.tz",
     "http://localhost:5173",
 ] + [o.strip() for o in os.environ.get('CORS_EXTRA_ORIGINS', '').split(',') if o.strip()]
 CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://[a-z0-9-]+\.adyboda\.pages\.dev$"]
@@ -125,7 +127,9 @@ CORS_ALLOW_HEADERS = list(default_headers) + ["cache-control"]
 
 CSRF_TRUSTED_ORIGINS = [
     "https://adybajaj-api.onrender.com",
-    "https://adyboda.pages.dev",
+    "https://adyboda.pages.dev",  # legacy frontend
+    "https://usafiri360.co.tz",
+    "https://www.usafiri360.co.tz",
 ]
 
 REST_FRAMEWORK = {
