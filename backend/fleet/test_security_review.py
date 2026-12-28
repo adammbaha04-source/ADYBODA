@@ -12,6 +12,7 @@ from fleet.models import Vehicle, Membership, DriverPeriod, AuthTokenExpiry, Dev
 
 class SecurityReviewTests(TestCase):
     def setUp(self):
+        cache.clear()
         U = get_user_model()
         self.owner = U.objects.create_user("owner@x.com", password="secret123")
         self.other_owner = U.objects.create_user("other@x.com", password="secret123")
