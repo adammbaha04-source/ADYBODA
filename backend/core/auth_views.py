@@ -67,6 +67,16 @@ class DeviceSessionsView(APIView):
         return Response(status=204)
 
 
+
+class UpgradeLegacySessionView(APIView):
+    """Move an existing legacy shared token to a device session without signing out."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if isinstance(request.auth, DeviceSession):
+            return Response({"detail": "Kifaa hiki tayari kina session mpya."}, status=409)
+        return Response(issue_device_session(request.user, request))
+
 class LogoutAllView(APIView):
     permission_classes = [IsAuthenticated]
 
