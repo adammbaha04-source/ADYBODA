@@ -9,7 +9,7 @@ from fleet.models import AuthTokenExpiry, DeviceSession
 
 
 TOKEN_LIFETIME = timedelta(days=30)
-REFRESH_LIFETIME = timedelta(days=30)
+REFRESH_LIFETIME = timedelta(days=90)
 
 
 def issue_auth_token(user):
