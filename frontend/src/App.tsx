@@ -49,7 +49,8 @@ export default function App() {
   }, [loggedIn]);
 
   const logout = useCallback(() => {
-    void logoutCurrentDevice().catch(() => clearToken());
+    if (getToken()) void logoutCurrentDevice().catch(() => clearToken());
+    else clearToken();
     setLoggedIn(false);
     setShowLogin(false);
   }, []);
