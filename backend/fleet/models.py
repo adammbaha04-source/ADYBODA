@@ -10,6 +10,12 @@ class Vehicle(models.Model):
     colour = models.CharField(max_length=30, blank=True, default="")
     engine_number = models.CharField(max_length=80, blank=True, default="")
     market_value = models.PositiveBigIntegerField(null=True, blank=True)
+    capital_source = models.CharField(
+        max_length=12,
+        choices=[("profit", "Faida ya biashara"), ("loan", "Mkopo"), ("personal", "Akiba binafsi"), ("external", "Fedha za nje")],
+        default="external",
+    )
+    profit_invested_amount = models.PositiveBigIntegerField(default=0)
     fleet_entry_date = models.DateField(null=True, blank=True)
     fleet_exit_date = models.DateField(null=True, blank=True)
     daily_target = models.PositiveIntegerField()              # TZS, whole shillings
