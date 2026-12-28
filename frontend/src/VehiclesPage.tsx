@@ -11,6 +11,7 @@ import AppDialog from "./AppDialog";
 export const PRESETS = [
   { key: "Bajaj", label: "Bajaj", days: 6, daily: 16000, hint: "Hufanya kazi Jumatatu–Jumamosi (siku 6)" },
   { key: "Bodaboda", label: "Bodaboda", days: 7, daily: 10000, hint: "Hufanya kazi siku zote 7 za wiki" },
+  { key: "Daladala", label: "Daladala", days: 6, daily: 0, hint: "Weka kiwango chako cha siku; siku za kazi unaweza kubadilisha" },
 ];
 
 export interface PeriodSel { mode: "month" | "week"; week: number; }
