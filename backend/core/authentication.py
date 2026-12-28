@@ -16,10 +16,16 @@ class ExpiringTokenAuthentication(TokenAuthentication):
             access_token_hash=digest, revoked_at__isnull=True
         ).first()
         if session is not None:
-            if not session.user.is_active or session.expires_at <= timezone.now():
-                session.revoked_at = timezone.now()
+            now = timezone.now()
+            if not session.user.is_active:
+                session.revoked_at = now
                 session.save(update_fields=["revoked_at"])
-                raise AuthenticationFailed("Session imeisha muda. Ingia tena.")
+                raise AuthenticationFailed("Akaunti haijaruhusiwa kuingia.")
+            if session.expires_at <= now:
+                if session.refresh_expires_at <= now:
+                    session.revoked_at = now
+                    session.save(update_fields=["revoked_at"])
+                raise AuthenticationFailed("Token imeisha muda. Jaribu kuhuisha session.")
             return session.user, session
 
         user, token = super().authenticate_credentials(key)
