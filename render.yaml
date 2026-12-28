@@ -18,6 +18,12 @@ services:
         value: adybajaj-api.onrender.com
       - key: DATABASE_URL
         sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:admin@usafiri360.co.tz
 
   - type: cron
     name: usafiri360-maintenance-reminders
