@@ -105,7 +105,7 @@ export function AddVehicleForm({ onSaved, onCancel }: { onSaved: () => void; onC
       <label>Tarehe ya kununua chombo *<input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} required /></label>
       <label>Bei ya kununulia (TSh) *<input type="number" inputMode="numeric" min={1} value={purchasePrice} onChange={(e) => { setPurchasePrice(e.target.value); if (capitalSource === "profit") setProfitInvestedAmount(e.target.value); }} required /></label>
       <label>Chanzo cha fedha za kununua chombo *
-        <select value={capitalSource} onChange={(e) => { const source = e.target.value; setCapitalSource(source); setProfitInvestedAmount(source === "profit" ? purchasePrice : "0"); }} required>
+        <select value={capitalSource} onChange={(e) => { const source = e.target.value as "profit" | "loan" | "personal" | "external"; setCapitalSource(source); setProfitInvestedAmount(source === "profit" ? purchasePrice : "0"); }} required>
           <option value="">Chagua chanzo cha fedha</option>
           <option value="profit">Faida ya biashara</option>
           <option value="loan">Mkopo</option>
