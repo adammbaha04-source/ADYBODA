@@ -64,7 +64,7 @@ class RolesTests(APITestCase):
 
     def test_owner_creates_team_member_and_driver_profile(self):
         self.client.force_authenticate(self.owner)
-        r = self.client.post("/api/team/", {"username": "newdrv", "password": "secret1", "role": "driver",
+        r = self.client.post("/api/team/", {"username": "newdrv", "password": "N3w!DriverPass2026", "role": "driver",
                                             "phone": "0711", "vehicles": [self.v1.id]}, format="json")
         self.assertEqual(r.status_code, 201)
         u = User.objects.get(username="newdrv")
