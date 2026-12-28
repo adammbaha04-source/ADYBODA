@@ -3,7 +3,7 @@ import Dashboard from "./Dashboard";
 import LandingPage from "./LandingPage";
 import Login from "./Login";
 import SplashScreen from "./SplashScreen";
-import { clearToken, getMe, getToken } from "./api";
+import { clearToken, getMe, getToken, getRefreshToken, upgradeLegacySession, logoutCurrentDevice } from "./api";
 
 // Muda wa kutoka yenyewe bila kutumia app (dakika 5)
 const IDLE_MS = 5 * 60 * 1000;
@@ -39,14 +39,17 @@ export default function App() {
   useEffect(() => {
     if (!loggedIn) { setOnboardingRequired(false); return; }
     let active = true;
-    getMe().then((profile) => {
+    getMe().then(async (profile) => {
+      if (!getRefreshToken()) {
+        try { await upgradeLegacySession(); } catch { /* offline/legacy transition: keep the current session */ }
+      }
       if (active) setOnboardingRequired(profile.role === "owner" && profile.onboarding_complete === false);
     }).catch(() => { if (active) setOnboardingRequired(false); });
     return () => { active = false; };
   }, [loggedIn]);
 
   const logout = useCallback(() => {
-    clearToken();
+    void logoutCurrentDevice().catch(() => clearToken());
     setLoggedIn(false);
     setShowLogin(false);
   }, []);
