@@ -168,6 +168,23 @@ class SecurityReviewTests(TestCase):
         self.assertGreater(refresh_remaining.total_seconds(), 89 * 24 * 60 * 60)
 
 
+    def test_expired_access_token_can_refresh_before_refresh_expiry(self):
+        response = APIClient().post(
+            "/api/auth/token/", {"username": self.owner.username, "password": "secret123"}, format="json"
+        )
+        credentials = response.json()
+        session = DeviceSession.objects.get(user=self.owner)
+        session.expires_at = timezone.now() - timedelta(seconds=1)
+        session.save(update_fields=["expires_at"])
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {credentials['token']}")
+        self.assertEqual(client.get("/api/me/").status_code, 401)
+        renewed = APIClient().post(
+            "/api/auth/refresh/", {"refresh_token": credentials["refresh_token"]}, format="json"
+        )
+        self.assertEqual(renewed.status_code, 200)
+        session.refresh_from_db()
+        self.assertIsNone(session.revoked_at)
     def test_refresh_rotates_access_and_refresh_tokens(self):
         response = APIClient().post(
             "/api/auth/token/", {"username": self.owner.username, "password": "secret123"},
