@@ -235,7 +235,7 @@ class PersonalExpenseSerializer(serializers.ModelSerializer):
 
 class TeamMemberSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=150)
-    password = serializers.CharField(min_length=6, write_only=True)
+    password = serializers.CharField(min_length=8, write_only=True)
     role = serializers.ChoiceField(choices=["manager", "driver"])
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     vehicles = serializers.ListField(child=serializers.IntegerField(), allow_empty=True, required=False)
