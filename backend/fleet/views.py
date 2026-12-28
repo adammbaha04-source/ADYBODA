@@ -882,7 +882,7 @@ def google_owner_auth(request):
                 user.save(update_fields=["first_name"])
             UserProfile.objects.create(user=user, full_name=full_name, onboarding_complete=False)
             GoogleIdentity.objects.create(user=user, google_sub=google_sub, email=email)
-            token = issue_auth_token(user)
+            credentials = issue_device_session(user, request)
     except IntegrityError:
         return Response(
             {"detail": "Akaunti hii imeundwa tayari au email imetumika. Jaribu kuingia tena."},
