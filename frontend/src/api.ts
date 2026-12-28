@@ -100,8 +100,47 @@ window.fetch = async (input, init) => {
 };
 
 const TOKEN_KEY = "adybajaj_token";
+const REFRESH_KEY = "usafiri360_refresh_token";
+const DEVICE_KEY = "usafiri360_device_id";
 export function getToken(): string | null { return localStorage.getItem(TOKEN_KEY); }
-export function clearToken(): void { localStorage.removeItem(TOKEN_KEY); clearApiCache(); }
+export function getRefreshToken(): string | null { return localStorage.getItem(REFRESH_KEY); }
+function deviceId(): string {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `u360-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+function deviceHeaders(): Record<string, string> {
+  const ua = navigator.userAgent || "Kifaa hiki";
+  return { "X-Device-ID": deviceId(), "X-Device-Name": ua.slice(0, 120) };
+}
+function saveCredentials(data: { token: string; refresh_token?: string }): void {
+  localStorage.setItem(TOKEN_KEY, data.token);
+  if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+}
+export function clearToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+  clearApiCache();
+}
+async function rotateSession(): Promise<boolean> {
+  const refresh = getRefreshToken();
+  if (!refresh) return false;
+  try {
+    const response = await _fetch(`${API_BASE}/api/auth/refresh/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...deviceHeaders() },
+      body: JSON.stringify({ refresh_token: refresh }),
+    });
+    if (!response.ok) return false;
+    const data = await response.json() as { token: string; refresh_token: string };
+    saveCredentials(data);
+    clearApiCache();
+    return true;
+  } catch { return false; }
+}
 
 // ---- Cache ya GET (haraka kwenye kubadili tabs) ----
 // Data ya GET inahifadhiwa kwa muda mfupi. Ombi lile lile likiwa linaendelea, linashirikishwa badala ya kutumwa mara mbili.
@@ -142,35 +181,41 @@ export function extractErrorMessage(body: string): string {
 }
 
 async function requestRaw<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method || "GET").toUpperCase();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    ...deviceHeaders(),
   };
-
   const token = getToken();
   if (token) headers["Authorization"] = `Token ${token}`;
 
-  const res = await fetch(`${API_BASE}/api${path}`, {
+  const send = (auth?: string | null) => fetch(`${API_BASE}/api${path}`, {
     ...init,
-    headers: { ...headers, ...(init.headers as Record<string, string>) },
+    headers: {
+      ...headers,
+      ...(auth ? { Authorization: `Token ${auth}` } : {}),
+      ...(init.headers as Record<string, string>),
+    },
   });
+
+  let res = await send(token);
+  const canRefresh = res.status === 401 && getRefreshToken() !== null &&
+    !["/auth/token/", "/auth/google/", "/auth/register/", "/auth/refresh/"].includes(path);
+  if (canRefresh && await rotateSession()) res = await send(getToken());
 
   if (res.status === 401) {
     clearToken();
     throw new ApiError("Umetoka kwenye akaunti. Ingia tena.", 401);
   }
-
   if (!res.ok) {
     let errorMessage = `Hitilafu ${res.status}`;
     try {
       const body = await res.text();
       if (body) errorMessage = extractErrorMessage(body);
     } catch(e) {}
-    if (res.status === 504 || res.status === 502) {
-      errorMessage = "Seva inachelewa kujibu. Jaribu tena.";
-    }
+    if (res.status === 504 || res.status === 502) errorMessage = "Seva inachelewa kujibu. Jaribu tena.";
     throw new ApiError(errorMessage, res.status);
   }
-
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -179,11 +224,11 @@ export async function login(username: string, password: string): Promise<void> {
   const maxAttempts = 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const data = await request<{ token: string }>("/auth/token/", {
+      const data = await request<{ token: string; refresh_token: string }>("/auth/token/", {
         method: "POST",
         body: JSON.stringify({ username, password }),
       });
-      localStorage.setItem(TOKEN_KEY, data.token);
+      saveCredentials(data);
       return;
     } catch (err) {
       if (!(err instanceof NetworkError) || attempt === maxAttempts) throw err;
@@ -272,8 +317,8 @@ export const createChallenge = (vehicle: number, title: string, description: str
 export const solveChallenge = (id: number) => request<Challenge>(`/challenges/${id}/solve/`, { method: "POST" });
 
 export async function registerOwner(body: { full_name: string; business_name: string; phone: string; username: string; password: string; }): Promise<void> {
-  const data = await request<{ token: string }>("/auth/register/", { method: "POST", body: JSON.stringify(body) });
-  localStorage.setItem(TOKEN_KEY, data.token);
+  const data = await request<{ token: string; refresh_token: string }>("/auth/register/", { method: "POST", body: JSON.stringify(body) });
+  saveCredentials(data);
 }
 
 export async function completeBusinessSetup(body: { business_name: string; phone: string; }): Promise<void> {
@@ -283,11 +328,11 @@ export async function completeBusinessSetup(body: { business_name: string; phone
 // ---- Google sign-in ----
 // Returns true when this is a newly created Owner account that needs business setup.
 export async function loginWithGoogle(idToken: string): Promise<boolean> {
-  const data = await request<{ token: string; needs_onboarding?: boolean }>("/auth/google/", {
+  const data = await request<{ token: string; refresh_token: string; needs_onboarding?: boolean }>("/auth/google/", {
     method: "POST",
     body: JSON.stringify({ id_token: idToken }),
   });
-  localStorage.setItem(TOKEN_KEY, data.token);
+  saveCredentials(data);
   return Boolean(data.needs_onboarding);
 }
 
@@ -346,3 +391,23 @@ export type AssetPayload = {
 export const createAsset = (data: AssetPayload) => request<AssetRecord>("/assets/", { method: "POST", body: JSON.stringify(data) });
 export const updateAsset = (id: number, data: Partial<AssetPayload>) => request<AssetRecord>(`/assets/${id}/`, { method: "PATCH", body: JSON.stringify(data) });
 export const deleteAsset = (id: number) => request<void>(`/assets/${id}/`, { method: "DELETE" });
+
+export interface DeviceSessionInfo {
+  id: string; device_name: string; created_at: string; last_seen_at: string; current: boolean;
+}
+export const listDeviceSessions = () => request<DeviceSessionInfo[]>("/auth/devices/");
+export const revokeDeviceSession = (session_id: string) => request<void>("/auth/devices/", {
+  method: "DELETE", body: JSON.stringify({ session_id }),
+});
+export const logoutAllDevices = () => request<void>("/auth/logout-all/", { method: "POST", body: JSON.stringify({}) });
+export async function logoutCurrentDevice(): Promise<void> {
+  try { await request<void>("/auth/logout/", { method: "POST", body: JSON.stringify({}) }); }
+  finally { clearToken(); }
+}
+export async function upgradeLegacySession(): Promise<void> {
+  if (getRefreshToken()) return;
+  const data = await request<{ token: string; refresh_token: string }>("/auth/upgrade/", {
+    method: "POST", body: JSON.stringify({}),
+  });
+  saveCredentials(data);
+}
