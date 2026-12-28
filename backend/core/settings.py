@@ -150,3 +150,9 @@ REST_FRAMEWORK = {
         "incident_ai": "3/hour",
     },
 }
+
+
+# Web Push (VAPID) credentials. Push delivery stays disabled until keys are configured.
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@usafiri360.co.tz").strip()
