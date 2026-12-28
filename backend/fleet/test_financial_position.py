@@ -1,6 +1,7 @@
 from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
+from unittest.mock import patch
 
 from fleet.models import AssetRecord, Membership, Return, Vehicle
 from fleet.personal_debts import DebtPayment, PersonalDebt
@@ -72,6 +73,44 @@ class FinancialPositionTests(APITestCase):
         Membership.objects.create(user=driver, business_owner=self.owner, role="driver")
         self.client.force_authenticate(driver)
         self.assertEqual(self.client.get("/api/financial-position/summary/").status_code, 403)
+
+
+    @patch("fleet.financial_position_api.build_report")
+    def test_cash_uses_cumulative_profit_manual_adjustment_and_next_month_profit(self, mocked_report):
+        def report(_owner, start, end):
+            profit = 1000 if end == "2026-11" else 1500
+            return {"totals": {"profit": profit}}
+        mocked_report.side_effect = report
+        self.vehicle.fleet_entry_date = date(2026, 11, 1)
+        self.vehicle.capital_source = "profit"
+        self.vehicle.profit_invested_amount = 400
+        self.vehicle.save(update_fields=["fleet_entry_date", "capital_source", "profit_invested_amount"])
+        Return.objects.create(vehicle=self.vehicle, day=date(2026, 11, 2), amount=1000)
+        AssetRecord.objects.create(
+            owner=self.owner, name="Generator", category="equipment",
+            acquisition_date=date(2026, 11, 20), acquisition_cost=300,
+            depreciation_method="none",
+        )
+
+        initial = self.client.get("/api/financial-position/summary/?as_of=2026-11-30")
+        self.assertEqual(initial.status_code, 200, initial.data)
+        self.assertEqual(initial.data["accumulated_profit"], 1000)
+        self.assertEqual(initial.data["profit_invested_in_assets"], 400)
+        self.assertEqual(initial.data["cash_balance"], 600)
+
+        adjusted = self.client.post("/api/financial-position/", {
+            "as_of_date": "2026-11-30", "cash_balance": 300,
+            "adjustment_reason": "asset_purchase",
+            "adjustment_note": "Nimenunua generator",
+        }, format="json")
+        self.assertEqual(adjusted.status_code, 201, adjusted.data)
+        self.assertEqual(adjusted.data["adjustment_amount"], 300)
+        self.assertIsNotNone(adjusted.data["matched_asset"])
+
+        later = self.client.get("/api/financial-position/summary/?as_of=2026-12-28")
+        self.assertEqual(later.status_code, 200, later.data)
+        self.assertEqual(later.data["cash_balance"], 800)
+        self.assertEqual(later.data["accumulated_profit"], 1500)
 
     def test_vehicle_market_value_and_owner_debt_feed_asset_kpis(self):
         AssetRecord.objects.create(
