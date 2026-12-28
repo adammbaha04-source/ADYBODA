@@ -21,6 +21,10 @@ class FinancialPositionSnapshot(models.Model):
         "fleet.AssetRecord", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="financial_position_adjustments",
     )
+    matched_personal_expense = models.ForeignKey(
+        "fleet.PersonalExpense", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="financial_position_adjustments",
+    )
     note = models.CharField(max_length=300, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
