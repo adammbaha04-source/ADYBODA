@@ -10,11 +10,18 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.throttles import LoginThrottle
+from core.token_utils import issue_auth_token
 
 
 class LoginView(ObtainAuthToken):
-    """Kuingia (token). Sasa ina kikomo cha majaribio kwa kila IP."""
+    """Kuingia kwa token yenye muda wa siku 30."""
     throttle_classes = [LoginThrottle]
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        token = issue_auth_token(serializer.validated_data["user"])
+        return Response({"token": token.key})
 
 
 @api_view(["POST"])
@@ -59,5 +66,5 @@ def google_login(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    token, _ = Token.objects.get_or_create(user=user)
+    token = issue_auth_token(user)
     return Response({"token": token.key})
