@@ -4,7 +4,7 @@ import { createEnterpriseKPITarget, getEnterpriseKPIs, type EnterpriseKPIRespons
 import "./kpi-view.css";
 import AppDialog from "./AppDialog";
 
-type Props = { data: ReportV3; previous: ReportV3 | null; period: string };
+type Props = { data: ReportV3; previous: ReportV3 | null; period: string; onOpenAssets: () => void; onOpenFinancial: () => void };
 type DataView = "performance" | "readiness";
 
 const HIDDEN_KPI_CODES = new Set([
@@ -201,7 +201,7 @@ function ReadinessCenter({ metrics }: { metrics: EnterpriseKPIMetric[] }) {
   );
 }
 
-export default function KPIView({ data, period }: Props) {
+export default function KPIView({ data, period, onOpenAssets, onOpenFinancial }: Props) {
   const [result, setResult] = useState<EnterpriseKPIResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -277,6 +277,10 @@ export default function KPIView({ data, period }: Props) {
         <div><span>Ziada ya uendeshaji</span><b className={operatingSurplus >= 0 ? "positive" : "negative"}>{tsh(operatingSurplus)}</b></div>
         <div><span>KPI zinazopimika</span><b>{result ? `${result.available} / ${result.total}` : "—"}</b></div>
       </div>
+      <nav className="kpi-business-links" aria-label="Taarifa za mali na fedha">
+        <button type="button" onClick={onOpenAssets}><span aria-hidden="true">🏢</span><span><b>Mali za Biashara</b><small>Angalia na simamia mali</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" onClick={onOpenFinancial}><span aria-hidden="true">💰</span><span><b>Hali ya Fedha</b><small>Angalia fedha, madeni na mtaji</small></span><span aria-hidden="true">›</span></button>
+      </nav>
       <div className="kpi-view-switch" role="tablist" aria-label="KPI views">
         <button type="button" role="tab" aria-selected={activeView === "performance"} className={activeView === "performance" ? "active" : ""} onClick={() => setActiveView("performance")}>Utendaji wa KPI</button>
         <button type="button" role="tab" aria-selected={activeView === "readiness"} className={activeView === "readiness" ? "active" : ""} onClick={() => setActiveView("readiness")}>Utayari wa Data</button>
