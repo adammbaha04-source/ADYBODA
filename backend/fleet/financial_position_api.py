@@ -35,17 +35,23 @@ class FinancialPositionSnapshotViewSet(viewsets.ModelViewSet):
         reason = serializer.validated_data.get("adjustment_reason", getattr(serializer.instance, "adjustment_reason", ""))
         spent = max(0, before - int(entered))
         matched = None
+        matched_expense = None
         if spent and reason in ("asset_purchase", "construction"):
             categories = ["property"] if reason == "construction" else ["vehicle", "equipment", "other"]
             matched = AssetRecord.objects.filter(
                 owner=owner, category__in=categories, acquisition_cost=spent,
                 acquisition_date__lte=as_of,
             ).order_by("-acquisition_date", "-id").first()
+        elif spent and reason == "personal":
+            matched_expense = PersonalExpense.objects.filter(
+                owner=owner, day=as_of, amount=spent,
+            ).order_by("-id").first()
         serializer.save(
             **({"owner": owner} if exclude_id is None else {}),
             profit_baseline=_cumulative_profit(owner, as_of),
             adjustment_amount=spent,
             matched_asset=matched,
+            matched_personal_expense=matched_expense,
         )
 
     def perform_create(self, serializer):
@@ -195,6 +201,7 @@ class FinancialPositionSummaryView(APIView):
             "cash_adjustment_note": snapshot.adjustment_note if snapshot else "",
             "cash_adjustment_amount": snapshot.adjustment_amount if snapshot else 0,
             "cash_matched_asset": snapshot.matched_asset.name if snapshot and snapshot.matched_asset_id else None,
+            "cash_matched_personal_expense": snapshot.matched_personal_expense_id if snapshot and snapshot.matched_personal_expense_id else None,
             "fixed_assets_book_value": fixed_assets,
             "total_assets": total_assets,
             "current_assets": current_assets,
