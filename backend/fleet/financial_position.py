@@ -16,6 +16,11 @@ class FinancialPositionSnapshot(models.Model):
     profit_baseline = models.BigIntegerField(null=True, blank=True)
     adjustment_reason = models.CharField(max_length=30, blank=True, default="")
     adjustment_note = models.CharField(max_length=300, blank=True, default="")
+    adjustment_amount = models.PositiveBigIntegerField(default=0)
+    matched_asset = models.ForeignKey(
+        "fleet.AssetRecord", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="financial_position_adjustments",
+    )
     note = models.CharField(max_length=300, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
