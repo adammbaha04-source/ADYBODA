@@ -132,6 +132,28 @@ CSRF_TRUSTED_ORIGINS = [
     "https://www.usafiri360.co.tz",
 ]
 
+
+# Shared cache for DRF throttling. Configure REDIS_URL with Render Key Value's
+# private URL to share rate limits across backend workers and restarts.
+# Without REDIS_URL, keep the existing local-memory behavior for development.
+REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": "usafiri360",
+            "TIMEOUT": 300,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "usafiri360-local-throttles",
+        }
+    }
+
 REST_FRAMEWORK = {
     # Token pekee: bila cookies hakuna mlango wa CSRF kwenye API.
     "DEFAULT_AUTHENTICATION_CLASSES": [
