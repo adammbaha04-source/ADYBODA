@@ -454,3 +454,34 @@ class AiUsageEvent(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["created_at", "status"], name="fleet_ai_usage_date_status")]
+
+
+class MaintenanceNotification(models.Model):
+    """Persistent reminder for one user and one maintenance event."""
+    KINDS = [("upcoming", "Three days before"), ("due_today", "Due today"), ("overdue", "Overdue")]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="maintenance_notifications")
+    maintenance = models.ForeignKey(MaintenanceSchedule, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=16, choices=KINDS)
+    event_date = models.DateField()
+    title = models.CharField(max_length=140)
+    body = models.CharField(max_length=300)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["user", "maintenance", "kind", "event_date"], name="fleet_maint_notif_once")]
+        indexes = [models.Index(fields=["user", "read_at", "created_at"], name="fleet_notif_user_read")]
+
+
+class PushSubscription(models.Model):
+    """Browser Push API subscription and encryption keys for a signed-in user."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_subscriptions")
+    endpoint = models.TextField(unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]

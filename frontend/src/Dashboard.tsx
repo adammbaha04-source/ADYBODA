@@ -72,6 +72,16 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
     getMe().then((p) => { setMe(p); applyAppearance(p); }).catch(() => { /* keep defaults if offline */ });
   }, []);
 
+  // Open the maintenance calendar when a push notification deep-links into the app.
+  useEffect(() => {
+    if (!me) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("maintenance") && canOpen(role, "maintenance")) {
+      setView("maintenance");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [me, role]);
+
   // If the open page is not allowed for this role, go back to Vehicles.
   useEffect(() => {
     if (me && !canOpen(role, view)) setView("vehicles");
@@ -161,7 +171,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         </button>
         <div className="ab-title">{view === "debt" ? (debtSection === "owner" ? "Madeni Yangu" : "Madeni ya Madereva") : menu.find((m) => m.key === view)?.label ?? ""}</div>
         <div className="ab-actions">
-          <NotificationBell vehicles={vehicles} />
+          <NotificationBell vehicles={vehicles} onOpenMaintenance={() => go("maintenance")} />
           <ModernUX vehicles={vehicles} menu={menu} onNavigate={go} onOnlineChange={setConnectionOnline} onOpenVehicle={(v) => { setDetailId(v.id); setView("vehicles"); }} />
           <div className="ab-user">
           <button type="button" className="ab-avatar" aria-label="Akaunti yangu" onClick={() => setAvatarOpen((v) => !v)}>
