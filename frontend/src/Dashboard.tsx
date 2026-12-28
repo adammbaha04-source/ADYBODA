@@ -161,7 +161,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         </button>
         <div className="ab-title">{view === "debt" ? (debtSection === "owner" ? "Madeni Yangu" : "Madeni ya Madereva") : menu.find((m) => m.key === view)?.label ?? ""}</div>
         <div className="ab-actions">
-          <NotificationBell vehicles={vehicles} />
+          <NotificationBell vehicles={vehicles} onOpenMaintenance={() => go("maintenance")} />
           <ModernUX vehicles={vehicles} menu={menu} onNavigate={go} onOnlineChange={setConnectionOnline} onOpenVehicle={(v) => { setDetailId(v.id); setView("vehicles"); }} />
           <div className="ab-user">
           <button type="button" className="ab-avatar" aria-label="Akaunti yangu" onClick={() => setAvatarOpen((v) => !v)}>
