@@ -124,3 +124,15 @@
   .kpi-quick-values b{font-size:11px}
   .kpi-quick-values .current b{font-size:13px}
 }
+
+
+/* Shortcuts to business assets and financial position from the KPI centre. */
+.kpi-business-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.kpi-business-links button{display:flex;align-items:center;gap:11px;min-width:0;padding:13px 14px;border:1px solid #dbe5ef;border-radius:13px;background:var(--card,#fff);color:#0f2a55;text-align:left;cursor:pointer;box-shadow:0 3px 12px rgba(15,42,85,.05);transition:border-color .18s,transform .18s,box-shadow .18s}
+.kpi-business-links button:hover{border-color:#0f9d8a;transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,42,85,.09)}
+.kpi-business-links button>span:first-child{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:11px;background:#e7f6f3;font-size:20px}
+.kpi-business-links button>span:nth-child(2){display:grid;gap:3px;flex:1;min-width:0}
+.kpi-business-links b{font-size:13px;font-weight:850}
+.kpi-business-links small{color:#64748b;font-size:10px;line-height:1.35}
+.kpi-business-links button>span:last-child{color:#0f9d8a;font-size:24px;font-weight:700}
+@media(max-width:520px){.kpi-business-links{grid-template-columns:1fr}.kpi-business-links button{padding:12px}}

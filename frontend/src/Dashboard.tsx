@@ -246,7 +246,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         {/* ChartBot: inafunguka mtu akibonyeza menyu, na kufunga kunarudi Vehicles */}
         {view === "chatbot" && <AIChatPage vehicles={vehicles} month={month} onClose={() => go("vehicles")} />}
 
-        {view === "ripoti" && <ReportsPage vehicles={vehicles} month={month} onMonthChange={setMonth} />}
+        {view === "ripoti" && <ReportsPage vehicles={vehicles} month={month} onMonthChange={setMonth} onOpenAssets={() => go("assets")} onOpenFinancial={() => go("financial")} />}
         {view === "users" && <UsersPage vehicles={vehicles} />}
         {view === "tools" && <FleetTools vehicles={vehicles} />}
         {view === "profile" && <ProfilePage onChanged={(p) => applyAppearance(p)} />}
