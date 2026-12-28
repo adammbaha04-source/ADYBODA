@@ -12,6 +12,7 @@ export default defineConfig({
       includeAssets: ["icon-192.png", "icon-512.png", "apple-touch-icon.png", "login-hero.jpg", "login-footer.jpg"],
       workbox: {
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        importScripts: ["push-sw.js"],
         globPatterns: ["**/*.{js,css,html,png,jpg,svg,ico}"],
         // Never serve API responses or SEO files through the SPA app-shell fallback.
         // This keeps sitemap.xml and robots.txt available as their real files.
