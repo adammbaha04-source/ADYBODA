@@ -688,3 +688,80 @@
   .lg-slider-track, .lg-slider-dots button { transition: none; }
   .lg-vehicle-stage { animation: none; }
 }
+
+
+/* Real-photo transport slider with a subtle U360 watermark behind each image. */
+.lg-slider-window {
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+}
+.lg-showcase-watermark {
+  position: absolute;
+  z-index: 0;
+  inset: 50% auto auto 50%;
+  width: min(76%, 310px);
+  height: 88%;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  opacity: .13;
+  filter: grayscale(1) brightness(0) invert(1);
+  pointer-events: none;
+  user-select: none;
+}
+.lg-slider-track {
+  position: relative;
+  z-index: 1;
+}
+.lg-transport-slide {
+  position: relative;
+}
+.lg-vehicle-stage {
+  position: relative;
+  padding: 5px 26px;
+  box-sizing: border-box;
+}
+.lg-vehicle-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 430px;
+  max-height: 220px;
+  object-fit: contain;
+  object-position: center;
+  opacity: .88;
+  filter: drop-shadow(0 12px 15px rgba(0, 0, 0, .24));
+  mix-blend-mode: normal;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: lg-photo-enter 780ms cubic-bezier(.2,.75,.25,1) both;
+}
+.lg-vehicle-0 .lg-vehicle-photo {
+  max-width: 230px;
+  opacity: .96;
+}
+.lg-vehicle-1 .lg-vehicle-photo {
+  max-width: 330px;
+}
+.lg-vehicle-2 .lg-vehicle-photo {
+  max-width: 430px;
+}
+@keyframes lg-photo-enter {
+  from { opacity: 0; transform: translateX(24px) scale(.97); }
+  to { opacity: .88; transform: translateX(0) scale(1); }
+}
+.lg-vehicle-0 .lg-vehicle-photo {
+  animation-name: lg-photo-enter-bajaji;
+}
+@keyframes lg-photo-enter-bajaji {
+  from { opacity: 0; transform: translateX(24px) scale(.97); }
+  to { opacity: .96; transform: translateX(0) scale(1); }
+}
+@media (max-width: 380px) {
+  .lg-vehicle-stage { padding-left: 22px; padding-right: 22px; }
+  .lg-vehicle-photo { max-height: 180px; }
+  .lg-vehicle-0 .lg-vehicle-photo { max-width: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-vehicle-photo { animation: none; }
+}
