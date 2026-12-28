@@ -4,7 +4,7 @@ import { tsh } from "./format";
 import "./financial-position.css";
 import AppDialog from "./AppDialog";
 
-type Snapshot = { id: number; as_of_date: string; cash_balance: number; adjustment_reason?: string; adjustment_note?: string; adjustment_amount?: number; matched_asset?: number | null; note: string };
+type Snapshot = { id: number; as_of_date: string; cash_balance: number; adjustment_reason?: string; adjustment_note?: string; adjustment_amount?: number; matched_asset?: number | null; matched_personal_expense?: number | null; note: string };
 type Summary = {
   as_of: string; cash_balance: number; cash_snapshot_date: string | null; accumulated_profit: number; profit_invested_in_assets: number; cash_is_estimated: boolean; cash_adjustment_reason?: string; cash_adjustment_note?: string; cash_adjustment_amount?: number; cash_matched_asset?: string | null;
   fixed_assets_book_value: number; total_assets: number | null;
@@ -121,7 +121,7 @@ export default function FinancialPositionPage() {
       </>}
     </section>
     <section className="fp-history"><h2>Historia ya salio la fedha</h2>
-      {snapshots.length ? <div className="fp-table-wrap"><table><thead><tr><th>Tarehe</th><th>Salio (TSh)</th><th>Sababu</th><th>Maelezo</th></tr></thead><tbody>{snapshots.map(s => <tr key={s.id}><td>{s.as_of_date}</td><td>{money(s.cash_balance)}</td><td>{s.adjustment_reason || "—"}{s.adjustment_amount ? ` · ${money(s.adjustment_amount)}` : ""}{s.matched_asset ? " · Imeunganishwa na mali" : ""}</td><td>{s.adjustment_note || s.note || "—"}</td></tr>)}</tbody></table></div> : <p>Hakuna rekodi za salio bado.</p>}
+      {snapshots.length ? <div className="fp-table-wrap"><table><thead><tr><th>Tarehe</th><th>Salio (TSh)</th><th>Sababu</th><th>Maelezo</th></tr></thead><tbody>{snapshots.map(s => <tr key={s.id}><td>{s.as_of_date}</td><td>{money(s.cash_balance)}</td><td>{s.adjustment_reason || "—"}{s.adjustment_amount ? ` · ${money(s.adjustment_amount)}` : ""}{s.matched_asset ? " · Imeunganishwa na mali" : s.matched_personal_expense ? " · Imeunganishwa na matumizi binafsi" : ""}</td><td>{s.adjustment_note || s.note || "—"}</td></tr>)}</tbody></table></div> : <p>Hakuna rekodi za salio bado.</p>}
     </section>
   </main>;
 }
