@@ -238,11 +238,13 @@ function WeeklyLine({ values }: { values: number[] }) {
 }
 
 export default function ReportsPage({
-  vehicles, month, onMonthChange,
+  vehicles, month, onMonthChange, onOpenAssets, onOpenFinancial,
 }: {
   vehicles: Vehicle[];
   month: string;
   onMonthChange: (m: string) => void;
+  onOpenAssets: () => void;
+  onOpenFinancial: () => void;
 }) {
   const [kind, setKind] = useState<Kind>("month");
   const [cFrom, setCFrom] = useState(`${thisYear()}-01`);
@@ -840,7 +842,7 @@ export default function ReportsPage({
       {activeTab === "kpi" && (
         data?.totals ? (
           <KPIErrorBoundary>
-            <KPIView data={data} previous={prev} period={periodText} />
+            <KPIView data={data} previous={prev} period={periodText} onOpenAssets={onOpenAssets} onOpenFinancial={onOpenFinancial} />
           </KPIErrorBoundary>
         ) : (
           <section className="kpi-view" role="status">
