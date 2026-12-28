@@ -142,6 +142,7 @@ class SecurityReviewTests(TestCase):
 
 
     def test_password_login_issues_token_with_30_day_expiry(self):
+        cache.clear()  # isolate this login from the intentional throttle-exhaustion test
         response = APIClient().post(
             "/api/auth/token/",
             {"username": self.owner.username, "password": "secret123"},
