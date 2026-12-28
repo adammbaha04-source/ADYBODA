@@ -117,6 +117,12 @@ class SecurityReviewTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["role"], "driver")
 
+    def test_configured_cache_can_store_and_retrieve_values(self):
+        key = "security-review-redis-cache-smoke-test"
+        cache.set(key, "connected", timeout=30)
+        self.assertEqual(cache.get(key), "connected")
+        cache.delete(key)
+
     def test_login_endpoint_throttles_repeated_attempts_from_same_ip(self):
         cache.clear()
         client = APIClient()
