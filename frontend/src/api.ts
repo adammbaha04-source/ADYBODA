@@ -320,6 +320,22 @@ export const cancelMaintenance = (id: number) =>
   request<MaintenanceSchedule>(`/maintenance/${id}/cancel/`, { method: "POST", body: JSON.stringify({}) });
 
 
+export interface MaintenanceNotification {
+  id: number; kind: "upcoming" | "due_today" | "overdue"; title: string; body: string;
+  created_at: string; read_at: string | null; maintenance_id: number;
+  vehicle_name: string; scheduled_date: string;
+}
+export const listMaintenanceNotifications = () =>
+  request<MaintenanceNotification[]>("/notifications/maintenance/");
+export const markMaintenanceNotificationRead = (id: number) =>
+  request<{ id: number; read_at: string }>(`/notifications/maintenance/${id}/read/`, { method: "POST", body: JSON.stringify({}) });
+export const getPushConfig = () =>
+  request<{ enabled: boolean; public_key: string }>("/push/config/");
+export const savePushSubscription = (subscription: PushSubscription) =>
+  request("/push/subscriptions/", { method: "POST", body: JSON.stringify(subscription.toJSON()) });
+
+
+
 export const listAssets = () => request<AssetRecord[]>("/assets/");
 export type AssetPayload = {
   vehicle?: number | null; name: string; category: AssetRecord["category"]; asset_code?: string;
