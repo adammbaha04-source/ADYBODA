@@ -72,6 +72,16 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
     getMe().then((p) => { setMe(p); applyAppearance(p); }).catch(() => { /* keep defaults if offline */ });
   }, []);
 
+  // Open the maintenance calendar when a push notification deep-links into the app.
+  useEffect(() => {
+    if (!me) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("maintenance") && canOpen(role, "maintenance")) {
+      setView("maintenance");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [me, role]);
+
   // If the open page is not allowed for this role, go back to Vehicles.
   useEffect(() => {
     if (me && !canOpen(role, view)) setView("vehicles");
