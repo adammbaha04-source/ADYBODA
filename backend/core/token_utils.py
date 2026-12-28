@@ -59,7 +59,6 @@ def issue_device_session(user, request):
 def refresh_device_session(raw_refresh_token):
     """Rotate both credentials atomically; a refresh token can be used only once."""
     from django.db import transaction
-    from django.utils.crypto import constant_time_compare
 
     digest = _digest(raw_refresh_token)
     with transaction.atomic():
