@@ -12,3 +12,4 @@ requests>=2.32
 PyJWT[crypto]>=2.10,<3
 
 pywebpush>=2.0.3,<3
+redis>=5.0,<7

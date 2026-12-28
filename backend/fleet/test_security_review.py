@@ -1,5 +1,6 @@
 from datetime import date
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
@@ -115,6 +116,16 @@ class SecurityReviewTests(TestCase):
         r = self.client_as(self.driver).get("/api/me/")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["role"], "driver")
+
+    def test_login_endpoint_throttles_repeated_attempts_from_same_ip(self):
+        cache.clear()
+        client = APIClient()
+        responses = [
+            client.post("/api/auth/token/", {"username": "unknown", "password": "wrong"}, format="json")
+            for _ in range(11)
+        ]
+        self.assertEqual(responses[0].status_code, 400)
+        self.assertEqual(responses[-1].status_code, 429)
 
     def test_ai_chart_has_throttle(self):
         from fleet.ai_chart_views import ChartView
