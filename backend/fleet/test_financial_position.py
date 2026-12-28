@@ -63,8 +63,9 @@ class FinancialPositionTests(APITestCase):
         self.assertEqual(response.data["current_liabilities"], 300000)
         self.assertEqual(response.data["unknown_maturity_liabilities"], 200000)
         self.assertEqual(response.data["total_liabilities"], 500000)
-        self.assertIsNone(response.data["current_ratio"])
-        self.assertIsNone(response.data["working_capital"])
+        self.assertEqual(response.data["current_assets"], 1000000)
+        self.assertEqual(response.data["current_ratio"], 3.33)
+        self.assertEqual(response.data["working_capital"], 700000)
         self.assertIsNotNone(response.data["owner_equity"])
         self.assertEqual(response.data["status"], "incomplete")
 
