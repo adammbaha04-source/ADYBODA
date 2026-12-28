@@ -171,8 +171,8 @@ class FinancialPositionSummaryView(APIView):
         total_assets = fixed_assets + cash
         equity = total_assets - total_liabilities if total_assets is not None else None
         current_assets = cash
-        current_ratio = round(current_assets / current, 2) if current_assets is not None and current > 0 and unknown_maturity == 0 else None
-        working_capital = current_assets - current if current_assets is not None and unknown_maturity == 0 else None
+        current_ratio = round(current_assets / current, 2) if current_assets is not None and current > 0 else None
+        working_capital = current_assets - current if current_assets is not None else None
         debt_to_asset = round(total_liabilities / total_assets * 100, 2) if total_assets is not None and total_assets > 0 else None
 
         limitations = []
@@ -184,7 +184,8 @@ class FinancialPositionSummaryView(APIView):
             limitations.append("Baadhi ya madeni hayana due date; yameonyeshwa tofauti.")
         limitations.extend([
             "Madeni ya madereva hayajajumuishwa kama mali; collectibility haijathibitishwa.",
-            "Current assets kwa sasa ni cash pekee; receivables nyingine hazijathibitishwa.",
+            "Current Assets zinajumuisha fedha zilizopo pekee; madeni yanayodaiwa na biashara hayajaongezwa kwa kuwa ukusanyaji wake haujathibitishwa.",
+            "Working Capital na Current Ratio hutumia madeni yenye tarehe ya kulipa inayojulikana ndani ya miezi 12; madeni yasiyo na tarehe hiyo yanaonyeshwa tofauti na hayajafichwa.",
             "Operating Cash Flow haiwezi kuhesabiwa kwa salio la fedha pekee.",
         ])
 

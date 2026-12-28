@@ -110,9 +110,10 @@ export default function FinancialPositionPage() {
           <article><span>Jumla ya mali</span><strong>{money(summary.total_assets)}</strong><small>Fedha + mali zilizosajiliwa</small></article>
           <article><span>Jumla ya madeni</span><strong>{money(summary.total_liabilities)}</strong><small>Personal Debts zilizobaki</small></article>
           <article><span>Mtaji wa mmiliki (Equity)</span><strong>{money(summary.owner_equity)}</strong><small>Mali pungufu madeni</small></article>
-          <article><span>Current liabilities</span><strong>{money(summary.current_liabilities)}</strong><small>Yanayodaiwa ndani ya miezi 12</small></article>
-          <article><span>Working Capital</span><strong>{money(summary.working_capital)}</strong><small>Current assets − current liabilities</small></article>
-          <article><span>Current Ratio</span><strong>{summary.current_ratio === null ? "Taarifa hazitoshi" : `${summary.current_ratio.toFixed(2)} : 1`}</strong><small>Current assets ÷ current liabilities</small></article>
+          <article><span>Current Assets</span><strong>{money(summary.current_assets)}</strong><small>Fedha zilizopo; mali za kudumu hazijajumuishwa</small></article>
+          <article><span>Current liabilities</span><strong>{money(summary.current_liabilities)}</strong><small>Madeni yenye muda wa kulipa ndani ya miezi 12</small></article>
+          <article><span>Working Capital</span><strong>{money(summary.working_capital)}</strong><small>Fedha zilizopo − madeni ya miezi 12</small></article>
+          <article><span>Current Ratio</span><strong>{summary.current_ratio === null ? "Hakuna deni la muda mfupi lililorekodiwa" : `${summary.current_ratio.toFixed(2)} : 1`}</strong><small>Current assets ÷ madeni yanayolipwa ndani ya miezi 12</small></article>
           <article><span>Debt-to-Asset Ratio</span><strong>{summary.debt_to_asset_ratio === null ? "Taarifa hazitoshi" : `${summary.debt_to_asset_ratio.toFixed(1)}%`}</strong><small>Madeni ÷ jumla ya mali</small></article>
         </div>
         <div className="fp-notice"><b>{summary.status === "complete" ? "Taarifa zimekamilika kwa vyanzo vilivyopo" : "Taarifa bado hazijakamilika"}</b>
