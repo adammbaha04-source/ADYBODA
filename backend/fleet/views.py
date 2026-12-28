@@ -4,6 +4,8 @@ from django.db.models import Q
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
@@ -44,7 +46,6 @@ from fleet.services import build_config, vehicle_debt, debt_summary, serialize_e
 MAX_AVATAR_CHARS = 200_000
 THEME_VALUES = {"light", "dark"}
 BG_VALUES = {"adybajaj", "ocean", "emerald", "sunset", "violet"}
-MIN_PASSWORD_LEN = 6
 # Picha za kawaida pekee. SVG inaweza kubeba script, kwa hiyo inakataliwa.
 _SAFE_IMAGE = re.compile(r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$")
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
@@ -582,9 +583,13 @@ class TeamViewSet(viewsets.ViewSet):
         ser = TeamMemberSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
-        if len(str(d.get("password", ""))) < MIN_PASSWORD_LEN:
-            return Response({"password": "Nenosiri lazima liwe na herufi 6 au zaidi."}, status=400)
-        if get_user_model().objects.filter(username=d["username"]).exists():
+        User = get_user_model()
+        candidate = User(username=d["username"])
+        try:
+            validate_password(d["password"], user=candidate)
+        except DjangoValidationError as exc:
+            return Response({"password": list(exc.messages)}, status=400)
+        if User.objects.filter(username=d["username"]).exists():
             return Response({"username": "Jina hili limeshatumika."}, status=400)
         mine = Vehicle.objects.filter(owner=request.user, id__in=d.get("vehicles", []))
         if d["role"] == "driver" and mine.count() > 1:
@@ -618,8 +623,10 @@ class TeamViewSet(viewsets.ViewSet):
         password_changed = False
         if d.get("password"):
             pw = str(d["password"])
-            if len(pw) < MIN_PASSWORD_LEN:
-                return Response({"password": "Nenosiri lazima liwe na herufi 6 au zaidi."}, status=400)
+            try:
+                validate_password(pw, user=user)
+            except DjangoValidationError as exc:
+                return Response({"password": list(exc.messages)}, status=400)
             user.set_password(pw)
             password_changed = True
         role = d.get("role", m.role)
