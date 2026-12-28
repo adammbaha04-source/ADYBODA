@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, isNetworkError, login, loginWithGoogle, registerOwner, completeBusinessSetup } from "./api";
 import GoogleSignInButton from "./GoogleSignInButton";
+import LoginTransportSlider from "./LoginTransportSlider";
 import "./login.css";
 
 function Icon({ children }: { children: ReactNode }) {
@@ -83,7 +84,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
 
   return (
     <div className="lg-page">
-      <header className="lg-hero"><div className="lg-brand-lockup"><img className="lg-brand-image" src="/usafiri360-logo.svg" alt="Usafiri360 — Usafiri wako, mapato yako" /></div></header>
+      <LoginTransportSlider />
       <main className="lg-card">
         <span className="lg-avatar" aria-hidden="true"><PersonIcon /></span>
         {step === "setup" ? (
