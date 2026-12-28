@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
-import { getMe, patchMe, type MeProfile } from "./api";
+import { getMe, patchMe, listDeviceSessions, revokeDeviceSession, logoutAllDevices, type MeProfile, type DeviceSessionInfo, clearToken } from "./api";
 import { BACKGROUND_LABELS, PALETTES, applyAppearance } from "./theme";
 
 const ACCENTS = ["#f97316", "#6366f1", "#0ea5e9", "#10b981", "#ec4899", "#8b5cf6", "#eab308"];
 
-export default function SettingsPage() {
+export default function SettingsPage({ onLogout }: { onLogout: () => void }) {
   const [me, setMe] = useState<MeProfile | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [devices, setDevices] = useState<DeviceSessionInfo[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(true);
+  const [deviceBusy, setDeviceBusy] = useState(false);
 
-  useEffect(() => { getMe().then(setMe).catch((e: Error) => setError(e.message)); }, []);
+  useEffect(() => {
+    getMe().then(setMe).catch((e: Error) => setError(e.message));
+    listDeviceSessions().then(setDevices).catch((e: Error) => setError(e.message)).finally(() => setDevicesLoading(false));
+  }, []);
 
   async function change(data: Partial<Pick<MeProfile, "theme" | "background" | "accent">>) {
     if (!me) return;
@@ -29,6 +35,33 @@ export default function SettingsPage() {
     <>
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
+
+      <section className="card">
+        <h3>Vifaa vilivyoingia</h3>
+        <p className="hint">Dhibiti vifaa vinavyotumia akaunti hii. Kutoa kifaa kimoja hakuathiri vingine.</p>
+        {devicesLoading ? <p className="hint">Inapakia vifaa...</p> : devices.length === 0 ? <p className="hint">Hakuna session nyingine iliyoorodheshwa.</p> : devices.map((device) => (
+          <div key={device.id} className="switch-row" style={{ gap: 12, alignItems: "center" }}>
+            <span>
+              <b>{device.device_name || "Kifaa"}</b>{device.current ? " (Kifaa hiki)" : ""}
+              <br /><small className="hint">Mara ya mwisho: {new Date(device.last_seen_at).toLocaleString()}</small>
+            </span>
+            <button type="button" disabled={deviceBusy || device.current} onClick={async () => {
+              if (!confirm("Unataka kutoa kifaa hiki kwenye akaunti?")) return;
+              setDeviceBusy(true);
+              try { await revokeDeviceSession(device.id); setDevices((rows) => rows.filter((x) => x.id !== device.id)); setNotice("Kifaa kimetolewa."); }
+              catch (e) { setError((e as Error).message); }
+              finally { setDeviceBusy(false); }
+            }}>Ondoa</button>
+          </div>
+        ))}
+        <button type="button" className="logout-btn" disabled={deviceBusy} onClick={async () => {
+          if (!confirm("Hii itatoa vifaa VYOTE, pamoja na hiki unachotumia sasa. Unaendelea?")) return;
+          setDeviceBusy(true);
+          try { await logoutAllDevices(); clearToken(); onLogout(); }
+          catch (e) { setError((e as Error).message); }
+          finally { setDeviceBusy(false); }
+        }}>Toka kwenye vifaa vyote</button>
+      </section>
 
       <section className="card">
         <h3>Muonekano</h3>

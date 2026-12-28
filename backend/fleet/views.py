@@ -20,7 +20,7 @@ from rest_framework.serializers import ValidationError
 from rest_framework.views import APIView
 
 from core.throttles import LoginThrottle, RegisterThrottle
-from core.token_utils import issue_auth_token
+from core.token_utils import issue_device_session
 from fleet.access import ScopedPermission, vehicles_for, role_of, membership_of
 from fleet.engine import plan_month, months_between
 from fleet.fees import makato_fee
@@ -28,7 +28,7 @@ from fleet.models import (
     Vehicle, WeekSetting, DriverPeriod, Return, LostDays, ManualLedgerEntry,
     PaymentRecord, ServiceRecord, TyreRecord, InsuranceRecord, PersonalExpense,
     Membership, UserProfile, Challenge, BudgetPlan, GoogleIdentity,
-    DowntimeEvent, DriverReliabilityEvent, KPISetting, AssetRecord,
+    DowntimeEvent, DriverReliabilityEvent, KPISetting, AssetRecord, DeviceSession,
 )
 from fleet.personal_debts import PersonalDebt, DebtPayment
 from fleet.reports import build_report, build_budget_actuals
@@ -642,6 +642,7 @@ class TeamViewSet(viewsets.ViewSet):
         user.save()
         if password_changed:
             Token.objects.filter(user=user).delete()
+            DeviceSession.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=timezone.now())
         m.role = role
         if "phone" in d:
             m.phone = str(d.get("phone") or "")[:20]
@@ -654,11 +655,16 @@ class TeamViewSet(viewsets.ViewSet):
 # ---------------------------------------------------------------- profile and auth
 
 class LogoutView(APIView):
-    """Futa token ya sasa. Inatoa logout kwenye vifaa vyote vya mtumiaji huyo."""
+    """Logout ya session ya kifaa hiki; legacy shared tokens hutolewa kwa muda wa mpito."""
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        Token.objects.filter(user=request.user).delete()
+        session = request.auth if isinstance(request.auth, DeviceSession) else None
+        if session is not None:
+            session.revoked_at = timezone.now()
+            session.save(update_fields=["revoked_at"])
+        else:
+            Token.objects.filter(user=request.user).delete()
         return Response(status=204)
 
 
@@ -817,10 +823,10 @@ def register_owner(request):
                 phone=phone,
                 onboarding_complete=True,
             )
-            token = issue_auth_token(user)
+            credentials = issue_device_session(user, request)
     except IntegrityError:
         return Response({"detail": "Username hii tayari imetumika. Chagua nyingine."}, status=409)
-    return Response({"token": token.key, "username": user.username, "needs_onboarding": False}, status=201)
+    return Response({**credentials, "username": user.username, "needs_onboarding": False}, status=201)
 
 
 
@@ -858,8 +864,8 @@ def google_owner_auth(request):
     if identity:
         if Membership.objects.filter(user=identity.user).exists():
             return Response({"detail": "Google Sign-In inaruhusiwa kwa Owner pekee."}, status=403)
-        token = issue_auth_token(identity.user)
-        return Response({"token": token.key, "username": identity.user.username})
+        credentials = issue_device_session(identity.user, request)
+        return Response({**credentials, "username": identity.user.username})
 
     User = get_user_model()
     if User.objects.filter(username__iexact=email).exists() or User.objects.filter(email__iexact=email).exists():
@@ -876,13 +882,13 @@ def google_owner_auth(request):
                 user.save(update_fields=["first_name"])
             UserProfile.objects.create(user=user, full_name=full_name, onboarding_complete=False)
             GoogleIdentity.objects.create(user=user, google_sub=google_sub, email=email)
-            token = issue_auth_token(user)
+            credentials = issue_device_session(user, request)
     except IntegrityError:
         return Response(
             {"detail": "Akaunti hii imeundwa tayari au email imetumika. Jaribu kuingia tena."},
             status=409,
         )
-    return Response({"token": token.key, "username": user.username, "needs_onboarding": True}, status=201)
+    return Response({**credentials, "username": user.username, "needs_onboarding": True}, status=201)
 
 
 

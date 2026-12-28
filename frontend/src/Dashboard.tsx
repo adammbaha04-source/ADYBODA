@@ -260,7 +260,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         {view === "users" && <UsersPage vehicles={vehicles} />}
         {view === "tools" && <FleetTools vehicles={vehicles} />}
         {view === "profile" && <ProfilePage onChanged={(p) => applyAppearance(p)} />}
-        {view === "settings" && <SettingsPage />}
+        {view === "settings" && <SettingsPage onLogout={onLogout} />}
       </div>
     </div>
   );
