@@ -1,3 +1,4 @@
+import hashlib
 from datetime import date, timedelta
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -6,7 +7,7 @@ from django.utils import timezone
 from unittest.mock import patch
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
-from fleet.models import Vehicle, Membership, DriverPeriod, AuthTokenExpiry
+from fleet.models import Vehicle, Membership, DriverPeriod, AuthTokenExpiry, DeviceSession
 
 
 class SecurityReviewTests(TestCase):
@@ -149,11 +150,78 @@ class SecurityReviewTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 200)
-        token = Token.objects.get(user=self.owner)
-        expiry = AuthTokenExpiry.objects.get(token=token)
-        remaining = expiry.expires_at - timezone.now()
+        session = DeviceSession.objects.get(user=self.owner)
+        remaining = session.expires_at - timezone.now()
         self.assertGreater(remaining.total_seconds(), 29 * 24 * 60 * 60)
         self.assertLessEqual(remaining.total_seconds(), 30 * 24 * 60 * 60)
+        self.assertTrue(response.json().get("refresh_token"))
+
+
+    def test_refresh_rotates_access_and_refresh_tokens(self):
+        response = APIClient().post(
+            "/api/auth/token/", {"username": self.owner.username, "password": "secret123"},
+            format="json", HTTP_X_DEVICE_ID="phone-a",
+        )
+        self.assertEqual(response.status_code, 200)
+        old = response.json()
+        refreshed = APIClient().post(
+            "/api/auth/refresh/", {"refresh_token": old["refresh_token"]}, format="json",
+            HTTP_X_DEVICE_ID="phone-a",
+        )
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertNotEqual(old["token"], refreshed.json()["token"])
+        reused = APIClient().post(
+            "/api/auth/refresh/", {"refresh_token": old["refresh_token"]}, format="json",
+        )
+        self.assertEqual(reused.status_code, 401)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {old['token']}")
+        self.assertEqual(client.get("/api/me/").status_code, 401)
+
+    def test_logout_revokes_only_current_device_session(self):
+        a = APIClient().post(
+            "/api/auth/token/", {"username": self.owner.username, "password": "secret123"},
+            format="json", HTTP_X_DEVICE_ID="phone-a",
+        ).json()
+        b = APIClient().post(
+            "/api/auth/token/", {"username": self.owner.username, "password": "secret123"},
+            format="json", HTTP_X_DEVICE_ID="phone-b",
+        ).json()
+        client_a = APIClient()
+        client_a.credentials(HTTP_AUTHORIZATION=f"Token {a['token']}")
+        self.assertEqual(client_a.post("/api/auth/logout/").status_code, 204)
+        self.assertEqual(client_a.get("/api/me/").status_code, 401)
+        client_b = APIClient()
+        client_b.credentials(HTTP_AUTHORIZATION=f"Token {b['token']}")
+        self.assertEqual(client_b.get("/api/me/").status_code, 200)
+
+    def test_logout_all_revokes_every_device_session(self):
+        a = APIClient().post(
+            "/api/auth/token/", {"username": self.owner.username, "password": "secret123"},
+            format="json", HTTP_X_DEVICE_ID="phone-a",
+        ).json()
+        b = APIClient().post(
+            "/api/auth/token/", {"username": self.owner.username, "password": "secret123"},
+            format="json", HTTP_X_DEVICE_ID="phone-b",
+        ).json()
+        client_a = APIClient()
+        client_a.credentials(HTTP_AUTHORIZATION=f"Token {a['token']}")
+        self.assertEqual(client_a.post("/api/auth/logout-all/").status_code, 204)
+        for credential in (a["token"], b["token"]):
+            client = APIClient()
+            client.credentials(HTTP_AUTHORIZATION=f"Token {credential}")
+            self.assertEqual(client.get("/api/me/").status_code, 401)
+
+    def test_legacy_token_can_upgrade_without_being_revoked(self):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {self.tok[self.driver].key}")
+        upgraded = client.post("/api/auth/upgrade/", {}, format="json", HTTP_X_DEVICE_ID="legacy-phone")
+        self.assertEqual(upgraded.status_code, 200)
+        self.assertTrue(upgraded.json().get("refresh_token"))
+        self.assertTrue(Token.objects.filter(pk=self.tok[self.driver].pk).exists())
+        new_client = APIClient()
+        new_client.credentials(HTTP_AUTHORIZATION=f"Token {upgraded.json()['token']}")
+        self.assertEqual(new_client.get("/api/me/").status_code, 200)
 
     def test_expired_token_is_rejected_and_revoked(self):
         token = self.tok[self.driver]
@@ -181,8 +249,8 @@ class SecurityReviewTests(TestCase):
         )
         self.assertEqual(response.status_code, 201)
         user = get_user_model().objects.get(username="newowner")
-        token = Token.objects.get(user=user)
-        self.assertTrue(AuthTokenExpiry.objects.filter(token=token, expires_at__gt=timezone.now()).exists())
+        session = DeviceSession.objects.get(user=user)
+        self.assertGreater(session.expires_at, timezone.now())
 
     @override_settings(GOOGLE_CLIENT_ID="test-google-client")
     @patch("fleet.views.verify_google_id_token")
@@ -200,15 +268,16 @@ class SecurityReviewTests(TestCase):
         )
         self.assertEqual(response.status_code, 201)
         user = get_user_model().objects.get(username="google-owner@example.com")
-        token = Token.objects.get(user=user)
-        self.assertTrue(AuthTokenExpiry.objects.filter(token=token, expires_at__gt=timezone.now()).exists())
+        session = DeviceSession.objects.get(user=user)
+        self.assertGreater(session.expires_at, timezone.now())
 
-        # Returning Google Owner must refresh the same shared token's 30-day window.
+        # A returning Google Owner receives a separate device session.
         again = APIClient().post(
             "/api/auth/google/",
             {"id_token": "mock-google-credential"},
             format="json",
+            HTTP_X_DEVICE_ID="google-second-device",
         )
         self.assertEqual(again.status_code, 200)
-        self.assertEqual(again.json()["token"], token.key)
-        self.assertTrue(AuthTokenExpiry.objects.get(token=token).expires_at > timezone.now())
+        self.assertNotEqual(again.json()["token"], response.json()["token"])
+        self.assertEqual(DeviceSession.objects.filter(user=user, revoked_at__isnull=True).count(), 2)
