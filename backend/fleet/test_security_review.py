@@ -201,3 +201,13 @@ class SecurityReviewTests(TestCase):
         user = get_user_model().objects.get(username="google-owner@example.com")
         token = Token.objects.get(user=user)
         self.assertTrue(AuthTokenExpiry.objects.filter(token=token, expires_at__gt=timezone.now()).exists())
+
+        # Returning Google Owner must refresh the same shared token's 30-day window.
+        again = APIClient().post(
+            "/api/auth/google/",
+            {"id_token": "mock-google-credential"},
+            format="json",
+        )
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.json()["token"], token.key)
+        self.assertTrue(AuthTokenExpiry.objects.get(token=token).expires_at > timezone.now())
