@@ -123,7 +123,7 @@ CORS_ALLOWED_ORIGINS = [
 ] + [o.strip() for o in os.environ.get('CORS_EXTRA_ORIGINS', '').split(',') if o.strip()]
 CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://[a-z0-9-]+\.adyboda\.pages\.dev$"]
 CORS_ALLOW_CREDENTIALS = False
-CORS_ALLOW_HEADERS = list(default_headers) + ["cache-control"]
+CORS_ALLOW_HEADERS = list(default_headers) + ["cache-control", "x-device-id", "x-device-name"]
 
 CSRF_TRUSTED_ORIGINS = [
     "https://adybajaj-api.onrender.com",
