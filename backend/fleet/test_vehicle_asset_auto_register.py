@@ -53,6 +53,23 @@ class VehicleAssetAutoRegisterTests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Vehicle.objects.filter(owner=self.owner).exists())
 
+
+    def test_profit_funded_vehicle_records_invested_profit_amount(self):
+        response = self.client.post("/api/vehicles/", self.payload(
+            capital_source="profit", profit_invested_amount=5000000,
+        ), format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        vehicle = Vehicle.objects.get(owner=self.owner, name="MC 123 ABC")
+        self.assertEqual(vehicle.capital_source, "profit")
+        self.assertEqual(vehicle.profit_invested_amount, 5000000)
+
+    def test_profit_investment_cannot_exceed_vehicle_purchase_price(self):
+        response = self.client.post("/api/vehicles/", self.payload(
+            capital_source="profit", profit_invested_amount=9000000,
+        ), format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Vehicle.objects.filter(owner=self.owner).exists())
+
     def test_legacy_vehicle_without_asset_payload_remains_supported(self):
         response = self.client.post("/api/vehicles/", {
             "name": "MC 999 XYZ", "vehicle_type": "Bajaj",
