@@ -161,7 +161,6 @@ const INFLIGHT = new Map<string, Promise<unknown>>();
 export function clearApiCache(): void { GET_CACHE.clear(); INFLIGHT.clear(); }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const method = (init.method || "GET").toUpperCase();
   if (method !== "GET") {
     try { return await requestRaw<T>(path, init); }
     finally { clearApiCache(); }
