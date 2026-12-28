@@ -35,6 +35,10 @@ def issue_device_session(user, request):
         device_id = secrets.token_urlsafe(18)
     device_name = (request.headers.get("X-Device-Name") or "Kifaa hiki").strip()[:120]
     now = timezone.now()
+    # A fresh login from the same browser replaces its previous active session.
+    DeviceSession.objects.filter(
+        user=user, device_id=device_id, revoked_at__isnull=True
+    ).update(revoked_at=now)
     session = DeviceSession.objects.create(
         user=user,
         device_id=device_id,
