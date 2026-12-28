@@ -157,7 +157,7 @@ else:
 REST_FRAMEWORK = {
     # Token pekee: bila cookies hakuna mlango wa CSRF kwenye API.
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "core.authentication.ExpiringTokenAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": None,

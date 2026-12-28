@@ -20,6 +20,7 @@ from rest_framework.serializers import ValidationError
 from rest_framework.views import APIView
 
 from core.throttles import LoginThrottle, RegisterThrottle
+from core.token_utils import issue_auth_token
 from fleet.access import ScopedPermission, vehicles_for, role_of, membership_of
 from fleet.engine import plan_month, months_between
 from fleet.fees import makato_fee
@@ -816,7 +817,7 @@ def register_owner(request):
                 phone=phone,
                 onboarding_complete=True,
             )
-            token, _ = Token.objects.get_or_create(user=user)
+            token = issue_auth_token(user)
     except IntegrityError:
         return Response({"detail": "Username hii tayari imetumika. Chagua nyingine."}, status=409)
     return Response({"token": token.key, "username": user.username, "needs_onboarding": False}, status=201)
@@ -857,7 +858,7 @@ def google_owner_auth(request):
     if identity:
         if Membership.objects.filter(user=identity.user).exists():
             return Response({"detail": "Google Sign-In inaruhusiwa kwa Owner pekee."}, status=403)
-        token, _ = Token.objects.get_or_create(user=identity.user)
+        token = issue_auth_token(identity.user)
         return Response({"token": token.key, "username": identity.user.username})
 
     User = get_user_model()
@@ -875,7 +876,7 @@ def google_owner_auth(request):
                 user.save(update_fields=["first_name"])
             UserProfile.objects.create(user=user, full_name=full_name, onboarding_complete=False)
             GoogleIdentity.objects.create(user=user, google_sub=google_sub, email=email)
-            token, _ = Token.objects.get_or_create(user=user)
+            token = issue_auth_token(user)
     except IntegrityError:
         return Response(
             {"detail": "Akaunti hii imeundwa tayari au email imetumika. Jaribu kuingia tena."},

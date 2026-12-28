@@ -1,10 +1,12 @@
-from datetime import date
+from datetime import date, timedelta
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from unittest.mock import patch
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
-from fleet.models import Vehicle, Membership, DriverPeriod
+from fleet.models import Vehicle, Membership, DriverPeriod, AuthTokenExpiry
 
 
 class SecurityReviewTests(TestCase):
@@ -137,3 +139,76 @@ class SecurityReviewTests(TestCase):
         from fleet.ai_chart_views import ChartView
         from fleet.ai_views import AiThrottle
         self.assertIn(AiThrottle, ChartView.throttle_classes)
+
+
+    def test_password_login_issues_token_with_30_day_expiry(self):
+        cache.clear()  # isolate this login from the intentional throttle-exhaustion test
+        response = APIClient().post(
+            "/api/auth/token/",
+            {"username": self.owner.username, "password": "secret123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        token = Token.objects.get(user=self.owner)
+        expiry = AuthTokenExpiry.objects.get(token=token)
+        remaining = expiry.expires_at - timezone.now()
+        self.assertGreater(remaining.total_seconds(), 29 * 24 * 60 * 60)
+        self.assertLessEqual(remaining.total_seconds(), 30 * 24 * 60 * 60)
+
+    def test_expired_token_is_rejected_and_revoked(self):
+        token = self.tok[self.driver]
+        AuthTokenExpiry.objects.create(token=token, expires_at=timezone.now() - timedelta(seconds=1))
+        response = self.client_as(self.driver).get("/api/me/")
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(Token.objects.filter(pk=token.pk).exists())
+
+    def test_legacy_token_without_expiry_remains_valid(self):
+        self.assertFalse(AuthTokenExpiry.objects.filter(token=self.tok[self.driver]).exists())
+        response = self.client_as(self.driver).get("/api/me/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_owner_registration_issues_expiring_token(self):
+        response = APIClient().post(
+            "/api/auth/register/",
+            {
+                "full_name": "New Owner",
+                "business_name": "New Business",
+                "phone": "0712345678",
+                "username": "newowner",
+                "password": "N3w!OwnerPass2026",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        user = get_user_model().objects.get(username="newowner")
+        token = Token.objects.get(user=user)
+        self.assertTrue(AuthTokenExpiry.objects.filter(token=token, expires_at__gt=timezone.now()).exists())
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client")
+    @patch("fleet.views.verify_google_id_token")
+    def test_google_owner_registration_issues_expiring_token(self, verify_google):
+        verify_google.return_value = {
+            "email": "google-owner@example.com",
+            "sub": "google-subject-123",
+            "name": "Google Owner",
+            "email_verified": True,
+        }
+        response = APIClient().post(
+            "/api/auth/google/",
+            {"id_token": "mock-google-credential"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        user = get_user_model().objects.get(username="google-owner@example.com")
+        token = Token.objects.get(user=user)
+        self.assertTrue(AuthTokenExpiry.objects.filter(token=token, expires_at__gt=timezone.now()).exists())
+
+        # Returning Google Owner must refresh the same shared token's 30-day window.
+        again = APIClient().post(
+            "/api/auth/google/",
+            {"id_token": "mock-google-credential"},
+            format="json",
+        )
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.json()["token"], token.key)
+        self.assertTrue(AuthTokenExpiry.objects.get(token=token).expires_at > timezone.now())

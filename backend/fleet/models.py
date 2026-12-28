@@ -430,6 +430,12 @@ class GoogleIdentity(models.Model):
         return f"Google identity for {self.user.username}"
 
 
+class AuthTokenExpiry(models.Model):
+    """Expiry metadata for newly issued DRF tokens; missing rows identify legacy tokens."""
+    token = models.OneToOneField("authtoken.Token", on_delete=models.CASCADE, primary_key=True, related_name="expiry")
+    expires_at = models.DateTimeField(db_index=True)
+
+
 # Phase 2C: point-in-time business cash balance.
 from fleet.financial_position import FinancialPositionSnapshot  # noqa: E402, F401
 
