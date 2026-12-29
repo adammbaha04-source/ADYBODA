@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError, isNetworkError, login, loginWithGoogle, registerOwner, completeBusinessSetup } from "./api";
 import GoogleSignInButton from "./GoogleSignInButton";
 import LoginTransportSlider from "./LoginTransportSlider";
+import { fileToAvatar } from "./theme";
 import "./login.css";
 
 function Icon({ children }: { children: ReactNode }) {
@@ -41,6 +42,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [business, setBusiness] = useState("");
+  const [businessLogo, setBusinessLogo] = useState("");
   const [phone, setPhone] = useState("");
   const [rUsername, setRUsername] = useState("");
   const [rPassword, setRPassword] = useState("");
@@ -68,7 +70,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
     if (rPassword !== rConfirm) { setError("Password na Confirm Password hazifanani."); return; }
     setBusy(true); setError("");
     try {
-      await registerOwner({ full_name: fullName.trim(), business_name: business.trim(), phone: phone.trim(), username: rUsername.trim(), password: rPassword });
+      await registerOwner({ full_name: fullName.trim(), business_name: business.trim(), phone: phone.trim(), username: rUsername.trim(), password: rPassword, business_logo: businessLogo });
       onDone();
     } catch (err) { setError(loginErrorMessage(err) || "Usajili haukukamilika."); }
     finally { setBusy(false); }
@@ -76,7 +78,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
   async function doBusinessSetup(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
     try {
-      await completeBusinessSetup({ business_name: business.trim(), phone: phone.trim() });
+      await completeBusinessSetup({ business_name: business.trim(), phone: phone.trim(), business_logo: businessLogo });
       onDone();
     } catch (err) { setError(loginErrorMessage(err) || "Taarifa za biashara hazijahifadhiwa."); }
     finally { setBusy(false); }
@@ -94,6 +96,9 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
             <form onSubmit={doBusinessSetup} className="lg-form">
               <p className="lg-note">Hatua hii ni tofauti na kufungua akaunti. Taarifa zako zitahifadhiwa kwenye wasifu wa biashara yako.</p>
               <label className="lg-field"><span className="lg-input"><UserIcon /><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Jina la biashara" aria-label="Jina la biashara" autoComplete="organization" required /></span></label>
+              <label className="lg-field"><span className="lg-input"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Logo ya biashara (hiari)" onChange={async (e) => { const f=e.target.files?.[0]; e.target.value=""; if(f){ try { setBusinessLogo(await fileToAvatar(f)); } catch(err){ setError((err as Error).message); } } }} /></span></label>
+              {businessLogo && <img src={businessLogo} alt="Logo ya biashara" style={{maxWidth:88,maxHeight:64,objectFit:"contain"}} />}
+
               <label className="lg-field"><span className="lg-input"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Namba ya simu ya biashara" aria-label="Namba ya simu ya biashara" inputMode="tel" autoComplete="tel" required /></span></label>
               {error && <p className="lg-error" role="alert">{error}</p>}
               <button type="submit" className="lg-submit" disabled={busy}><span>{busy ? "Inahifadhi..." : "Hifadhi na Endelea"}</span>{!busy && <ArrowRight />}</button>
