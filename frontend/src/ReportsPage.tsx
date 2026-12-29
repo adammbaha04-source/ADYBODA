@@ -477,7 +477,7 @@ export default function ReportsPage({
                 <rect x="21" y="22" width="10" height="24" rx="2" fill="#fff" />
                 <rect x="36" y="12" width="10" height="34" rx="2" fill="#fff" />
                 <path d="M6 22 L20 12 L28 16 L44 4" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              </svg>}
               <div>
                 <div className="v2-banner-title">{data.business_name}</div>
                 <div className="v2-banner-period">{title}</div>
