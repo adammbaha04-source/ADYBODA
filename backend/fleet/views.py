@@ -743,10 +743,15 @@ class TeamViewSet(viewsets.ViewSet):
         user.save(update_fields=["is_active"])
         if m.role == "driver":
             today = timezone.localdate()
-            for period in DriverPeriod.objects.filter(membership=m, to_date__isnull=True):
-                if period.from_date <= today:
+            # Link legacy open periods to the account being archived before closing them.
+            for vehicle in m.vehicles.all():
+                period = DriverPeriod.objects.filter(
+                    vehicle=vehicle, to_date__isnull=True
+                ).order_by("-from_date").first()
+                if period and period.from_date <= today and period.membership_id in (None, m.id):
+                    period.membership = m
                     period.to_date = today
-                    period.save(update_fields=["to_date"])
+                    period.save(update_fields=["membership", "to_date"])
         Token.objects.filter(user=user).delete()
         DeviceSession.objects.filter(user=user).delete()
         return Response(status=204)
