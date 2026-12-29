@@ -165,12 +165,13 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ],
-    # 'login' inatumika na LoginThrottle (core/throttles.py), 'register' na RegisterThrottle.
+    # 'login' hutumika kwa IP; 'login_account' kwa username; 'register' kwa IP.
     # 'ai' inatumika na AiThrottle (fleet/ai_views.py), kwa /api/ai/insights/ na /api/ai/chart/.
     "DEFAULT_THROTTLE_RATES": {
         "anon": "30/min",
         "user": "600/min",
         "login": "10/min",
+        "login_account": "10/min",
         "register": "5/hour",
         "ai": "10/hour",
         "incident_ai": "3/hour",
