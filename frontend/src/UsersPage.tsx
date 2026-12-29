@@ -206,7 +206,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
   const drivers = team.filter((m) => m.role === "driver").length;
   const assignedDriverVehicleIds = new Set(team.filter((m) => m.role === "driver").flatMap((m) => m.vehicles.map((v) => v.id)));
   const availableVehicles = role === "driver" ? vehicles.filter((v) => !assignedDriverVehicleIds.has(v.id)) : vehicles;
-  const managerAccounts = team.filter((m) => m.role === "manager");
+  const managerAccounts = team.filter((m) => m.role === "manager" && Boolean(m.full_name && m.identity_number));
 
   // Search looks at name, phone and vehicle names.
   const q = search.trim().toLowerCase();
@@ -256,7 +256,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
               <div className="password-field"><input type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} /><button type="button" className="password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showConfirmPassword ? "🙈" : "👁️"}</button></div>
             </label>
             <label>Simu
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0712345678" required={role === "driver"} />
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0712345678" required />
             </label>
             <label>Role
               <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); setManagerProfileId(""); }}>
