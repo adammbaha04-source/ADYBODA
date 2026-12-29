@@ -68,13 +68,18 @@ class VehicleSerializer(serializers.ModelSerializer):
     def get_driver_account(self, obj):
         """Profile ya dereva aliyesajiliwa kwenye gari hili (jina, simu, picha). None kama hakuna."""
         from fleet.models import Membership, UserProfile
-        m = Membership.objects.filter(role="driver", is_active=True, vehicles=obj).select_related("user").first()
+        m = Membership.objects.filter(role="driver", is_active=True, vehicles=obj).select_related("user", "manager_profile").first()
         if m is None:
             return None
         p = UserProfile.objects.filter(user=m.user).first()
+        manager_name = ""
+        if m.manager_profile_id:
+            manager_name = " ".join(
+                x for x in (m.manager_profile.first_name, m.manager_profile.middle_name, m.manager_profile.last_name) if x
+            ).strip()
         return {
             "username": m.user.username,
-            "full_name": (p.full_name if p and p.full_name else "") or m.user.first_name,
+            "full_name": manager_name or (p.full_name if p and p.full_name else "") or m.user.first_name,
             "phone": (p.phone if p and p.phone else "") or m.phone,
             "avatar": p.avatar if p and p.avatar else "",
         }
