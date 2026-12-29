@@ -40,7 +40,7 @@ from fleet.serializers import (
     TeamMemberSerializer, ChallengeSerializer, DowntimeEventSerializer,
     DriverReliabilityEventSerializer, KPISettingSerializer, AssetRecordSerializer,
 )
-from fleet.services import build_config, vehicle_debt, debt_summary, serialize_entries
+from fleet.services import build_config, vehicle_debt, debt_summary, serialize_entries, driver_period_balances
 
 
 # ---------------------------------------------------------------- helpers
@@ -631,6 +631,50 @@ class ReportView(APIView):
 
 
 # ---------------------------------------------------------------- team
+
+class FormerDriversView(APIView):
+    """Owner-only archive of ended driver work periods and their independent debt balances."""
+    permission_classes = [ScopedPermission]
+
+    def get(self, request):
+        _require_owner(request)
+        periods = DriverPeriod.objects.filter(
+            vehicle__owner=request.user, to_date__isnull=False
+        ).select_related("vehicle", "membership").order_by("-to_date", "-id")
+        balances = {}
+        payload = []
+        for period in periods:
+            if period.vehicle_id not in balances:
+                balances[period.vehicle_id] = driver_period_balances(
+                    period.vehicle, timezone.localdate().strftime("%Y-%m")
+                )
+            summary = balances[period.vehicle_id].get(period.id, {
+                "balance": 0, "debt_added": 0, "payments": 0, "entries": []
+            })
+            payload.append({
+                "id": period.id,
+                "driver_name": period.driver_name,
+                "phone": period.phone,
+                "vehicle_id": period.vehicle_id,
+                "vehicle_name": period.vehicle.name,
+                "from_date": period.from_date,
+                "to_date": period.to_date,
+                "reason": period.reason,
+                "balance": summary["balance"],
+                "debt_added": summary["debt_added"],
+                "payments": summary["payments"],
+                "income": list(period.returns.order_by("day").values(
+                    "id", "day", "amount", "is_excess", "record_month", "week_number"
+                )),
+                "manual_debts": list(period.manual_entries.order_by("day").values(
+                    "id", "kind", "day", "amount", "note"
+                )),
+                "debt_payments": list(period.payment_records.filter(
+                    payment_type="debt_payment"
+                ).order_by("day").values("id", "day", "amount", "note")),
+            })
+        return Response(payload)
+
 
 class TeamViewSet(viewsets.ViewSet):
     """Owner registers, lists and removes managers and drivers. Staff cannot use this."""
