@@ -68,7 +68,7 @@ class VehicleSerializer(serializers.ModelSerializer):
     def get_driver_account(self, obj):
         """Profile ya dereva aliyesajiliwa kwenye gari hili (jina, simu, picha). None kama hakuna."""
         from fleet.models import Membership, UserProfile
-        m = Membership.objects.filter(role="driver", vehicles=obj).select_related("user").first()
+        m = Membership.objects.filter(role="driver", is_active=True, vehicles=obj).select_related("user").first()
         if m is None:
             return None
         p = UserProfile.objects.filter(user=m.user).first()
