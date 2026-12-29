@@ -10,14 +10,14 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.throttles import LoginThrottle
+from core.throttles import AccountLoginThrottle, LoginThrottle
 from core.token_utils import issue_device_session, refresh_device_session
 from fleet.models import DeviceSession
 
 
 class LoginView(ObtainAuthToken):
     """Kuingia kwa session ya kifaa yenye access token ya siku 30."""
-    throttle_classes = [LoginThrottle]
+    throttle_classes = [LoginThrottle, AccountLoginThrottle]
 
     def post(self, request, *args, **kwargs):
         serializer = self.serializer_class(data=request.data, context={"request": request})
