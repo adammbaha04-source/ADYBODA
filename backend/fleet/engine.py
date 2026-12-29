@@ -79,7 +79,8 @@ class DebtEntry:
     week_target: Optional[int] = None    # week rows: the target used for this week
     period_end: Optional[date] = None    # week rows: last day of the week (typed or automatic)
     week_days: Optional[int] = None      # week rows: working days used this week
-    week_loss: Optional[int] = None      # week rows: system main target minus target used (not debt)
+    week_loss: Optional[int] = None
+    driver_period_id: Optional[int] = None      # week rows: system main target minus target used (not debt)
 
 
 def _in_week(r, m, w):
