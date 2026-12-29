@@ -1,3 +1,5 @@
+import logging
+
 from django.http import HttpResponse
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -7,6 +9,8 @@ from fleet.access import role_of
 from fleet.engine import months_between
 from fleet.pdf_report import build_pdf
 from fleet.reports import build_report
+
+log = logging.getLogger(__name__)
 
 
 class ReportPdfView(APIView):
@@ -25,7 +29,13 @@ class ReportPdfView(APIView):
         vid = request.query_params.get("vehicle")
         vehicle_id = int(vid) if vid and vid.isdigit() else None
         data = build_report(request.user, start, end, vehicle_id)
-        pdf = build_pdf(data)
+        try:
+            pdf = build_pdf(data)
+        except Exception:
+            # Keep internal exception details in server logs; never expose them to clients.
+            log.exception("PDF report generation failed for owner_id=%s, period=%s..%s, vehicle_id=%s",
+                          request.user.pk, start, end, vehicle_id)
+            return Response({"detail": "Imeshindikana kutengeneza PDF ya ripoti. Jaribu tena baadaye."}, status=500)
         name = f"ripoti_{start}_{end}.pdf"
         resp = HttpResponse(pdf, content_type="application/pdf")
         resp["Content-Disposition"] = f'attachment; filename="{name}"'

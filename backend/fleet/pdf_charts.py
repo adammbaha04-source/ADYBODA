@@ -6,6 +6,7 @@ The report shows the same three graphs as the Grafu tab:
   3. Target vs income bar chart
 """
 import math
+from xml.sax.saxutils import escape
 
 from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.charts.legends import Legend
@@ -191,7 +192,7 @@ def _items_table(items, width, S):
     total = sum(it["amount"] for it in items)
     rows = [["Aina", "Maelezo", "Kiasi", "%"]]
     for it in items:
-        rows.append([Paragraph(it["category"], S["note"]), Paragraph(it["description"], S["note"]),
+        rows.append([Paragraph(escape(str(it.get("category") or "")), S["note"]), Paragraph(escape(str(it.get("description") or "")), S["note"]),
                      _tsh(it["amount"]), f"{it['pct']:.1f}%"])
     rows.append(["JUMLA", "", _tsh(total), "100%"])
     t = Table(rows, colWidths=[width * 0.20, width * 0.48, width * 0.20, width * 0.12], repeatRows=1)

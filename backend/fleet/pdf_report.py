@@ -51,6 +51,11 @@ S = {
 }
 
 
+def _safe_text(value) -> str:
+    """Escape user-controlled text before passing it to ReportLab Paragraph."""
+    return escape(str(value if value is not None else ""))
+
+
 def tsh(n) -> str:
     return f"TSh {round(n or 0):,}"
 
@@ -229,7 +234,7 @@ def build_pdf(report: dict) -> bytes:
              Paragraph("PERCENTAGE", S["head"]), Paragraph("SHARE", S["head"])]]
     for name, amt in exp_rows:
         p = pct(amt, exp_total)
-        rows.append([Paragraph(name, S["cell"]), Paragraph(tsh(amt), S["cellr"]),
+        rows.append([Paragraph(_safe_text(name), S["cell"]), Paragraph(tsh(amt), S["cellr"]),
                      Paragraph(f"{p:.1f}%", S["cellr"]), bar(120, p, INDIGO, 5)])
     rows.append([Paragraph("<b>TOTAL</b>", S["cell"]), Paragraph(f"<b>{tsh(exp_total)}</b>", S["cellr"]),
                  Paragraph("<b>100.0%</b>", S["cellr"]), ""])
@@ -263,7 +268,7 @@ def build_pdf(report: dict) -> bytes:
         sums["wt"] += v["weekly_target"]; sums["tg"] += v["target"]; sums["inc"] += v["collected"]
         sums["lost_d"] += v["lost_days"]; sums["lost_a"] += v["lost_amount"]; sums["debt"] += v["new_debt"]
         sums["exc"] += v["excess"]; sums["run"] += v["outstanding"]; sums["pay"] += v["debt_payments"]
-        base = [Paragraph(f"<b>{v['name']}</b>", S["cell"]), Paragraph(v["type"], S["cell"]),
+        base = [Paragraph(f"<b>{_safe_text(v['name'])}</b>", S["cell"]), Paragraph(_safe_text(v["type"]), S["cell"]),
                 Paragraph(f"{v['working_days']}/{v['working_days']}", S["cell"]),
                 Paragraph(tsh(v["weekly_target"]), S["cellr"]), Paragraph(tsh(v["target"]), S["cellr"])]
         if single:

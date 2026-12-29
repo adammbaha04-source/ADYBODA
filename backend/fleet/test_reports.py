@@ -47,6 +47,15 @@ class ReportTests(APITestCase):
         self.assertEqual(r.data["budget_plans"][0]["amount"], 20000)
         self.assertEqual(r.data["budget_actuals"]["personal"]["chakula"], 0)
 
+    def test_pdf_report_handles_special_characters_in_vehicle_identity(self):
+        self.v.name = "Bajaji & <Mteja>"
+        self.v.vehicle_type = "Boda <Premium> & salama"
+        self.v.save(update_fields=["name", "vehicle_type"])
+        response = self.client.get("/api/reports/pdf/", {"from": "2026-01", "to": "2026-01"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+
     def test_target_is_not_counted_as_collected(self):
         r = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01"})
         self.assertNotEqual(r.data["totals"]["target"], r.data["totals"]["collected"])
