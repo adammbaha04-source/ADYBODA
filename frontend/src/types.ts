@@ -78,7 +78,7 @@ export interface LostDays {
 }
 
 export interface PaymentRecord {
-  id: number; day: string; payment_type: string; amount: number; note: string;
+  id: number; vehicle?: number; driver_period?: number | null; day: string; payment_type: string; amount: number; note: string;
   start_date?: string | null; end_date?: string | null; is_paid?: boolean;
 }
 export interface ServiceRecord { id: number; day: string; tool: string; count: number; unit_price: number; seller: string; note: string; is_paid: boolean; total: number; }
