@@ -175,7 +175,7 @@ def _analysis(report, S):
         return []
     target = sum(r.get("target", 0) for r in rows)
     income = sum(r.get("collected", 0) for r in rows)
-    spend = sum(r.get("expenses", 0) + r.get("personal", 0) for r in rows)
+    spend = sum(r.get("expenses", 0) + r.get("personal", r.get("collected", 0) - r.get("expenses", 0) - r.get("lost_amount", 0) - r.get("profit", 0)) for r in rows)
     profit = sum(r.get("profit", 0) for r in rows)
     ach = income / target * 100 if target else 0
     hit = sum(1 for r in rows if r.get("target", 0) and r.get("collected", 0) >= r.get("target", 0))
@@ -307,10 +307,12 @@ def chart_flowables(report: dict, S: dict, width, exp_rows) -> list:
             ("Malipo ya deni", BLUE, [r.get("debt_payments", 0) for r in rows]),
         ], width), S)
 
-        # Profit trend.
-        out += _block("Mwenendo wa Faida Halisi", _lines(labels, [
-            ("Faida", INCOME, [r.get("profit", 0) for r in rows]),
-        ], width), S)
+        # Profit trend is useful when all monthly values are non-negative;
+        # the compact PDF axis intentionally starts at zero.
+        if all(r.get("profit", 0) >= 0 for r in rows):
+            out += _block("Mwenendo wa Faida Halisi", _lines(labels, [
+                ("Faida", INCOME, [r.get("profit", 0) for r in rows]),
+            ], width), S)
 
     # Vehicle-level target versus actual comparison.
     vehicles = report.get("vehicles") or []
