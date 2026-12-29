@@ -239,6 +239,27 @@ class TeamMemberSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=["manager", "driver"])
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     vehicles = serializers.ListField(child=serializers.IntegerField(), allow_empty=True, required=False)
+    first_name = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    middle_name = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    identity_type = serializers.ChoiceField(choices=["nida", "licence"], required=False)
+    identity_number = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    residence = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    has_family = serializers.BooleanField(required=False)
+    witness_name = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    witness_phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    witness_nida = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    witness_residence = serializers.CharField(max_length=160, required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        if attrs.get("role") == "driver":
+            required = ("first_name", "middle_name", "last_name", "identity_type",
+                        "identity_number", "residence", "has_family", "witness_name",
+                        "witness_phone", "witness_nida", "witness_residence", "phone")
+            missing = [field for field in required if field not in attrs or attrs[field] in ("", None)]
+            if missing:
+                raise serializers.ValidationError({field: "Taarifa hii inahitajika." for field in missing})
+        return attrs
 
 
 from fleet.models import Challenge
