@@ -254,8 +254,15 @@ class TeamMemberSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         # Personal identity and witness details belong to the Manager account only.
-        if attrs.get("role") == "manager" and attrs.get("manager_profile_id"):
-            raise serializers.ValidationError({"manager_profile_id": "Akaunti ya Manager haiunganishwi na Manager mwingine."})
+        if attrs.get("role") == "manager":
+            if attrs.get("manager_profile_id"):
+                raise serializers.ValidationError({"manager_profile_id": "Akaunti ya Manager haiunganishwi na Manager mwingine."})
+            required = ("first_name", "middle_name", "last_name", "identity_type",
+                        "identity_number", "residence", "has_family", "witness_name",
+                        "witness_phone", "witness_nida", "witness_residence", "phone")
+            missing = [field for field in required if field not in attrs or attrs[field] in ("", None)]
+            if missing:
+                raise serializers.ValidationError({field: "Taarifa hii inahitajika kwenye akaunti ya Manager." for field in missing})
         return attrs
 
 
