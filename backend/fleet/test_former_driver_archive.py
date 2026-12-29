@@ -112,7 +112,12 @@ class FormerDriverArchiveTests(APITestCase):
         self.client.delete(f"/api/team/{self.driver.id}/")
         response = self.client.post("/api/team/", {
             "username": "archive_driver", "password": "NewDriverPass123!",
-            "role": "driver", "phone": "0711999999", "vehicles": [self.vehicle.id]
+            "role": "driver", "phone": "0711999999", "vehicles": [self.vehicle.id],
+            "first_name": "Juma", "middle_name": "Amani", "last_name": "Mussa",
+            "identity_type": "nida", "identity_number": "NIDA-12345",
+            "residence": "Tunduru", "has_family": False,
+            "witness_name": "Asha Mussa", "witness_phone": "0712",
+            "witness_nida": "NIDA-67890", "witness_residence": "Tunduru",
         }, format="json")
         self.assertEqual(response.status_code, 201)
         self.driver.refresh_from_db()
