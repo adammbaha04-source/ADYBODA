@@ -161,21 +161,18 @@ class SecurityReviewTests(TestCase):
         self.assertEqual(responses[-1].status_code, 429)
 
     def test_account_login_throttle_normalizes_username_case(self):
-        from core.throttles import AccountLoginThrottle
-        throttle = AccountLoginThrottle()
-        lower = APIClient().post(
-            "/api/auth/token/", {"username": "targetuser", "password": "wrong"},
-            format="json", REMOTE_ADDR="198.51.100.10",
-        )
-        upper = APIClient().post(
+        cache.clear()
+        for index in range(10):
+            response = APIClient().post(
+                "/api/auth/token/", {"username": "targetuser", "password": "wrong"},
+                format="json", REMOTE_ADDR=f"203.0.113.{index + 1}",
+            )
+            self.assertEqual(response.status_code, 400)
+        blocked = APIClient().post(
             "/api/auth/token/", {"username": "TARGETUSER", "password": "wrong"},
-            format="json", REMOTE_ADDR="198.51.100.11",
+            format="json", REMOTE_ADDR="203.0.113.20",
         )
-        self.assertEqual(lower.status_code, 400)
-        self.assertEqual(upper.status_code, 400)
-        self.assertIsNotNone(throttle.get_cache_key(
-            type("Request", (), {"data": {"username": "TargetUser"}})(), None
-        ))
+        self.assertEqual(blocked.status_code, 429)
 
     def test_ai_chart_has_throttle(self):
         from fleet.ai_chart_views import ChartView
