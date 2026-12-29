@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 from fleet.models import Vehicle, DriverPeriod, Return, LostDays, ServiceRecord, PaymentRecord, PersonalExpense, BudgetPlan
 from fleet.pdf_charts import chart_flowables
-from fleet.pdf_report import AVAIL, S, _enterprise_kpi_table
+from fleet.pdf_report import AVAIL, S, _enterprise_kpi_table, _budget_comparison_table
 from reportlab.platypus import KeepTogether, Paragraph
 
 User = get_user_model()
@@ -104,6 +104,37 @@ class ReportTests(APITestCase):
         self.assertIsNotNone(table)
         self.assertEqual(len(table._cellvalues), 3)
         self.assertEqual(len(table._cellvalues[1]), 6)
+
+
+    def test_pdf_budget_comparison_uses_report_budget_plans_and_paid_actuals(self):
+        table = _budget_comparison_table({
+            "budget_comparison_available": True,
+            "budget_plans": [
+                {"scope": "business", "category": "service", "amount": 20000},
+                {"scope": "personal", "category": "chakula", "amount": 10000},
+            ],
+            "budget_actuals": {
+                "business": {"service": 5000},
+                "personal": {"chakula": 12000},
+            },
+        }, AVAIL)
+        self.assertIsNotNone(table)
+        self.assertEqual(len(table._cellvalues), 4)  # header, two categories, total
+        service_row = table._cellvalues[1]
+        personal_row = table._cellvalues[2]
+        self.assertEqual(service_row[0].getPlainText(), "Service na vipuri")
+        self.assertEqual(service_row[1].getPlainText(), "TSh 20,000")
+        self.assertEqual(service_row[2].getPlainText(), "TSh 5,000")
+        self.assertEqual(service_row[4].getPlainText(), "25.0%")
+        self.assertEqual(personal_row[0].getPlainText(), "Binafsi · Chakula")
+        self.assertEqual(personal_row[3].getPlainText(), "(TSh 2,000)")
+
+    def test_pdf_budget_comparison_is_not_shown_for_single_vehicle(self):
+        self.assertIsNone(_budget_comparison_table({
+            "budget_comparison_available": False,
+            "budget_plans": [{"scope": "business", "category": "service", "amount": 20000}],
+            "budget_actuals": {"business": {"service": 5000}},
+        }, AVAIL))
 
     def test_target_is_not_counted_as_collected(self):
         r = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01"})
