@@ -286,7 +286,7 @@ export const changeDriver = (vehicleId: number, driverName: string, phone: strin
 export const updateDriverPeriod = (periodId: number, data: Record<string, string>) => request(`/driver-periods/${periodId}/`, { method: "PATCH", body: JSON.stringify(data) });
 export const addLostDays = (vehicleId: number, month: string, weekNumber: number, days: number) => request("/lost-days/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, month, week_number: weekNumber, days }) });
 export const saveLostDays = (vehicleId: number, month: string, weekNumber: number, days: number, existingId?: number) => existingId ? request(`/lost-days/${existingId}/`, { method: "PATCH", body: JSON.stringify({ days }) }) : addLostDays(vehicleId, month, weekNumber, days);
-export const addManualEntry = (vehicleId: number, kind: string, day: string, amount: number, note: string) => request("/manual-entries/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, kind, day, amount, note }) });
+export const addManualEntry = (vehicleId: number, kind: string, day: string, amount: number, note: string, driver_period?: number) => request("/manual-entries/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, kind, day, amount, note, ...(driver_period ? { driver_period } : {}) }) });
 export const deleteVehicle = (id: number) => request<void>(`/vehicles/${id}/`, { method: "DELETE" });
 
 export const listPayments = (vehicleId: number) => request<PaymentRecord[]>(`/payment-records/?vehicle=${vehicleId}`);
