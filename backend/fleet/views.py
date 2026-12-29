@@ -789,8 +789,8 @@ class TeamViewSet(viewsets.ViewSet):
 
         existing = User.objects.filter(username=d["username"]).first()
         vehicles = self._owned_vehicles(request, d.get("vehicles", []))
-        if d["role"] == "driver" and len(vehicles) > 1:
-            return Response({"vehicles": "Dereva anapangiwa bajaji moja tu."}, status=400)
+        if d["role"] == "driver" and len(vehicles) != 1:
+            return Response({"vehicles": "Dereva lazima apangiwe bajaji moja tu."}, status=400)
         if d["role"] == "driver":
             try:
                 self._check_driver_vehicle_availability(request, vehicles)
@@ -875,8 +875,8 @@ class TeamViewSet(viewsets.ViewSet):
         if "vehicles" in d:
             vehicles = self._owned_vehicles(request, d.get("vehicles") or [])
         selected = vehicles if vehicles is not None else list(m.vehicles.all())
-        if role == "driver" and len(selected) > 1:
-            return Response({"vehicles": "Dereva anapangiwa bajaji moja tu."}, status=400)
+        if role == "driver" and len(selected) != 1:
+            return Response({"vehicles": "Dereva lazima awe na bajaji moja tu."}, status=400)
         if role == "driver":
             try:
                 self._check_driver_vehicle_availability(request, selected, exclude_membership=m)
