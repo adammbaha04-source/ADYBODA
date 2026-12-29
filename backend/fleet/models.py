@@ -106,6 +106,7 @@ class DriverPeriod(models.Model):
     guarantor_name = models.CharField(max_length=80, blank=True, default="")     # jina la mdhamini
     guarantor_phone = models.CharField(max_length=20, blank=True, default="")    # simu ya mdhamini
     reason = models.CharField(max_length=120, blank=True, default="")            # kwa nini alibadilishwa
+    membership = models.ForeignKey("Membership", null=True, blank=True, on_delete=models.SET_NULL, related_name="driver_periods")
 
     class Meta:
         ordering = ["from_date"]
@@ -141,6 +142,7 @@ class ManualLedgerEntry(models.Model):
     """Entries typed in by hand: manual debt, manual payment, opening carry-over."""
     KINDS = [("MANUAL_DEBT", "Kakopa"), ("MANUAL_PAYMENT", "Malipo ya Deni"), ("CARRY_OVER", "Deni lililobaki")]
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="manual_entries")
+    driver_period = models.ForeignKey(DriverPeriod, null=True, blank=True, on_delete=models.SET_NULL, related_name="manual_entries")
     kind = models.CharField(max_length=20, choices=KINDS)
     day = models.DateField()
     amount = models.PositiveIntegerField()
@@ -163,6 +165,7 @@ class PaymentRecord(models.Model):
         ("debt_payment", "Malipo ya Deni"),
     ]
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="payment_records")
+    driver_period = models.ForeignKey(DriverPeriod, null=True, blank=True, on_delete=models.SET_NULL, related_name="payment_records")
     day = models.DateField()
     payment_type = models.CharField(max_length=20, choices=TYPES)
     amount = models.PositiveIntegerField()
@@ -263,6 +266,7 @@ class Membership(models.Model):
     phone = models.CharField(max_length=20, blank=True)
     vehicles = models.ManyToManyField(Vehicle, blank=True, related_name="members")
     created_at = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True)
 
     def __str__(self):
         return f"{self.user.username} ({self.role})"
