@@ -122,7 +122,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
   const period: PeriodSel = { mode: periodMode, week };
   const initial = (me?.full_name || me?.username || "A").charAt(0).toUpperCase();
   const avatarSrc = me?.avatar || "";
-  const drawerName = me?.full_name || me?.business_name || "AdyBajaj";
+  const drawerName = me?.business_name || me?.full_name || "Usafiri360";
 
   const showPeriodBar = !NO_PERIOD.includes(view) && !(view === "vehicles" && detail);
 
@@ -135,8 +135,8 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
       {menuOpen && <div className="backdrop" onClick={() => setMenuOpen(false)} />}
       <aside className={"drawer" + (menuOpen ? " open" : "")}>
         <div className="drawer-head">
-          <div className="avatar">A</div>
-          <div>
+          <div className="drawer-brand-logo">{me?.business_logo ? <img src={me.business_logo} alt="Logo ya biashara" /> : <span>{drawerName.charAt(0).toUpperCase()}</span>}</div>
+          <div className="drawer-brand-copy">
             <div className="dname">{drawerName}</div>
             <div className="drole">{ROLE_NAME[role]}</div>
           </div>
@@ -257,7 +257,7 @@ export default function Dashboard({ onLogout }: { onLogout: () => void }) {
         {view === "chatbot" && <AIChatPage vehicles={vehicles} month={month} onClose={() => go("vehicles")} />}
 
         {view === "ripoti" && <ReportsPage vehicles={vehicles} month={month} onMonthChange={setMonth} onOpenAssets={() => go("assets")} onOpenFinancial={() => go("financial")} />}
-        {view === "users" && <UsersPage vehicles={vehicles} />}
+        {view === "users" && <UsersPage vehicles={vehicles} businessName={me?.business_name || "Usafiri360"} businessLogo={me?.business_logo || ""} />}
         {view === "tools" && <FleetTools vehicles={vehicles} />}
         {view === "profile" && <ProfilePage onChanged={(p) => applyAppearance(p)} />}
         {view === "settings" && <SettingsPage onLogout={onLogout} />}
