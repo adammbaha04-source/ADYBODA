@@ -88,6 +88,42 @@ function initials(name: string): string {
   return name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 }
 
+
+function money(value: number): string { return `TSh ${(value || 0).toLocaleString("en-US")}`; }
+function weekLabel(day: string): string {
+  const date = new Date(day + "T00:00:00");
+  if (Number.isNaN(date.getTime())) return day;
+  const start = new Date(date); const dow = (start.getDay() + 6) % 7; start.setDate(start.getDate() - dow);
+  const end = new Date(start); end.setDate(start.getDate() + 6);
+  const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return `${fmt(start)} – ${fmt(end)}`;
+}
+function groupFormerIncome(rows: FormerDriverArchive["income"]) {
+  const groups = new Map<string, { label: string; amount: number; count: number }>();
+  rows.forEach((r) => {
+    const key = `${r.record_month || r.day.slice(0, 7)}-${r.week_number ?? "?"}`;
+    const label = `${r.record_month || r.day.slice(0, 7)} · Wiki ${r.week_number ?? "—"}`;
+    const current = groups.get(key) || { label, amount: 0, count: 0 };
+    current.amount += r.amount; current.count += 1; groups.set(key, current);
+  });
+  return [...groups.values()];
+}
+function groupFormerDebt(d: FormerDriverArchive) {
+  const groups = new Map<string, { label: string; added: number; paid: number }>();
+  d.debt_entries.forEach((entry) => {
+    if (entry.type === "MONTH_CLOSE") return;
+    const label = entry.week_number != null
+      ? `${entry.month} · Wiki ${entry.week_number}`
+      : weekLabel(entry.date);
+    const key = entry.week_number != null ? `${entry.month}-${entry.week_number}` : `${label}-${entry.date.slice(0, 4)}`;
+    const current = groups.get(key) || { label, added: 0, paid: 0 };
+    current.added += entry.new_debt || 0;
+    current.paid += entry.paid_debt || 0;
+    groups.set(key, current);
+  });
+  return [...groups.values()];
+}
+
 export default function UsersPage({ vehicles, businessName, businessLogo }: { vehicles: Vehicle[]; businessName: string; businessLogo: string }) {
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [error, setError] = useState("");
@@ -168,21 +204,24 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
 
       <header className="up-head">
         <span className="up-head-ico">👥</span>
-        <div>
-          <h2>Users</h2>
-          <p>Manage your team members</p>
-        </div>
+        <div><h2>Users</h2><p>Manage your team members</p></div>
+        <span className="up-head-mark">360°</span>
       </header>
 
       <section className="up-stats">
-        <div className="up-stat blue"><span className="up-stat-ico">👔</span><div><b>{managers}</b><small>Managers</small></div></div>
-        <div className="up-stat orange"><span className="up-stat-ico">🧢</span><div><b>{drivers}</b><small>Drivers</small></div></div>
+        <div className="up-stat blue"><span className="up-stat-ico">♟</span><div><b>{managers}</b><small>Managers</small></div></div>
+        <div className="up-stat orange"><span className="up-stat-ico">🛺</span><div><b>{drivers}</b><small>Drivers</small></div></div>
         <div className="up-stat green"><span className="up-stat-ico">👥</span><div><b>{team.length}</b><small>Total Users</small></div></div>
       </section>
 
-      <button type="button" className="up-add" onClick={() => setShowAdd((s) => !s)} aria-expanded={showAdd}>
-        {showAdd ? "× Funga fomu" : "+ Ongeza Mtumiaji"}
-      </button>
+      <div className="up-primary-actions">
+        <button type="button" className="up-former-toggle" onClick={() => { const next = !showFormer; setShowFormer(next); if (next) loadFormerDrivers(); }}>
+          <span>◷</span>{showFormer ? "Funga Madereva wa Zamani" : "Madereva wa Zamani"}<b>›</b>
+        </button>
+        <button type="button" className="up-add" onClick={() => setShowAdd((s) => !s)} aria-expanded={showAdd}>
+          <span>♟＋</span>{showAdd ? "Funga fomu" : "Ongeza Mtumiaji"}<b>›</b>
+        </button>
+      </div>
 
       {showAdd && (
         <AppDialog title="Sajili Manager au Driver" onClose={() => setShowAdd(false)} size="large">
@@ -217,46 +256,43 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
         </AppDialog>
       )}
 
-      <button type="button" className="up-add" onClick={() => {
-        const next = !showFormer; setShowFormer(next); if (next) loadFormerDrivers();
-      }}>
-        {showFormer ? "Funga Madereva wa Zamani" : "Madereva wa Zamani"}
-      </button>
-
       {showFormer && (
         <section className="up-former">
           <h3>Madereva wa Zamani</h3>
           <p>Historia ya mapato, madeni na malipo kwa kila kipindi cha kazi.</p>
           {formerBusy && <p>Inapakia kumbukumbu...</p>}
           {!formerBusy && formerDrivers.length === 0 && <p className="up-empty">Hakuna kipindi cha dereva kilichofungwa.</p>}
-          {formerDrivers.map((d) => (
-            <article key={d.id} className="up-card">
-              <div className="up-row">
-                <div className="up-info">
-                  <b className="up-name">{d.driver_name || "Dereva asiye na jina"}</b>
-                  <span className="up-line">🚘 {d.vehicle_name} · {d.phone || "Simu haijawekwa"}</span>
-                  <span className="up-line">{d.from_date} hadi {d.to_date}</span>
-                  {d.reason && <span className="up-line">Sababu: {d.reason}</span>}
-                  <span className="up-line">Mapato: {d.income.length} rekodi · Madeni yaliyoongezwa: TSh {d.debt_added.toLocaleString("en-US")}</span>
-                  <span className="up-line">Malipo ya deni: TSh {d.payments.toLocaleString("en-US")}</span>
-                  <b className="up-line">Salio la deni: TSh {d.balance.toLocaleString("en-US")}</b>
-                </div>
+          {formerDrivers.map((d) => {
+            const weeklyIncome = groupFormerIncome(d.income);
+            const weeklyDebt = groupFormerDebt(d);
+            return <article key={d.id} className="up-former-driver">
+              <div className="up-former-driver-head">
+                <div><b className="up-name">{d.driver_name || "Dereva asiye na jina"}</b><span className="up-line">🛺 {d.vehicle_name} · {d.phone || "Simu haijawekwa"}</span><span className="up-line">{d.from_date} hadi {d.to_date}{d.reason ? ` · ${d.reason}` : ""}</span></div>
+                <span className="up-period-tag">Kipindi kimefungwa</span>
               </div>
-              <details>
-                <summary>Fungua historia ya miamala</summary>
-                <div className="up-former-records">
-                  <b>Mapato</b>
-                  {d.income.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")}{x.is_excess ? " · Ziada" : ""}</div>)}
-                  <b>Madeni ya Kakopa / Deni lililobaki</b>
-                  {d.manual_debts.map((x) => <div key={x.id}>{x.day} · {x.kind} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
-                  <b>Malipo ya deni (Kakopa)</b>
-                  {d.manual_payments.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
-                  <b>Malipo ya deni (rekodi za malipo)</b>
-                  {d.debt_payments.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
-                </div>
-              </details>
-            </article>
-          ))}
+              <div className="up-former-kpis">
+                <div className="up-kpi paid"><small>Jumla aliyolipa</small><b>{money(d.payments)}</b><span>Malipo ya deni</span></div>
+                <div className="up-kpi owed"><small>Anachodaiwa</small><b>{money(d.balance)}</b><span>Salio la deni</span></div>
+                <div className="up-kpi income"><small>Jumla ya mapato</small><b>{money(d.income.reduce((n, x) => n + x.amount, 0))}</b><span>{d.income.length} rekodi</span></div>
+                <div className="up-kpi debt"><small>Madeni yaliyoongezwa</small><b>{money(d.debt_added)}</b><span>Jumla ya deni</span></div>
+              </div>
+              <section className="up-week-section"><h4>Income table · Mapato kwa wiki</h4>
+                <div className="up-table-wrap"><table className="up-week-table"><thead><tr><th>Mwezi / Wiki</th><th>Rekodi</th><th>Mapato</th></tr></thead><tbody>
+                  {weeklyIncome.length ? weeklyIncome.map((w) => <tr key={w.label}><td>{w.label}</td><td>{w.count}</td><td>{money(w.amount)}</td></tr>) : <tr><td colSpan={3}>Hakuna mapato yaliyorekodiwa.</td></tr>}
+                </tbody><tfoot><tr><th colSpan={2}>Jumla ya mapato</th><th>{money(d.income.reduce((n, x) => n + x.amount, 0))}</th></tr></tfoot></table></div>
+              </section>
+              <section className="up-week-section"><h4>Debt table · Madeni na marejesho kwa wiki</h4>
+                <div className="up-table-wrap"><table className="up-week-table"><thead><tr><th>Wiki</th><th>Deni jipya</th><th>Amelipa</th></tr></thead><tbody>
+                  {weeklyDebt.length ? weeklyDebt.map((w) => <tr key={w.label}><td>{w.label}</td><td>{money(w.added)}</td><td>{money(w.paid)}</td></tr>) : <tr><td colSpan={3}>Hakuna madeni au marejesho.</td></tr>}
+                </tbody><tfoot><tr><th>Jumla</th><th>{money(d.debt_added)}</th><th>{money(d.payments)}</th></tr></tfoot></table></div>
+              </section>
+              <details className="up-former-details"><summary>Angalia maelezo ya miamala</summary><div className="up-former-records">
+                <b>Madeni yaliyoongezwa</b>{d.manual_debts.map((x) => <div key={x.id}>{x.day} · {x.kind} · {money(x.amount)} · {x.note}</div>)}
+                <b>Malipo ya deni</b>{d.manual_payments.map((x) => <div key={x.id}>{x.day} · {money(x.amount)} · {x.note}</div>)}
+                <b>Malipo kupitia rekodi za malipo</b>{d.debt_payments.map((x) => <div key={x.id}>{x.day} · {money(x.amount)} · {x.note}</div>)}
+              </div></details>
+            </article>;
+          })}
         </section>
       )}
 
