@@ -956,13 +956,18 @@ class MeView(APIView):
     def _payload(self, user):
         m = membership_of(user)
         p = _profile(user)
+        linked_name = ""
+        if m and m.role == "driver" and m.manager_profile_id:
+            linked_name = " ".join(
+                x for x in (m.manager_profile.first_name, m.manager_profile.middle_name, m.manager_profile.last_name) if x
+            ).strip()
         return {
             "username": user.username,
             "email": user.email,
             "first_name": user.first_name,
             "role": m.role if m else "owner",
             "business_owner": m.business_owner.username if m else user.username,
-            "full_name": p.full_name,
+            "full_name": linked_name or p.full_name or user.first_name,
             "business_name": (_profile(m.business_owner).business_name if m else p.business_name),
             "business_logo": (_profile(m.business_owner).business_logo if m else p.business_logo),
             "phone": p.phone or (m.phone if m else ""),
