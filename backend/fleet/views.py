@@ -784,6 +784,9 @@ class TeamViewSet(viewsets.ViewSet):
             Membership, pk=profile_id, business_owner=request.user,
             role="manager", is_active=True,
         )
+        missing = [field for field in self.PROFILE_FIELDS if getattr(profile, field) in ("", None)]
+        if missing:
+            raise ValidationError({"manager_profile_id": "Kamilisha kwanza taarifa binafsi za akaunti ya Manager."})
         return profile
 
     def _save_profile(self, membership, data):
