@@ -106,9 +106,18 @@ class SecurityReviewTests(TestCase):
         self.assertFalse(get_user_model().objects.filter(username="newdriver").exists())
 
     def test_team_creation_accepts_strong_password(self):
+        new_vehicle = Vehicle.objects.create(owner=self.owner, name="B3", daily_target=10000)
         response = self.client_as(self.owner).post(
             "/api/team/",
-            {"username": "newdriver", "password": "N3w!StaffPass2026", "role": "driver"},
+            {
+                "username": "newdriver", "password": "N3w!StaffPass2026", "role": "driver",
+                "phone": "0711222333", "vehicles": [new_vehicle.id],
+                "first_name": "New", "middle_name": "Staff", "last_name": "Driver",
+                "identity_type": "nida", "identity_number": "NIDA-NEW-123",
+                "residence": "Tunduru", "has_family": False,
+                "witness_name": "Witness One", "witness_phone": "0711444555",
+                "witness_nida": "NIDA-WIT-123", "witness_residence": "Tunduru",
+            },
             format="json",
         )
         self.assertEqual(response.status_code, 201)
