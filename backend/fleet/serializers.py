@@ -268,6 +268,11 @@ class TeamMemberSerializer(serializers.Serializer):
             missing = [field for field in required if field not in attrs or attrs[field] in ("", None)]
             if missing:
                 raise serializers.ValidationError({field: "Taarifa hii inahitajika kwenye akaunti ya Manager." for field in missing})
+        elif any(field in attrs for field in (
+            "first_name", "middle_name", "last_name", "identity_type", "identity_number",
+            "residence", "has_family", "witness_name", "witness_phone", "witness_nida", "witness_residence",
+        )):
+            raise serializers.ValidationError({"profile": "Taarifa binafsi hujazwa kwenye akaunti ya Manager pekee."})
         return attrs
 
 
