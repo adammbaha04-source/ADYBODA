@@ -276,6 +276,11 @@ class Membership(models.Model):
     witness_phone = models.CharField(max_length=20, blank=True, default="")
     witness_nida = models.CharField(max_length=40, blank=True, default="")
     witness_residence = models.CharField(max_length=160, blank=True, default="")
+    # Driver account may point to the same person's separate Manager account.
+    manager_profile = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="linked_driver_accounts",
+    )
     vehicles = models.ManyToManyField(Vehicle, blank=True, related_name="members")
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
