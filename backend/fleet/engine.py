@@ -268,8 +268,10 @@ def generate_entries(cfg: VehicleConfig, returns: Sequence[ReturnRecord],
                                  driver_period_id=period.id if period else None))
         if m in cfg.no_carry_months and weeks:
             last = weeks[-1]
+            last_period = driver_for(cfg.driver_periods, last.start)
             out.append(DebtEntry(month=m, day=last.start, type="MONTH_CLOSE", sub=1,
-                                 notes="Carry over imezimwa: deni lililobaki limefungwa mwisho wa mwezi"))
+                                 notes="Carry over imezimwa: deni lililobaki limefungwa mwisho wa mwezi",
+                                 driver_period_id=last_period.id if last_period else None))
     return out
 
 
