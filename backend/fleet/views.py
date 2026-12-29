@@ -713,6 +713,7 @@ class FormerDriversView(APIView):
                 "debt_payments": list(period.payment_records.filter(
                     payment_type="debt_payment"
                 ).order_by("day").values("id", "day", "amount", "note")),
+                "debt_entries": summary["entries"],
             })
         return Response(payload)
 
