@@ -366,6 +366,7 @@ export default function VehicleDetail(props: {
     setNotice("");
     setFDay(p.day);
     setFPayType(p.payment_type);
+    setFDebtPeriod(p.driver_period ? String(p.driver_period) : "");
     setFAmount(String(p.amount));
     setFNote(p.note ?? "");
     setEditKind("payment");
@@ -569,7 +570,7 @@ export default function VehicleDetail(props: {
     const note = fNote.trim();
     if (kind === "payment") {
       run(
-        () => updateRecord("payment-records", id, { day, payment_type: fPayType, amount, note }),
+        () => updateRecord("payment-records", id, { day, payment_type: fPayType, amount, note, ...(fPayType === "debt_payment" && fDebtPeriod ? { driver_period: Number(fDebtPeriod) } : {}) }),
         "Malipo yamehaririwa.",
       );
       return;
@@ -1172,6 +1173,17 @@ export default function VehicleDetail(props: {
                       <option key={p.key} value={p.key}>
                         {p.label}
                       </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {editKind === "payment" && fPayType === "debt_payment" && (
+                <label>
+                  Deni la dereva gani unalipia?
+                  <select value={fDebtPeriod} onChange={(e) => setFDebtPeriod(e.target.value)} required>
+                    <option value="">Chagua dereva / kipindi</option>
+                    {(vehicle.driver_periods ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.driver_name || "Dereva"} · {p.from_date} – {p.to_date || "Sasa"}</option>
                     ))}
                   </select>
                 </label>
