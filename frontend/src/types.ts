@@ -129,4 +129,5 @@ export interface FormerDriverArchive {
   manual_debts: { id: number; kind: string; day: string; amount: number; note: string }[];
   manual_payments: { id: number; kind: string; day: string; amount: number; note: string }[];
   debt_payments: { id: number; day: string; amount: number; note: string }[];
+  debt_entries: { id: string; month: string; date: string; type: string; new_debt: number; paid_debt: number; remaining_debt: number; week_number?: number | null; week_loss?: number | null }[];
 }
