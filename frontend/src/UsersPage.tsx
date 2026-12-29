@@ -133,6 +133,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [phone, setPhone] = useState("");
+  const [managerProfileId, setManagerProfileId] = useState("");
   const [driverProfile, setDriverProfile] = useState({
     first_name: "", middle_name: "", last_name: "", identity_type: "nida" as "nida" | "licence",
     identity_number: "", residence: "", has_family: "" as "yes" | "no" | "",
@@ -167,7 +168,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
     if (password.length < 8) { setError("Nenosiri lazima liwe na herufi 8 au zaidi."); return; }
     if (password !== confirmPassword) { setError("Nenosiri na uthibitisho havifanani."); return; }
     if (role === "driver" && picked.length !== 1) { setError("Chagua bajaji moja kwa dereva."); return; }
-    if (role === "driver" && Object.values(driverProfile).some((v) => v === "")) { setError("Jaza taarifa zote za dereva na shahidi."); return; }
+    if (role === "manager" && Object.values(driverProfile).some((v) => v === "")) { setError("Jaza taarifa zote za Manager na shahidi."); return; }
     setBusy(true);
     try {
       await createTeamMember({
@@ -176,9 +177,10 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
           ...driverProfile,
           has_family: driverProfile.has_family === "yes",
         } : {}),
+        ...(role === "driver" && managerProfileId ? { manager_profile_id: Number(managerProfileId) } : {}),
       });
       setNotice("Mtumiaji amesajiliwa.");
-      setUsername(""); setPassword(""); setConfirmPassword(""); setPhone(""); setPicked([]);
+      setUsername(""); setPassword(""); setConfirmPassword(""); setPhone(""); setPicked([]); setManagerProfileId("");
       setDriverProfile({ first_name: "", middle_name: "", last_name: "", identity_type: "nida", identity_number: "", residence: "", has_family: "", witness_name: "", witness_phone: "", witness_nida: "", witness_residence: "" });
       setError("");
       setShowAdd(false);
@@ -204,6 +206,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
   const drivers = team.filter((m) => m.role === "driver").length;
   const assignedDriverVehicleIds = new Set(team.filter((m) => m.role === "driver").flatMap((m) => m.vehicles.map((v) => v.id)));
   const availableVehicles = role === "driver" ? vehicles.filter((v) => !assignedDriverVehicleIds.has(v.id)) : vehicles;
+  const managerAccounts = team.filter((m) => m.role === "manager");
 
   // Search looks at name, phone and vehicle names.
   const q = search.trim().toLowerCase();
@@ -256,15 +259,15 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
               <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0712345678" required={role === "driver"} />
             </label>
             <label>Role
-              <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); }}>
+              <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); setManagerProfileId(""); }}>
                 <option value="manager">Manager</option>
                 <option value="driver">Driver</option>
               </select>
             </label>
             <p className="hint">{role === "driver" ? "Dereva anapangiwa gari moja." : "Manager anaweza kupangiwa magari kadhaa."}</p>
-            {role === "driver" && (
+            {role === "manager" && (
               <section className="driver-registration-details">
-                <h3>Taarifa za dereva</h3>
+                <h3>Taarifa binafsi za Manager</h3>
                 <label>Jina la kwanza<input value={driverProfile.first_name} onChange={(e) => setDriverProfile((p) => ({ ...p, first_name: e.target.value }))} required /></label>
                 <label>Jina la kati<input value={driverProfile.middle_name} onChange={(e) => setDriverProfile((p) => ({ ...p, middle_name: e.target.value }))} required /></label>
                 <label>Jina la mwisho<input value={driverProfile.last_name} onChange={(e) => setDriverProfile((p) => ({ ...p, last_name: e.target.value }))} required /></label>
@@ -278,6 +281,14 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
                 <label>NIDA ya shahidi<input value={driverProfile.witness_nida} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_nida: e.target.value }))} required /></label>
                 <label>Anapoishi shahidi<input value={driverProfile.witness_residence} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_residence: e.target.value }))} required /></label>
               </section>
+            )}
+            {role === "driver" && (
+              <label>Unganisha na akaunti ya Manager ya mtu huyu (hiari)
+                <select value={managerProfileId} onChange={(e) => setManagerProfileId(e.target.value)}>
+                  <option value="">Dereva wa kawaida / hakuna Manager account</option>
+                  {managerAccounts.map((m) => <option key={m.id} value={m.id}>{m.full_name || m.username} (@{m.username})</option>)}
+                </select>
+              </label>
             )}
             <div className="pick-list">
               {availableVehicles.length === 0 && <p className="empty">{role === "driver" ? "Hakuna bajaji isiyopangiwa dereva." : "Hakuna gari bado."}</p>}
