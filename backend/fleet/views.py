@@ -682,7 +682,8 @@ class MeView(APIView):
             "role": m.role if m else "owner",
             "business_owner": m.business_owner.username if m else user.username,
             "full_name": p.full_name,
-            "business_name": p.business_name,
+            "business_name": (_profile(m.business_owner).business_name if m else p.business_name),
+            "business_logo": (_profile(m.business_owner).business_logo if m else p.business_logo),
             "phone": p.phone or (m.phone if m else ""),
             "onboarding_complete": p.onboarding_complete if m is None else True,
             "avatar": p.avatar,
@@ -719,7 +720,18 @@ class MeView(APIView):
         if "full_name" in d:
             p.full_name = str(d.get("full_name") or "")[:120]
         if "business_name" in d:
+            if m:
+                return Response({"business_name": "Owner pekee anaweza kubadilisha utambulisho wa biashara."}, status=403)
             p.business_name = str(d.get("business_name") or "")[:120]
+        if "business_logo" in d:
+            if m:
+                return Response({"business_logo": "Owner pekee anaweza kubadilisha logo ya biashara."}, status=403)
+            logo = str(d.get("business_logo") or "")
+            if logo and not _is_safe_image(logo):
+                return Response({"business_logo": "Logo lazima iwe PNG, JPG, WEBP au GIF."}, status=400)
+            if len(logo) > MAX_AVATAR_CHARS:
+                return Response({"business_logo": "Logo ni kubwa sana. Chagua picha ndogo."}, status=400)
+            p.business_logo = logo
         if "phone" in d:
             p.phone = str(d.get("phone") or "")[:20]
             if m:
