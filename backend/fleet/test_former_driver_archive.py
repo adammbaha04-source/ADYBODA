@@ -3,7 +3,8 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from fleet.models import DriverPeriod, ManualLedgerEntry, Membership, Vehicle
+from fleet.models import DriverPeriod, ManualLedgerEntry, Membership, PaymentRecord, Vehicle
+from fleet.services import vehicle_debt
 
 User = get_user_model()
 
@@ -49,6 +50,27 @@ class FormerDriverArchiveTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         entry = ManualLedgerEntry.objects.get(pk=response.data["id"])
         self.assertEqual(entry.driver_period_id, self.period.id)
+
+    def test_former_driver_repayment_does_not_reduce_new_driver_debt(self):
+        new_period = DriverPeriod.objects.create(
+            vehicle=self.vehicle, driver_name="Asha",
+            from_date=date(2026, 2, 1)
+        )
+        ManualLedgerEntry.objects.create(
+            vehicle=self.vehicle, driver_period=self.period, kind="MANUAL_DEBT",
+            day=date(2026, 1, 15), amount=25000
+        )
+        ManualLedgerEntry.objects.create(
+            vehicle=self.vehicle, driver_period=self.period, kind="MANUAL_PAYMENT",
+            day=date(2026, 2, 5), amount=5000
+        )
+        PaymentRecord.objects.create(
+            vehicle=self.vehicle, driver_period=self.period, day=date(2026, 2, 6),
+            payment_type="debt_payment", amount=7000
+        )
+        entries = vehicle_debt(self.vehicle, "2026-02")
+        self.assertEqual(entries[-1].remaining_debt, 384000)
+        self.assertNotEqual(new_period.id, self.period.id)
 
     def test_owner_can_read_archive_but_manager_cannot(self):
         self.client.force_authenticate(self.owner)
