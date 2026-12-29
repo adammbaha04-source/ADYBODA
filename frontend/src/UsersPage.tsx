@@ -110,13 +110,17 @@ function groupFormerIncome(rows: FormerDriverArchive["income"]) {
 }
 function groupFormerDebt(d: FormerDriverArchive) {
   const groups = new Map<string, { label: string; added: number; paid: number }>();
-  const add = (day: string, field: "added" | "paid", amount: number) => {
-    const label = weekLabel(day); const current = groups.get(label) || { label, added: 0, paid: 0 };
-    current[field] += amount; groups.set(label, current);
-  };
-  d.manual_debts.forEach((x) => add(x.day, "added", x.amount));
-  d.manual_payments.forEach((x) => add(x.day, "paid", x.amount));
-  d.debt_payments.forEach((x) => add(x.day, "paid", x.amount));
+  d.debt_entries.forEach((entry) => {
+    if (entry.type === "MONTH_CLOSE") return;
+    const label = entry.week_number != null
+      ? `${entry.month} · Wiki ${entry.week_number}`
+      : weekLabel(entry.date);
+    const key = entry.week_number != null ? `${entry.month}-${entry.week_number}` : `${label}-${entry.date.slice(0, 4)}`;
+    const current = groups.get(key) || { label, added: 0, paid: 0 };
+    current.added += entry.new_debt || 0;
+    current.paid += entry.paid_debt || 0;
+    groups.set(key, current);
+  });
   return [...groups.values()];
 }
 
