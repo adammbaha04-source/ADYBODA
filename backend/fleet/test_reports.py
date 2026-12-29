@@ -2,6 +2,9 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 from fleet.models import Vehicle, DriverPeriod, Return, LostDays, ServiceRecord, PaymentRecord, PersonalExpense, BudgetPlan
+from fleet.pdf_charts import chart_flowables
+from fleet.pdf_report import AVAIL, S, _enterprise_kpi_table
+from reportlab.platypus import KeepTogether, Paragraph
 
 User = get_user_model()
 
@@ -55,6 +58,52 @@ class ReportTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
         self.assertTrue(response.content.startswith(b"%PDF-"))
+
+    def test_single_month_pdf_includes_all_graphs_from_graphs_tab(self):
+        report = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01"}).data
+        exp_rows = [("Service", report["totals"]["service"])]
+        flowables = chart_flowables(report, S, AVAIL, exp_rows)
+        titles = [
+            item._content[0].getPlainText()
+            for item in flowables
+            if isinstance(item, KeepTogether)
+            and item._content
+            and isinstance(item._content[0], Paragraph)
+        ]
+        expected = [
+            "Uchambuzi wa Kipindi",
+            "Mwenendo wa Mapato dhidi ya Target",
+            "Mapato ya Wiki kwa Kila Gari",
+            "Mgawanyo wa Matumizi kwa Kategoria",
+            "Target dhidi ya Mapato kwa Mwezi",
+            "Deni Jipya dhidi ya Malipo ya Deni",
+            "Mwenendo wa Faida Halisi",
+            "Target dhidi ya Mapato kwa Kila Gari",
+        ]
+        for title in expected:
+            self.assertIn(title, titles)
+
+    def test_pdf_enterprise_kpi_table_includes_available_and_unavailable_metrics(self):
+        table = _enterprise_kpi_table({
+            "metrics": [
+                {
+                    "code": "collection_rate", "title": "Collection Rate", "value": 95.5,
+                    "previous_value": 88.0, "target": 90.0, "unit": "percent",
+                    "status": "good", "status_label": "Lengo limefikiwa",
+                    "meaning": "Makusanyo dhidi ya target.", "impact": "Ufanisi umeongezeka.",
+                    "action": "Endelea kufuatilia.",
+                },
+                {
+                    "code": "budget_variance", "title": "Budget Variance", "value": None,
+                    "previous_value": None, "target": None, "unit": "percent",
+                    "status": "insufficient", "status_label": "Taarifa hazitoshi",
+                    "meaning": "Weka bajeti kwanza.", "impact": "", "action": "Rekodi bajeti.",
+                },
+            ]
+        }, AVAIL)
+        self.assertIsNotNone(table)
+        self.assertEqual(len(table._cellvalues), 3)
+        self.assertEqual(len(table._cellvalues[1]), 6)
 
     def test_target_is_not_counted_as_collected(self):
         r = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01"})
