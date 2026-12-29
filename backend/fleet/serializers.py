@@ -250,15 +250,12 @@ class TeamMemberSerializer(serializers.Serializer):
     witness_phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     witness_nida = serializers.CharField(max_length=40, required=False, allow_blank=True)
     witness_residence = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    manager_profile_id = serializers.IntegerField(required=False, allow_null=True)
 
     def validate(self, attrs):
-        if attrs.get("role") == "driver":
-            required = ("first_name", "middle_name", "last_name", "identity_type",
-                        "identity_number", "residence", "has_family", "witness_name",
-                        "witness_phone", "witness_nida", "witness_residence", "phone")
-            missing = [field for field in required if field not in attrs or attrs[field] in ("", None)]
-            if missing:
-                raise serializers.ValidationError({field: "Taarifa hii inahitajika." for field in missing})
+        # Personal identity and witness details belong to the Manager account only.
+        if attrs.get("role") == "manager" and attrs.get("manager_profile_id"):
+            raise serializers.ValidationError({"manager_profile_id": "Akaunti ya Manager haiunganishwi na Manager mwingine."})
         return attrs
 
 
