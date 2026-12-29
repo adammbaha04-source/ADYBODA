@@ -26,7 +26,7 @@ export interface ReportV3 {
   budget_plans: { month: string; scope: "business" | "personal"; category: string; amount: number }[];
   title: string; subtitle: string; totals: ReportTotalsV3; series: ReportMonthV3[];
   vehicles: ReportVehicleV3[]; personal_categories: PersonalCategory[];
-  business_name: string; generated: string;
+  business_name: string; business_logo: string; generated: string;
 }
 export interface InsightsResponse { insights: string; model: string; }
 
