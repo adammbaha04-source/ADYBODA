@@ -60,3 +60,12 @@
 .up-brand img { width: 38px; height: 38px; flex: none; object-fit: contain; border-radius: 9px; background: #fff; padding: 3px; border: 1px solid #d1fae5; }
 .up-brand span { min-width: 0; overflow-wrap: anywhere; }
 .up-brand em { display: block; margin-top: 3px; font-size: 10px; font-weight: 600; font-style: normal; color: #475569; }
+
+
+.up-former { margin: 16px 0; padding: 14px; border: 1px solid var(--border, #dbe3ea); border-radius: 14px; background: var(--surface, #fff); }
+.up-former h3 { margin: 0 0 6px; }
+.up-former > p { margin: 4px 0 12px; color: var(--muted, #64748b); }
+.up-former .up-card { margin: 10px 0; padding: 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; }
+.up-former details { margin-top: 10px; }
+.up-former summary { cursor: pointer; font-weight: 600; }
+.up-former-records { display: grid; gap: 6px; padding: 10px 0 2px; font-size: .9rem; overflow-wrap: anywhere; }
