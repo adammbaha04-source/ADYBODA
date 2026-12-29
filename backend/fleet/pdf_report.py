@@ -2,6 +2,11 @@
 from datetime import date
 from functools import partial
 from io import BytesIO
+import base64
+import re
+from xml.sax.saxutils import escape
+
+from reportlab.lib.utils import ImageReader
 
 from reportlab.graphics.shapes import Drawing, Rect
 from reportlab.lib import colors
@@ -85,12 +90,22 @@ def _header_footer(canvas, doc, report):
     canvas.rect(0, PAGE_H - 12 * mm, PAGE_W, 12 * mm, fill=1, stroke=0)
     canvas.setFillColor(colors.white)
     canvas.setFont("Helvetica-Bold", 9)
-    canvas.drawString(MARGIN, PAGE_H - 8 * mm, (report["business_name"] or "AdyBajaj").upper())
+    logo = report.get("business_logo") or ""
+    if logo:
+        try:
+            match = re.match(r"^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$", logo)
+            if match:
+                raw = base64.b64decode(match.group(1), validate=True)
+                canvas.drawImage(ImageReader(BytesIO(raw)), MARGIN, PAGE_H - 10 * mm, width=8 * mm, height=8 * mm,
+                                 preserveAspectRatio=True, mask="auto")
+        except Exception:
+            pass
+    canvas.drawString(MARGIN + (11 * mm if logo else 0), PAGE_H - 8 * mm, (report["business_name"] or "Usafiri360").upper())
     canvas.setFont("Helvetica", 9)
     canvas.drawRightString(PAGE_W - MARGIN, PAGE_H - 8 * mm, f"{report['title']}: {report['subtitle']}")
     canvas.setFillColor(SLATE)
     canvas.setFont("Helvetica", 7.5)
-    canvas.drawString(MARGIN, 7 * mm, f"Imetolewa {report['generated']} · AdyBajaj · Ripoti ya kifedha")
+    canvas.drawString(MARGIN, 7 * mm, f"Imetolewa {report['generated']} · Usafiri360 · Ripoti ya kifedha")
     canvas.drawRightString(PAGE_W - MARGIN, 7 * mm, f"Ukurasa {doc.page}")
     canvas.restoreState()
 
@@ -148,8 +163,11 @@ def build_pdf(report: dict) -> bytes:
     else:
         period = f"{f} hadi {to}"
     scope = report["vehicles"][0]["name"] if report.get("vehicle_id") and vehicles else "Magari yote"
+    # Escape user-controlled text before ReportLab parses Paragraph markup.
+    safe_business_name = escape(str(report.get('business_name') or 'Usafiri360'))
+    safe_scope = escape(str(scope))
     story.append(Paragraph(f"{report['title']}: {report['subtitle']}", S["h1"]))
-    story.append(Paragraph(f"{report['business_name']} · Kipindi: {period} · Wigo: {scope}", S["sub"]))
+    story.append(Paragraph(f"{safe_business_name} · Kipindi: {period} · Wigo: {safe_scope}", S["sub"]))
     story.append(Spacer(1, 10))
 
     # --- KPI cards with percentages -----------------------------------------

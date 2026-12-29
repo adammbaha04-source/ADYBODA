@@ -428,5 +428,6 @@ def _build_report(owner, start: str, end: str, vehicle_id=None):
         "budget_comparison_available": vehicle_id is None,
         "budget_plans": [{**row, "amount": float(row["amount"])} for row in BudgetPlan.objects.filter(owner=owner, month__gte=start, month__lte=end).values("month", "scope", "category", "amount")],
         "business_name": (prof.business_name if prof else "") or owner.username,
+        "business_logo": (prof.business_logo if prof else ""),
         "generated": date.today().isoformat(),
     }

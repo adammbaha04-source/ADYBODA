@@ -324,21 +324,21 @@ export const listTeam = () => request<TeamMember[]>("/team/");
 export const createTeamMember = (body: { username: string; password: string; role: "manager" | "driver"; phone: string; vehicles: number[]; }) => request("/team/", { method: "POST", body: JSON.stringify(body) });
 export const deleteTeamMember = (id: number) => request<void>(`/team/${id}/`, { method: "DELETE" });
 
-export interface MeProfile { username: string; email: string; role: string; business_owner: string; full_name: string; business_name: string; phone: string; onboarding_complete: boolean; avatar: string; theme: "light" | "dark"; background: string; accent: string; vehicles: { id: number; name: string }[]; }
+export interface MeProfile { username: string; email: string; role: string; business_owner: string; full_name: string; business_name: string; business_logo: string; phone: string; onboarding_complete: boolean; avatar: string; theme: "light" | "dark"; background: string; accent: string; vehicles: { id: number; name: string }[]; }
 export const getMe = () => request<MeProfile>("/me/");
-export const patchMe = (data: Partial<Pick<MeProfile, "full_name" | "phone" | "email" | "avatar" | "theme" | "background" | "accent">>) => request<MeProfile>("/me/", { method: "PATCH", body: JSON.stringify(data) });
+export const patchMe = (data: Partial<Pick<MeProfile, "full_name" | "business_name" | "business_logo" | "phone" | "email" | "avatar" | "theme" | "background" | "accent">>) => request<MeProfile>("/me/", { method: "PATCH", body: JSON.stringify(data) });
 
 export interface Challenge { id: number; vehicle: number; vehicle_name: string; title: string; description: string; status: "open" | "resolved"; created_at: string; resolved_at: string | null; created_by_name: string; }
 export const listChallenges = (status: string, vehicle: string) => { const q = [status !== "ALL" ? `status=${status}` : "", vehicle !== "ALL" ? `vehicle=${vehicle}` : ""].filter(Boolean).join("&"); return request<Challenge[]>(`/challenges/${q ? "?" + q : ""}`); };
 export const createChallenge = (vehicle: number, title: string, description: string) => request<Challenge>("/challenges/", { method: "POST", body: JSON.stringify({ vehicle, title, description }) });
 export const solveChallenge = (id: number) => request<Challenge>(`/challenges/${id}/solve/`, { method: "POST" });
 
-export async function registerOwner(body: { full_name: string; business_name: string; phone: string; username: string; password: string; }): Promise<void> {
+export async function registerOwner(body: { full_name: string; business_name: string; business_logo?: string; phone: string; username: string; password: string; }): Promise<void> {
   const data = await request<{ token: string; refresh_token: string }>("/auth/register/", { method: "POST", body: JSON.stringify(body) });
   saveCredentials(data);
 }
 
-export async function completeBusinessSetup(body: { business_name: string; phone: string; }): Promise<void> {
+export async function completeBusinessSetup(body: { business_name: string; business_logo?: string; phone: string; }): Promise<void> {
   await request<MeProfile>("/me/", { method: "PATCH", body: JSON.stringify(body) });
 }
 

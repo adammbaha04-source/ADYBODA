@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { getMe, patchMe, listDeviceSessions, revokeDeviceSession, logoutAllDevices, type MeProfile, type DeviceSessionInfo, clearToken } from "./api";
-import { BACKGROUND_LABELS, PALETTES, applyAppearance } from "./theme";
+import { BACKGROUND_LABELS, PALETTES, applyAppearance, fileToAvatar } from "./theme";
 
 const ACCENTS = ["#f97316", "#6366f1", "#0ea5e9", "#10b981", "#ec4899", "#8b5cf6", "#eab308"];
 
@@ -11,9 +11,12 @@ export default function SettingsPage({ onLogout }: { onLogout: () => void }) {
   const [devices, setDevices] = useState<DeviceSessionInfo[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(true);
   const [deviceBusy, setDeviceBusy] = useState(false);
+  const [brandName, setBrandName] = useState("");
+  const logoRef = useRef<HTMLInputElement>(null);
+  const [brandBusy, setBrandBusy] = useState(false);
 
   useEffect(() => {
-    getMe().then(setMe).catch((e: Error) => setError(e.message));
+    getMe().then((p) => { setMe(p); setBrandName(p.business_name || ""); }).catch((e: Error) => setError(e.message));
     listDeviceSessions().then(setDevices).catch((e: Error) => setError(e.message)).finally(() => setDevicesLoading(false));
   }, []);
 
@@ -29,6 +32,23 @@ export default function SettingsPage({ onLogout }: { onLogout: () => void }) {
     } catch (err) { setError((err as Error).message); }
   }
 
+  async function saveBrand(data: { business_name?: string; business_logo?: string }) {
+    setBrandBusy(true);
+    try {
+      const saved = await patchMe(data);
+      setMe(saved);
+      setBrandName(saved.business_name || "");
+      setNotice("Utambulisho wa biashara umehifadhiwa.");
+    } catch (e) { setError((e as Error).message); }
+    finally { setBrandBusy(false); }
+  }
+  async function chooseLogo(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    try { await saveBrand({ business_logo: await fileToAvatar(f) }); }
+    catch (err) { setError((err as Error).message); }
+  }
   if (!me) return <p className="hint">{error || "Inapakia..."}</p>;
 
   return (
@@ -36,6 +56,20 @@ export default function SettingsPage({ onLogout }: { onLogout: () => void }) {
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
 
+      {me.role === "owner" && <section className="card">
+        <h3>Utambulisho wa biashara</h3>
+        <p className="hint">Jina na logo hizi zitaonekana kwenye mfumo na ripoti zako.</p>
+        <label className="switch-row"><span><b>Jina la biashara</b></span>
+          <input value={brandName} maxLength={120} onChange={(e) => setBrandName(e.target.value)} placeholder="Jina la kampuni au lako" />
+        </label>
+        <button type="button" disabled={brandBusy || !brandName.trim()} onClick={() => saveBrand({ business_name: brandName.trim() })}>Hifadhi jina</button>
+        <div className="switch-row" style={{ alignItems: "center", gap: 12 }}>
+          {me.business_logo ? <img src={me.business_logo} alt="Logo ya biashara" style={{ width: 76, height: 64, objectFit: "contain" }} /> : <span className="hint">Bado hakuna logo</span>}
+          <button type="button" disabled={brandBusy} onClick={() => logoRef.current?.click()}>Pakia / Badili logo</button>
+          {me.business_logo && <button type="button" disabled={brandBusy} onClick={() => saveBrand({ business_logo: "" })}>Ondoa</button>}
+          <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseLogo} hidden />
+        </div>
+      </section>}
       <section className="card">
         <h3>Vifaa vilivyoingia</h3>
         <p className="hint">Dhibiti vifaa vinavyotumia akaunti hii. Kutoa kifaa kimoja hakuathiri vingine.</p>

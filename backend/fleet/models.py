@@ -275,6 +275,7 @@ class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     full_name = models.CharField(max_length=120, blank=True)
     business_name = models.CharField(max_length=120, blank=True)
+    business_logo = models.TextField(blank=True)
     phone = models.CharField(max_length=20, blank=True)
     # Existing accounts remain complete; only newly registered owners opt into onboarding.
     onboarding_complete = models.BooleanField(default=True)

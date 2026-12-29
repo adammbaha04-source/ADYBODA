@@ -67,3 +67,34 @@ class ProfileAndChallengeTests(APITestCase):
         self.assertEqual(r.status_code, 200)
         r = self.client.patch("/api/me/", {"avatar": "http://x"}, format="json")
         self.assertEqual(r.status_code, 400)
+
+
+
+class BusinessLogoSecurityTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("logo_owner", password="x")
+        self.manager_user = User.objects.create_user("logo_manager", password="x")
+        self.manager = Membership.objects.create(user=self.manager_user, business_owner=self.owner, role="manager")
+
+    def test_owner_cannot_store_mime_spoofed_logo(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.patch("/api/me/", {
+            "business_logo": "data:image/png;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_manager_cannot_change_business_logo(self):
+        self.client.force_authenticate(self.manager_user)
+        response = self.client.patch("/api/me/", {
+            "business_logo": ""
+        }, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_owner_can_remove_business_logo(self):
+        from fleet.models import UserProfile
+        profile = UserProfile.objects.create(user=self.owner, business_logo="")
+        self.client.force_authenticate(self.owner)
+        response = self.client.patch("/api/me/", {"business_logo": ""}, format="json")
+        self.assertEqual(response.status_code, 200)
+        profile.refresh_from_db()
+        self.assertEqual(profile.business_logo, "")
