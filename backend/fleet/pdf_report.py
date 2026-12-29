@@ -408,7 +408,7 @@ def build_pdf(report: dict) -> bytes:
     story.append(Spacer(1, 7))
 
     # --- Vehicle Performance ----------------------------------------------
-    story.append(Paragraph("Vehicle Performance", S["h2"]))
+    story.append(Paragraph("Income Table · Vehicle Performance", S["h2"]))
     if single:
         info = ("<b>Week dates:</b> Weekly income is the income recorded for each week of the month "
                 "(excess is not counted). % Achieved = total income / monthly target.")
