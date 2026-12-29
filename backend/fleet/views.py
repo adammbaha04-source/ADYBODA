@@ -749,7 +749,8 @@ class TeamViewSet(viewsets.ViewSet):
         return Response([self._serialize(m) for m in rows])
 
     def _owned_vehicles(self, request, ids):
-        rows = list(Vehicle.objects.filter(owner=request.user, id__in=ids))
+        # Lock selected fleet rows so concurrent driver assignments cannot claim the same bajaji.
+        rows = list(Vehicle.objects.select_for_update().filter(owner=request.user, id__in=ids))
         if len(rows) != len(set(ids)):
             raise ValidationError({"vehicles": "Kuna bajaji haipo kwenye biashara yako."})
         return rows
