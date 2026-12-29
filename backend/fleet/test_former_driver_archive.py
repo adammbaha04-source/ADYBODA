@@ -72,12 +72,24 @@ class FormerDriverArchiveTests(APITestCase):
         self.assertEqual(entries[-1].remaining_debt, 384000)
         self.assertNotEqual(new_period.id, self.period.id)
 
+    def test_manual_debt_cannot_be_backdated_to_another_drivers_period(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.post("/api/manual-entries/", {
+            "vehicle": self.vehicle.id, "kind": "MANUAL_DEBT",
+            "day": "2026-02-05", "amount": 25000,
+            "driver_period": self.period.id
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(ManualLedgerEntry.objects.exists())
+
     def test_owner_can_read_archive_but_manager_cannot(self):
         self.client.force_authenticate(self.owner)
         response = self.client.get("/api/team/former-drivers/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]["driver_name"], "Juma")
         self.client.force_authenticate(self.manager_user)
+        self.assertEqual(self.client.get("/api/team/former-drivers/").status_code, 403)
+        self.client.force_authenticate(self.driver_user)
         self.assertEqual(self.client.get("/api/team/former-drivers/").status_code, 403)
 
     def test_archive_calculates_balance_for_that_driver_period(self):
