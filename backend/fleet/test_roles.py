@@ -64,8 +64,15 @@ class RolesTests(APITestCase):
 
     def test_owner_creates_team_member_and_driver_profile(self):
         self.client.force_authenticate(self.owner)
-        r = self.client.post("/api/team/", {"username": "newdrv", "password": "N3w!DriverPass2026", "role": "driver",
-                                            "phone": "0711", "vehicles": [self.v1.id]}, format="json")
+        r = self.client.post("/api/team/", {
+            "username": "newdrv", "password": "N3w!DriverPass2026", "role": "driver",
+            "phone": "0711", "vehicles": [self.v1.id],
+            "first_name": "Juma", "middle_name": "Amani", "last_name": "Mussa",
+            "identity_type": "nida", "identity_number": "19900101-12345-00001-11",
+            "residence": "Tunduru", "has_family": True,
+            "witness_name": "Asha Mussa", "witness_phone": "0712",
+            "witness_nida": "19910101-12345-00001-11", "witness_residence": "Tunduru",
+        }, format="json")
         self.assertEqual(r.status_code, 201)
         u = User.objects.get(username="newdrv")
         self.client.force_authenticate(u)
@@ -74,6 +81,44 @@ class RolesTests(APITestCase):
         self.assertEqual([v["id"] for v in me["vehicles"]], [self.v1.id])
         r = self.client.patch("/api/me/", {"phone": "0799"}, format="json")
         self.assertEqual(r.status_code, 200)
+
+
+    def test_assigned_vehicle_is_rejected_for_second_active_driver(self):
+        self.client.force_authenticate(self.owner)
+        payload = {
+            "username": "second_driver", "password": "N3w!DriverPass2026", "role": "driver",
+            "phone": "0713", "vehicles": [self.v2.id],
+            "first_name": "Ali", "middle_name": "Hassan", "last_name": "Juma",
+            "identity_type": "licence", "identity_number": "DL-123456",
+            "residence": "Tunduru", "has_family": False,
+            "witness_name": "Rehema Ali", "witness_phone": "0714",
+            "witness_nida": "NIDA-123", "witness_residence": "Tunduru",
+        }
+        response = self.client.post("/api/team/", payload, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("vehicles", response.data)
+
+    def test_driver_profile_is_visible_to_owner_but_not_driver_me_endpoint(self):
+        self.client.force_authenticate(self.owner)
+        payload = {
+            "username": "profile_driver", "password": "N3w!DriverPass2026", "role": "driver",
+            "phone": "0715", "vehicles": [self.v1.id],
+            "first_name": "Peter", "middle_name": "John", "last_name": "Mushi",
+            "identity_type": "nida", "identity_number": "NIDA-456",
+            "residence": "Moshi", "has_family": True,
+            "witness_name": "Grace Mushi", "witness_phone": "0716",
+            "witness_nida": "NIDA-789", "witness_residence": "Moshi",
+        }
+        created = self.client.post("/api/team/", payload, format="json")
+        self.assertEqual(created.status_code, 201)
+        listed = self.client.get("/api/team/")
+        member = next(x for x in listed.data if x["username"] == "profile_driver")
+        self.assertEqual(member["full_name"], "Peter John Mushi")
+        self.assertEqual(member["identity_number"], "NIDA-456")
+        self.client.force_authenticate(User.objects.get(username="profile_driver"))
+        me = self.client.get("/api/me/").data
+        self.assertNotIn("identity_number", me)
+        self.assertNotIn("witness_nida", me)
 
     def test_staff_cannot_see_reports_or_personal_expenses(self):
         self.client.force_authenticate(self.driver)
