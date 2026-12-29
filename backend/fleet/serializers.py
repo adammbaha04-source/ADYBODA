@@ -16,11 +16,11 @@ class DriverPeriodSerializer(serializers.ModelSerializer):
         end = attrs.get("to_date", getattr(self.instance, "to_date", None))
         if start and end and end < start:
             raise serializers.ValidationError({"to_date": "Tarehe ya mwisho haiwezi kuwa kabla ya tarehe ya kuanza."})
-        if self.instance and self.instance.returns.exists():
+        if self.instance and (self.instance.returns.exists() or self.instance.manual_entries.exists() or self.instance.payment_records.exists()):
             if "from_date" in attrs and attrs["from_date"] != self.instance.from_date:
-                raise serializers.ValidationError({"from_date": "Historia ya dereva yenye rejesho haiwezi kuhamishwa."})
+                raise serializers.ValidationError({"from_date": "Historia ya dereva yenye miamala haiwezi kuhamishwa."})
             if "to_date" in attrs and attrs["to_date"] != self.instance.to_date:
-                raise serializers.ValidationError({"to_date": "Historia ya dereva yenye rejesho haiwezi kubadilishwa."})
+                raise serializers.ValidationError({"to_date": "Historia ya dereva yenye miamala haiwezi kubadilishwa."})
         return attrs
 
 
