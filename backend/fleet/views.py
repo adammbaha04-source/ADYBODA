@@ -694,9 +694,12 @@ class FormerDriversView(APIView):
                 "income": list(period.returns.order_by("day").values(
                     "id", "day", "amount", "is_excess", "record_month", "week_number"
                 )),
-                "manual_debts": list(period.manual_entries.order_by("day").values(
-                    "id", "kind", "day", "amount", "note"
-                )),
+                "manual_debts": list(period.manual_entries.filter(
+                    kind__in=["MANUAL_DEBT", "CARRY_OVER"]
+                ).order_by("day").values("id", "kind", "day", "amount", "note")),
+                "manual_payments": list(period.manual_entries.filter(
+                    kind="MANUAL_PAYMENT"
+                ).order_by("day").values("id", "kind", "day", "amount", "note")),
                 "debt_payments": list(period.payment_records.filter(
                     payment_type="debt_payment"
                 ).order_by("day").values("id", "day", "amount", "note")),
