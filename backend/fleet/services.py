@@ -130,7 +130,7 @@ def driver_period_balances(vehicle, end_month: str):
                 if not any(e.month == month and e.type == "MONTH_CLOSE" for e in entries):
                     last = week_span(cfg, month, weeks[-1])
                     entries.append(DebtEntry(
-                        month=month, day=last.start, type="MONTH_CLOSE",
+                        month=month, day=last.start, type="MONTH_CLOSE", sub=1,
                         notes="Carry over imezimwa: salio la kipindi hiki limefungwa mwisho wa mwezi",
                         driver_period_id=period.id,
                     ))
