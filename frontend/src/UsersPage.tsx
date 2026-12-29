@@ -135,7 +135,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
   const [phone, setPhone] = useState("");
   const [driverProfile, setDriverProfile] = useState({
     first_name: "", middle_name: "", last_name: "", identity_type: "nida" as "nida" | "licence",
-    identity_number: "", residence: "", has_family: "no" as "yes" | "no",
+    identity_number: "", residence: "", has_family: "" as "yes" | "no" | "",
     witness_name: "", witness_phone: "", witness_nida: "", witness_residence: "",
   });
   const [role, setRole] = useState<TeamRole>("manager");
@@ -179,7 +179,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
       });
       setNotice("Mtumiaji amesajiliwa.");
       setUsername(""); setPassword(""); setConfirmPassword(""); setPhone(""); setPicked([]);
-      setDriverProfile({ first_name: "", middle_name: "", last_name: "", identity_type: "nida", identity_number: "", residence: "", has_family: "no", witness_name: "", witness_phone: "", witness_nida: "", witness_residence: "" });
+      setDriverProfile({ first_name: "", middle_name: "", last_name: "", identity_type: "nida", identity_number: "", residence: "", has_family: "", witness_name: "", witness_phone: "", witness_nida: "", witness_residence: "" });
       setError("");
       setShowAdd(false);
       load();
@@ -271,7 +271,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
                 <label>Aina ya kitambulisho<select value={driverProfile.identity_type} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_type: e.target.value as "nida" | "licence" }))}><option value="nida">NIDA</option><option value="licence">Leseni ya udereva</option></select></label>
                 <label>Namba ya NIDA / Leseni<input value={driverProfile.identity_number} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_number: e.target.value }))} required /></label>
                 <label>Anapoishi<input value={driverProfile.residence} onChange={(e) => setDriverProfile((p) => ({ ...p, residence: e.target.value }))} required /></label>
-                <label>Ana familia?<select value={driverProfile.has_family} onChange={(e) => setDriverProfile((p) => ({ ...p, has_family: e.target.value as "yes" | "no" }))}><option value="no">Hapana</option><option value="yes">Ndiyo</option></select></label>
+                <label>Ana familia?<select value={driverProfile.has_family} onChange={(e) => setDriverProfile((p) => ({ ...p, has_family: e.target.value as "yes" | "no" | "" }))} required><option value="">Chagua jibu</option><option value="no">Hapana</option><option value="yes">Ndiyo</option></select></label>
                 <h3>Taarifa za shahidi</h3>
                 <label>Majina kamili ya shahidi<input value={driverProfile.witness_name} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_name: e.target.value }))} required /></label>
                 <label>Simu ya shahidi<input value={driverProfile.witness_phone} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_phone: e.target.value }))} required /></label>
