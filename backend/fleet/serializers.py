@@ -163,14 +163,14 @@ class LostDaysSerializer(serializers.ModelSerializer):
 class ManualLedgerEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = ManualLedgerEntry
-        fields = ["id", "vehicle", "kind", "day", "amount", "note", "confirmed_at"]
+        fields = ["id", "vehicle", "driver_period", "kind", "day", "amount", "note", "confirmed_at"]
         read_only_fields = ["vehicle", "confirmed_at"]
 
 
 class PaymentRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = PaymentRecord
-        fields = ["id", "vehicle", "day", "payment_type", "amount", "note", "confirmed_at",
+        fields = ["id", "vehicle", "driver_period", "day", "payment_type", "amount", "note", "confirmed_at",
                   "start_date", "end_date", "is_paid"]
         read_only_fields = ["vehicle", "confirmed_at"]
 
