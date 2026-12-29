@@ -64,9 +64,14 @@ class FormerDriverArchiveTests(APITestCase):
             "vehicle": self.vehicle.id, "kind": "MANUAL_DEBT",
             "day": "2026-01-15", "amount": 25000
         }, format="json")
+        self.client.post("/api/manual-entries/", {
+            "vehicle": self.vehicle.id, "kind": "MANUAL_PAYMENT",
+            "day": "2026-02-05", "amount": 5000, "driver_period": self.period.id
+        }, format="json")
         response = self.client.get("/api/team/former-drivers/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data[0]["balance"], 409000)
+        self.assertEqual(response.data[0]["balance"], 404000)
+        self.assertEqual(response.data[0]["payments"], 5000)
 
     def test_archiving_team_account_preserves_membership_and_period(self):
         self.client.force_authenticate(self.owner)
