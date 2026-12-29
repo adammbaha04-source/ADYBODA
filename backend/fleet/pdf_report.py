@@ -93,6 +93,73 @@ def bar(width: float, p: float, color, h: float = 5):
     return d
 
 
+def _kpi_value(metric, key):
+    value = metric.get(key)
+    if value is None:
+        return "—"
+    unit = metric.get("unit")
+    if unit == "currency":
+        return tsh(value)
+    if unit == "percent":
+        return f"{float(value):.1f}%"
+    if unit == "ratio":
+        return f"{float(value):.2f} : 1"
+    return _safe_text(value)
+
+
+def _enterprise_kpi_table(kpis, width):
+    metrics = (kpis or {}).get("metrics") or []
+    if not metrics:
+        return None
+    small = ParagraphStyle("kpi_small", parent=S["note"], fontSize=6.4, leading=8)
+    value_style = ParagraphStyle("kpi_value", parent=S["cellr"], fontSize=6.5, leading=8)
+    rows = [[Paragraph(label, S["head"]) for label in
+             ("KPI / KIPIMO", "THAMANI SASA", "KIPINDI KILICHOPITA", "LENGO", "HALI", "MAANA NA HATUA")]]
+    status_colors = {
+        "good": "#dcfce7", "watch": "#fef3c7", "poor": "#fee2e2",
+        "neutral": "#f1f5f9", "insufficient": "#f1f5f9",
+        "not_started": "#f1f5f9", "not_applicable": "#f1f5f9",
+    }
+    for metric in metrics:
+        meaning = metric.get("meaning") or ""
+        impact = metric.get("impact") or ""
+        action = metric.get("action") or ""
+        details = [meaning]
+        if impact and impact != meaning:
+            details.append("Inaashiria: " + impact)
+        if action:
+            details.append("Hatua: " + action)
+        details_text = "<br/>".join(_safe_text(item) for item in details if item)
+        status = _safe_text(metric.get("status_label") or "Haijapimwa")
+        rows.append([
+            Paragraph(f"<b>{_safe_text(metric.get('title') or metric.get('code') or 'KPI')}</b>", small),
+            Paragraph(_kpi_value(metric, "value"), value_style),
+            Paragraph(_kpi_value(metric, "previous_value"), value_style),
+            Paragraph(_kpi_value(metric, "target"), value_style),
+            Paragraph(f"<b>{status}</b>", small),
+            Paragraph(details_text or "Hakuna maelezo ya kutosha.", small),
+        ])
+    col_widths = [width * .17, width * .105, width * .13, width * .09, width * .105, width * .40]
+    table = Table(rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT")
+    style = [
+        ("BACKGROUND", (0, 0), (-1, 0), BRAND_DARK),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), .35, LINE),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]
+    for index, metric in enumerate(metrics, start=1):
+        style.append(("BACKGROUND", (0, index), (-1, index),
+                      colors.HexColor(status_colors.get(metric.get("status"), "#ffffff"))
+                      if metric.get("status") in ("good", "watch", "poor") else
+                      (colors.white if index % 2 else colors.HexColor("#f8fafc"))))
+    table.setStyle(TableStyle(style))
+    return table
+
+
 def _logo_bytes(report):
     logo = report.get("business_logo") or ""
     match = re.match(r"^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$", logo)
@@ -278,6 +345,18 @@ def build_pdf(report: dict) -> bytes:
         ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
     ]))
     story.append(pt)
+    story.append(Spacer(1, 7))
+
+    # --- Enterprise KPI performance ---------------------------------------
+    kpi_table = _enterprise_kpi_table(report.get("enterprise_kpis"), AVAIL)
+    if kpi_table:
+        story.append(Paragraph("Enterprise KPI Performance", S["h2"]))
+        story.append(Paragraph(
+            "KPI zinaonyesha thamani ya kipindi, ulinganisho na kipindi kilichotangulia, lengo lililowekwa na hali ya kipimo. "
+            "Vipimo visivyo na data ya kutosha vinaoneshwa wazi badala ya kuhesabiwa kama sifuri.",
+            S["note"]))
+        story.append(kpi_table)
+        story.append(Spacer(1, 8))
 
     # --- Monthly Expenses by Category -------------------------------------
     exp_rows = [("Service", t["service"]), ("Tairi (Tyres)", t["tyres"]), ("Bima (Insurance)", t["insurance"]),
