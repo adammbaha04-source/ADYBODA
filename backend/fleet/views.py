@@ -388,7 +388,18 @@ class ManualLedgerViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet
             period = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=data["day"]).filter(
                 Q(to_date__isnull=True) | Q(to_date__gte=data["day"])
             ).order_by("-from_date").first()
+        if data["kind"] == "MANUAL_PAYMENT" and period is None:
+            raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
         serializer.save(vehicle=vehicle, driver_period=period, created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        period = serializer.validated_data.get("driver_period", instance.driver_period)
+        if period and period.vehicle_id != instance.vehicle_id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        if serializer.validated_data.get("kind", instance.kind) == "MANUAL_PAYMENT" and period is None:
+            raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
+        serializer.save()
 
 
 class _VehicleChildViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
@@ -418,7 +429,19 @@ class PaymentRecordViewSet(_VehicleChildViewSet):
             period = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=data["day"]).filter(
                 Q(to_date__isnull=True) | Q(to_date__gte=data["day"])
             ).order_by("-from_date").first()
+            if period is None:
+                raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
         serializer.save(vehicle=vehicle, driver_period=period)
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        period = serializer.validated_data.get("driver_period", instance.driver_period)
+        if period and period.vehicle_id != instance.vehicle_id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        payment_type = serializer.validated_data.get("payment_type", instance.payment_type)
+        if payment_type == "debt_payment" and period is None:
+            raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
+        serializer.save()
 
 
 class ServiceRecordViewSet(_VehicleChildViewSet):
