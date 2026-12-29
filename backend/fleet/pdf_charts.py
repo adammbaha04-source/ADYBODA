@@ -135,7 +135,8 @@ def _analysis(report, S):
     rows = report["series"]
     target = sum(r["target"] for r in rows)
     income = sum(r["collected"] for r in rows)
-    # Older report series rows do not include a separate personal field; derive it from the same profit formula.\n    spend = sum(r["expenses"] + r.get("personal", r["collected"] - r["expenses"] - r["lost_amount"] - r["profit"]) for r in rows)
+    # Older report series rows do not include a separate personal field; derive it from the same profit formula.
+    spend = sum(r["expenses"] + r.get("personal", r["collected"] - r["expenses"] - r["lost_amount"] - r["profit"]) for r in rows)
     profit = sum(r["profit"] for r in rows)
     ach = income / target * 100 if target else 0
     hit = sum(1 for r in rows if r["target"] and r["collected"] >= r["target"])
