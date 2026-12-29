@@ -131,7 +131,15 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
   const [busy, setBusy] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [phone, setPhone] = useState("");
+  const [driverProfile, setDriverProfile] = useState({
+    first_name: "", middle_name: "", last_name: "", identity_type: "nida" as "nida" | "licence",
+    identity_number: "", residence: "", has_family: "no" as "yes" | "no",
+    witness_name: "", witness_phone: "", witness_nida: "", witness_residence: "",
+  });
   const [role, setRole] = useState<TeamRole>("manager");
   const [picked, setPicked] = useState<number[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -158,13 +166,22 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (password.length < 6) { setError("Nenosiri lazima liwe na herufi 6 au zaidi."); return; }
-    if (role === "driver" && picked.length !== 1) { setError("Chagua gari moja kwa dereva."); return; }
+    if (password.length < 8) { setError("Nenosiri lazima liwe na herufi 8 au zaidi."); return; }
+    if (password !== confirmPassword) { setError("Nenosiri na uthibitisho havifanani."); return; }
+    if (role === "driver" && picked.length !== 1) { setError("Chagua bajaji moja kwa dereva."); return; }
+    if (role === "driver" && Object.values(driverProfile).some((v) => v === "")) { setError("Jaza taarifa zote za dereva na shahidi."); return; }
     setBusy(true);
     try {
-      await createTeamMember({ username: username.trim(), password, role, phone: phone.trim(), vehicles: picked });
+      await createTeamMember({
+        username: username.trim(), password, role, phone: phone.trim(), vehicles: picked,
+        ...(role === "driver" ? {
+          ...driverProfile,
+          has_family: driverProfile.has_family === "yes",
+        } : {}),
+      });
       setNotice("Mtumiaji amesajiliwa.");
-      setUsername(""); setPassword(""); setPhone(""); setPicked([]);
+      setUsername(""); setPassword(""); setConfirmPassword(""); setPhone(""); setPicked([]);
+      setDriverProfile({ first_name: "", middle_name: "", last_name: "", identity_type: "nida", identity_number: "", residence: "", has_family: "no", witness_name: "", witness_phone: "", witness_nida: "", witness_residence: "" });
       setError("");
       setShowAdd(false);
       load();
@@ -187,6 +204,8 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
 
   const managers = team.filter((m) => m.role === "manager").length;
   const drivers = team.filter((m) => m.role === "driver").length;
+  const assignedDriverVehicleIds = new Set(team.filter((m) => m.role === "driver").flatMap((m) => m.vehicles.map((v) => v.id)));
+  const availableVehicles = role === "driver" ? vehicles.filter((v) => !assignedDriverVehicleIds.has(v.id)) : vehicles;
 
   // Search looks at name, phone and vehicle names.
   const q = search.trim().toLowerCase();
@@ -229,11 +248,14 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
             <label>Jina la mtumiaji
               <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="mfano: hemed" required />
             </label>
-            <label>Nenosiri (herufi 6 au zaidi)
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+            <label>Nenosiri (herufi 8 au zaidi)
+              <div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} /><button type="button" className="password-eye" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showPassword ? "🙈" : "👁️"}</button></div>
+            </label>
+            <label>Thibitisha nenosiri
+              <div className="password-field"><input type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} /><button type="button" className="password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showConfirmPassword ? "🙈" : "👁️"}</button></div>
             </label>
             <label>Simu
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0712345678" />
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0712345678" required={role === "driver"} />
             </label>
             <label>Role
               <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); }}>
@@ -242,9 +264,26 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
               </select>
             </label>
             <p className="hint">{role === "driver" ? "Dereva anapangiwa gari moja." : "Manager anaweza kupangiwa magari kadhaa."}</p>
+            {role === "driver" && (
+              <section className="driver-registration-details">
+                <h3>Taarifa za dereva</h3>
+                <label>Jina la kwanza<input value={driverProfile.first_name} onChange={(e) => setDriverProfile((p) => ({ ...p, first_name: e.target.value }))} required /></label>
+                <label>Jina la kati<input value={driverProfile.middle_name} onChange={(e) => setDriverProfile((p) => ({ ...p, middle_name: e.target.value }))} required /></label>
+                <label>Jina la mwisho<input value={driverProfile.last_name} onChange={(e) => setDriverProfile((p) => ({ ...p, last_name: e.target.value }))} required /></label>
+                <label>Aina ya kitambulisho<select value={driverProfile.identity_type} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_type: e.target.value as "nida" | "licence" }))}><option value="nida">NIDA</option><option value="licence">Leseni ya udereva</option></select></label>
+                <label>Namba ya NIDA / Leseni<input value={driverProfile.identity_number} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_number: e.target.value }))} required /></label>
+                <label>Anapoishi<input value={driverProfile.residence} onChange={(e) => setDriverProfile((p) => ({ ...p, residence: e.target.value }))} required /></label>
+                <label>Ana familia?<select value={driverProfile.has_family} onChange={(e) => setDriverProfile((p) => ({ ...p, has_family: e.target.value as "yes" | "no" }))}><option value="no">Hapana</option><option value="yes">Ndiyo</option></select></label>
+                <h3>Taarifa za shahidi</h3>
+                <label>Majina kamili ya shahidi<input value={driverProfile.witness_name} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_name: e.target.value }))} required /></label>
+                <label>Simu ya shahidi<input value={driverProfile.witness_phone} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_phone: e.target.value }))} required /></label>
+                <label>NIDA ya shahidi<input value={driverProfile.witness_nida} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_nida: e.target.value }))} required /></label>
+                <label>Anapoishi shahidi<input value={driverProfile.witness_residence} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_residence: e.target.value }))} required /></label>
+              </section>
+            )}
             <div className="pick-list">
-              {vehicles.length === 0 && <p className="empty">Hakuna gari bado.</p>}
-              {vehicles.map((v) => (
+              {availableVehicles.length === 0 && <p className="empty">{role === "driver" ? "Hakuna bajaji isiyopangiwa dereva." : "Hakuna gari bado."}</p>}
+              {availableVehicles.map((v) => (
                 <label key={v.id} className="pick-item">
                   <input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} />
                   <span>{v.name}</span>
@@ -322,7 +361,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
               <div className="up-editor">
                 <TeamEditor
                   member={m}
-                  vehicles={vehicles}
+                  vehicles={vehicles.filter((v) => !assignedDriverVehicleIds.has(v.id) || m.vehicles.some((mv) => mv.id === v.id))}
                   onSaved={() => { setEditingId(null); setNotice("Mabadiliko yamehifadhiwa."); load(); }}
                   onCancel={() => setEditingId(null)}
                 />
@@ -331,7 +370,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
               <div className="up-row">
                 <span className={"up-avatar " + m.role} aria-hidden="true">{initials(m.username)}</span>
                 <div className="up-info">
-                  <b className="up-name">{m.username}</b>
+                  <b className="up-name">{m.full_name || m.username}</b><span className="up-line">@{m.username}</span>
                   <span className="up-line">📞 {m.phone || "—"}</span>
                   <span className="up-line">🚘 {m.vehicles.length ? m.vehicles.map((v) => v.name).join(", ") : "Hakuna gari"}</span>
                 </div>
