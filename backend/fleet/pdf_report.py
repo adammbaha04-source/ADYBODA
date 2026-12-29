@@ -2,6 +2,10 @@
 from datetime import date
 from functools import partial
 from io import BytesIO
+import base64
+import re
+
+from reportlab.lib.utils import ImageReader
 
 from reportlab.graphics.shapes import Drawing, Rect
 from reportlab.lib import colors
@@ -85,12 +89,22 @@ def _header_footer(canvas, doc, report):
     canvas.rect(0, PAGE_H - 12 * mm, PAGE_W, 12 * mm, fill=1, stroke=0)
     canvas.setFillColor(colors.white)
     canvas.setFont("Helvetica-Bold", 9)
-    canvas.drawString(MARGIN, PAGE_H - 8 * mm, (report["business_name"] or "AdyBajaj").upper())
+    logo = report.get("business_logo") or ""
+    if logo:
+        try:
+            match = re.match(r"^data:image/(?:png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$", logo)
+            if match:
+                raw = base64.b64decode(match.group(1), validate=True)
+                canvas.drawImage(ImageReader(BytesIO(raw)), MARGIN, PAGE_H - 10 * mm, width=8 * mm, height=8 * mm,
+                                 preserveAspectRatio=True, mask="auto")
+        except Exception:
+            pass
+    canvas.drawString(MARGIN + (11 * mm if logo else 0), PAGE_H - 8 * mm, (report["business_name"] or "Usafiri360").upper())
     canvas.setFont("Helvetica", 9)
     canvas.drawRightString(PAGE_W - MARGIN, PAGE_H - 8 * mm, f"{report['title']}: {report['subtitle']}")
     canvas.setFillColor(SLATE)
     canvas.setFont("Helvetica", 7.5)
-    canvas.drawString(MARGIN, 7 * mm, f"Imetolewa {report['generated']} · AdyBajaj · Ripoti ya kifedha")
+    canvas.drawString(MARGIN, 7 * mm, f"Imetolewa {report['generated']} · Usafiri360 · Ripoti ya kifedha")
     canvas.drawRightString(PAGE_W - MARGIN, 7 * mm, f"Ukurasa {doc.page}")
     canvas.restoreState()
 
