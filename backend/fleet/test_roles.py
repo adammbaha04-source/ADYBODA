@@ -98,11 +98,6 @@ class RolesTests(APITestCase):
         payload = {
             "username": "second_driver", "password": "N3w!DriverPass2026", "role": "driver",
             "phone": "0713", "vehicles": [self.v2.id],
-            "first_name": "Ali", "middle_name": "Hassan", "last_name": "Juma",
-            "identity_type": "licence", "identity_number": "DL-123456",
-            "residence": "Tunduru", "has_family": False,
-            "witness_name": "Rehema Ali", "witness_phone": "0714",
-            "witness_nida": "NIDA-123", "witness_residence": "Tunduru",
         }
         response = self.client.post("/api/team/", payload, format="json")
         self.assertEqual(response.status_code, 400)
