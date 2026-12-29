@@ -260,13 +260,14 @@ def chart_flowables(report: dict, S: dict, width, exp_rows) -> list:
     labels = [_label(r["month"]) for r in rows]
     out = _analysis(report, S)
 
-    # Monthly income trend, including target and actual income.
-    if len(rows) > 1:
-        out += _block("Mwenendo wa Mapato dhidi ya Target", _lines(labels, [
-            ("Mapato", INCOME, [r.get("collected", 0) for r in rows]),
-            ("Target", TARGET, [r.get("target", 0) for r in rows]),
-        ], width), S)
-    else:
+    # Match every chart shown in GraphsView, including one-month reports.
+    out += _block("Mwenendo wa Mapato dhidi ya Target", _lines(labels, [
+        ("Mapato", INCOME, [r.get("collected", 0) for r in rows]),
+        ("Target", TARGET, [r.get("target", 0) for r in rows]),
+    ], width), S)
+
+    # Weekly income is meaningful only for a single-month report.
+    if report.get("single_month"):
         weekly = _weekly_chart(report, width)
         if weekly:
             out += _block("Mapato ya Wiki kwa Kila Gari", weekly, S)
@@ -279,40 +280,38 @@ def chart_flowables(report: dict, S: dict, width, exp_rows) -> list:
         out += _block("Mgawanyo wa Matumizi kwa Kategoria",
                       Paragraph("Hakuna matumizi yaliyorekodiwa kwa kipindi hiki.", S["note"]), S)
 
-    # Monthly target versus actual.
-    if len(rows) > 1:
-        out += _block("Target dhidi ya Mapato kwa Mwezi", _bars(labels, [
-            ("Target", TARGET, [r.get("target", 0) for r in rows]),
-            ("Mapato", INCOME, [r.get("collected", 0) for r in rows]),
+    # Monthly target versus actual (also useful for a single month).
+    out += _block("Target dhidi ya Mapato kwa Mwezi", _bars(labels, [
+        ("Target", TARGET, [r.get("target", 0) for r in rows]),
+        ("Mapato", INCOME, [r.get("collected", 0) for r in rows]),
+    ], width), S)
+
+    # Quarterly totals, matching the Graphs tab when six or more months are selected.
+    if len(rows) >= 6:
+        order, agg = [], {}
+        for r in rows:
+            q = _quarter(r["month"])
+            if q not in agg:
+                agg[q] = {"target": 0, "collected": 0}
+                order.append(q)
+            agg[q]["target"] += r.get("target", 0)
+            agg[q]["collected"] += r.get("collected", 0)
+        out += _block("Mapato kwa Robo ya Mwaka", _bars(order, [
+            ("Target", TARGET, [agg[q]["target"] for q in order]),
+            ("Mapato", INCOME, [agg[q]["collected"] for q in order]),
         ], width), S)
 
-        # Quarterly totals, matching the Graphs tab when six or more months are selected.
-        if len(rows) >= 6:
-            order, agg = [], {}
-            for r in rows:
-                q = _quarter(r["month"])
-                if q not in agg:
-                    agg[q] = {"target": 0, "collected": 0}
-                    order.append(q)
-                agg[q]["target"] += r.get("target", 0)
-                agg[q]["collected"] += r.get("collected", 0)
-            out += _block("Mapato kwa Robo ya Mwaka", _bars(order, [
-                ("Target", TARGET, [agg[q]["target"] for q in order]),
-                ("Mapato", INCOME, [agg[q]["collected"] for q in order]),
-            ], width), S)
+    # Debt inflow versus repayments.
+    out += _block("Deni Jipya dhidi ya Malipo ya Deni", _bars(labels, [
+        ("Deni jipya", AMBER, [r.get("new_debt", 0) for r in rows]),
+        ("Malipo ya deni", BLUE, [r.get("debt_payments", 0) for r in rows]),
+    ], width), S)
 
-        # Debt inflow versus repayments.
-        out += _block("Deni Jipya dhidi ya Malipo ya Deni", _bars(labels, [
-            ("Deni jipya", AMBER, [r.get("new_debt", 0) for r in rows]),
-            ("Malipo ya deni", BLUE, [r.get("debt_payments", 0) for r in rows]),
+    # Profit trend is an additional useful financial graph.
+    if all(r.get("profit", 0) >= 0 for r in rows):
+        out += _block("Mwenendo wa Faida Halisi", _lines(labels, [
+            ("Faida", INCOME, [r.get("profit", 0) for r in rows]),
         ], width), S)
-
-        # Profit trend is useful when all monthly values are non-negative;
-        # the compact PDF axis intentionally starts at zero.
-        if all(r.get("profit", 0) >= 0 for r in rows):
-            out += _block("Mwenendo wa Faida Halisi", _lines(labels, [
-                ("Faida", INCOME, [r.get("profit", 0) for r in rows]),
-            ], width), S)
 
     # Vehicle-level target versus actual comparison.
     vehicles = report.get("vehicles") or []

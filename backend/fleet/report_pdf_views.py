@@ -9,6 +9,7 @@ from fleet.access import role_of
 from fleet.engine import months_between
 from fleet.pdf_report import build_pdf
 from fleet.reports import build_report
+from fleet.enterprise_kpis import build_enterprise_kpis
 
 log = logging.getLogger(__name__)
 
@@ -28,8 +29,9 @@ class ReportPdfView(APIView):
             return Response({"detail": "Choose 36 months or fewer."}, status=400)
         vid = request.query_params.get("vehicle")
         vehicle_id = int(vid) if vid and vid.isdigit() else None
-        data = build_report(request.user, start, end, vehicle_id)
         try:
+            data = build_report(request.user, start, end, vehicle_id)
+            data["enterprise_kpis"] = build_enterprise_kpis(request.user, start, end, vehicle_id)
             pdf = build_pdf(data)
         except Exception:
             # Keep internal exception details in server logs; never expose them to clients.
