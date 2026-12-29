@@ -98,6 +98,18 @@ export interface TeamMember {
   username: string;
   role: "manager" | "driver";
   phone: string;
+  full_name?: string;
+  first_name?: string;
+  middle_name?: string;
+  last_name?: string;
+  identity_type?: "nida" | "licence" | "";
+  identity_number?: string;
+  residence?: string;
+  has_family?: boolean | null;
+  witness_name?: string;
+  witness_phone?: string;
+  witness_nida?: string;
+  witness_residence?: string;
   vehicles: { id: number; name: string }[];
 }
 
