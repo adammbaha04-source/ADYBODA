@@ -206,7 +206,11 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
   const drivers = team.filter((m) => m.role === "driver").length;
   const assignedDriverVehicleIds = new Set(team.filter((m) => m.role === "driver").flatMap((m) => m.vehicles.map((v) => v.id)));
   const availableVehicles = role === "driver" ? vehicles.filter((v) => !assignedDriverVehicleIds.has(v.id)) : vehicles;
-  const managerAccounts = team.filter((m) => m.role === "manager" && Boolean(m.full_name && m.identity_number));
+  const managerAccounts = team.filter((m) => m.role === "manager" && Boolean(
+    m.first_name && m.middle_name && m.last_name && m.identity_type && m.identity_number &&
+    m.residence && m.has_family !== null && m.has_family !== undefined && m.witness_name &&
+    m.witness_phone && m.witness_nida && m.witness_residence
+  ));
 
   // Search looks at name, phone and vehicle names.
   const q = search.trim().toLowerCase();
@@ -382,6 +386,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
                   <b className="up-name">{m.full_name || m.username}</b><span className="up-line">@{m.username}</span>
                   <span className="up-line">📞 {m.phone || "—"}</span>
                   <span className="up-line">🚘 {m.vehicles.length ? m.vehicles.map((v) => v.name).join(", ") : "Hakuna gari"}</span>
+                  {m.role === "driver" && m.manager_profile_username && <span className="up-line">Akaunti ya Manager: @{m.manager_profile_username}</span>}
                 </div>
                 <div className="up-side">
                   <span className={"up-badge " + m.role}>{m.role === "manager" ? "Manager" : "Driver"}</span>
