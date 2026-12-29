@@ -88,7 +88,7 @@ function initials(name: string): string {
   return name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 }
 
-export default function UsersPage({ vehicles }: { vehicles: Vehicle[] }) {
+export default function UsersPage({ vehicles, businessName, businessLogo }: { vehicles: Vehicle[]; businessName: string; businessLogo: string }) {
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -267,7 +267,7 @@ export default function UsersPage({ vehicles }: { vehicles: Vehicle[] }) {
           <b>Total Users: {team.length}</b>
           <small>{managers} Managers, {drivers} Drivers</small>
         </div>
-        <span className="up-brand">AdyBajaj<em>Together We Grow</em></span>
+        <span className="up-brand">{businessLogo ? <img src={businessLogo} alt="" /> : null}<span>{businessName || "Usafiri360"}<em>Usimamizi wa timu</em></span></span>
       </footer>
     </div>
   );
