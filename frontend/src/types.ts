@@ -3,6 +3,7 @@ export interface DriverPeriod {
   driver_name: string;
   phone: string;
   from_date: string;
+  to_date?: string | null;
   email?: string;
   residence?: string;
   guarantor_name?: string;
