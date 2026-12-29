@@ -869,6 +869,8 @@ class TeamViewSet(viewsets.ViewSet):
         role = d.get("role", m.role)
         if role not in ("manager", "driver"):
             return Response({"role": "Role si sahihi."}, status=400)
+        if role != m.role:
+            return Response({"role": "Role ya akaunti haiwezi kubadilishwa. Sajili akaunti tofauti ya Manager au Driver."}, status=400)
         vehicles = None
         if "vehicles" in d:
             vehicles = self._owned_vehicles(request, d.get("vehicles") or [])
