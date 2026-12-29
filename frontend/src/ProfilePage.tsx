@@ -6,7 +6,7 @@ import AppDialog from "./AppDialog";
 
 const ROLE_LABEL: Record<string, string> = { owner: "Owner", manager: "Manager", driver: "Driver" };
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-type Field = "name" | "phone" | "email";
+type Field = "name" | "phone" | "email" | "business_name";
 
 export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) => void }) {
   const fb = useFeedback();
@@ -16,14 +16,16 @@ export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) =
   const [editing, setEditing] = useState<Field | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const businessLogoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     getMe().then((p) => { setMe(p); setAvatar(p.avatar); })
       .catch((e: Error) => setLoadError(e.message));
   }, []);
 
-  // Inatuma data kwa server. Ikifanikiwa: popup ya ushindi. Ikishindwa: popup ya kosa yenye ujumbe wa server.
+  // Inatuma data kwa server. Ikifanikiwa, inasasisha pia taarifa zinazoonekana sehemu nyingine za app.
   async function run(data: Parameters<typeof patchMe>[0], okMsg: string, failTitle?: string): Promise<boolean> {
     setBusy(true);
     try {
@@ -52,9 +54,45 @@ export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) =
     }
   }
 
+  async function pickBusinessLogo(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    setLogoBusy(true);
+    try {
+      const logo = await fileToAvatar(f);
+      const updated = await patchMe({ business_logo: logo });
+      setMe(updated);
+      onChanged(updated);
+      fb.success("Logo ya biashara imebadilishwa.");
+    } catch (err) {
+      fb.error((err as Error).message, "Logo haikuhifadhiwa");
+    } finally {
+      setLogoBusy(false);
+    }
+  }
+
+  async function removeBusinessLogo() {
+    setLogoBusy(true);
+    try {
+      const updated = await patchMe({ business_logo: "" });
+      setMe(updated);
+      onChanged(updated);
+      fb.success("Logo ya biashara imeondolewa.");
+    } catch (err) {
+      fb.error((err as Error).message, "Logo haikuondolewa");
+    } finally {
+      setLogoBusy(false);
+    }
+  }
+
   function startEdit(field: Field) {
     if (!me) return;
-    setDraft(field === "name" ? me.full_name : field === "phone" ? me.phone : me.email);
+    setDraft(
+      field === "name" ? me.full_name :
+      field === "phone" ? me.phone :
+      field === "email" ? me.email : me.business_name
+    );
     setEditing(field);
   }
 
@@ -71,8 +109,12 @@ export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) =
       return void run({ phone: value.replace(/\s/g, "") }, "Namba ya simu imehifadhiwa.", "Namba haikuhifadhiwa");
     }
     if (editing === "name") {
-      if (!value) return fb.warning("Jina haliwezi kuwa tupu.", "Jina inahitajika");
-      return void run({ full_name: value }, "Jina limehifadhiwa.", "Jina haikuhifadhiwa");
+      if (!value) return fb.warning("Jina haliwezi kuwa tupu.", "Jina linahitajika");
+      return void run({ full_name: value }, "Jina limehifadhiwa.", "Jina halikuhifadhiwa");
+    }
+    if (editing === "business_name") {
+      if (!value) return fb.warning("Jina la biashara haliwezi kuwa tupu.", "Jina linahitajika");
+      return void run({ business_name: value }, "Jina la biashara limehifadhiwa.", "Jina halikuhifadhiwa");
     }
   }
 
@@ -103,7 +145,7 @@ export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) =
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
               </button>
             )}
-            <input ref={fileRef} type="file" accept="image/*" onChange={pickPhoto} hidden />
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={pickPhoto} hidden />
           </div>
 
           <div className="profile-title">
@@ -126,13 +168,52 @@ export default function ProfilePage({ onChanged }: { onChanged: (p: MeProfile) =
         </div>
       </section>
 
+      {me.role === "owner" && (
+        <section className="card profile-section">
+          <h3>Utambulisho wa biashara</h3>
+          <p className="hint">Jina na logo hizi zitaonekana kwenye mfumo na vichwa vya ripoti zako.</p>
+          <div className="contact-row">
+            <div className="contact-label">Jina la kampuni / biashara</div>
+            {editing === "business_name" ? (
+              <AppDialog title="Hariri jina la biashara" onClose={() => setEditing(null)} size="small">
+                <form className="inline-edit" onSubmit={saveField}>
+                  <input autoFocus value={draft} maxLength={120} onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Jina la kampuni au lako" />
+                  <InlineActions busy={busy} onCancel={() => setEditing(null)} />
+                </form>
+              </AppDialog>
+            ) : (
+              <div className="contact-value">
+                <span>{me.business_name || "Halijawekwa"}</span>
+                <button type="button" className="icon-edit" onClick={() => startEdit("business_name")}>Hariri</button>
+              </div>
+            )}
+          </div>
+          <div className="contact-row">
+            <div className="contact-label">Logo ya biashara</div>
+            <div className="contact-value" style={{ alignItems: "center", gap: 12 }}>
+              {me.business_logo
+                ? <img src={me.business_logo} alt="Logo ya biashara" style={{ width: 76, height: 64, objectFit: "contain" }} />
+                : <span className="hint">Bado hakuna logo</span>}
+              <div className="row">
+                <button type="button" className="icon-edit" disabled={logoBusy} onClick={() => businessLogoRef.current?.click()}>
+                  {logoBusy ? "Inahifadhi..." : me.business_logo ? "Badili logo" : "Pakia logo"}
+                </button>
+                {me.business_logo && <button type="button" className="icon-edit" disabled={logoBusy} onClick={removeBusinessLogo}>Ondoa</button>}
+              </div>
+              <input ref={businessLogoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={pickBusinessLogo} hidden />
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="card profile-section">
         <h3>Taarifa za mawasiliano</h3>
         {rows.map((r) => (
           <div className="contact-row" key={r.field}>
             <div className="contact-label">{r.label}</div>
             {editing === r.field ? (
-              <AppDialog title={`Hariri ${r.label.toLowerCase()}`} onClose={() => setEditing(null)} size="small">
+              <AppDialog title={"Hariri " + r.label.toLowerCase()} onClose={() => setEditing(null)} size="small">
                 <form className="inline-edit" onSubmit={saveField}>
                   <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
                     inputMode={r.field === "phone" ? "tel" : "email"}
