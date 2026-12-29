@@ -14,7 +14,7 @@ from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import (Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, KeepTogether)
+from reportlab.platypus import (Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, KeepTogether, Image)
 
 from fleet.reports import MONTHS_SW
 from fleet.pdf_charts import chart_flowables
@@ -27,7 +27,11 @@ AMBER = colors.HexColor("#d97706")
 SLATE = colors.HexColor("#64748b")
 LINE = colors.HexColor("#e2e8f0")
 ZEBRA = colors.HexColor("#fffbeb")
-HEADER_BG = colors.HexColor("#fbbf24")
+HEADER_BG = colors.HexColor("#d1fae5")
+BRAND = colors.HexColor("#047857")
+BRAND_DARK = colors.HexColor("#064e3b")
+BRAND_PALE = colors.HexColor("#ecfdf5")
+GOLD = colors.HexColor("#f59e0b")
 TRACK = colors.HexColor("#e2e8f0")
 PAGE_W, PAGE_H = landscape(A4)
 MARGIN = 14 * mm
@@ -89,29 +93,53 @@ def bar(width: float, p: float, color, h: float = 5):
     return d
 
 
+def _logo_bytes(report):
+    logo = report.get("business_logo") or ""
+    match = re.match(r"^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$", logo)
+    if not match:
+        return None
+    try:
+        return BytesIO(base64.b64decode(match.group(1), validate=True))
+    except Exception:
+        return None
+
+
 def _header_footer(canvas, doc, report):
     canvas.saveState()
-    canvas.setFillColor(NAVY)
-    canvas.rect(0, PAGE_H - 12 * mm, PAGE_W, 12 * mm, fill=1, stroke=0)
-    canvas.setFillColor(colors.white)
-    canvas.setFont("Helvetica-Bold", 9)
-    logo = report.get("business_logo") or ""
-    if logo:
+    header_h = 18 * mm
+    canvas.setFillColor(BRAND_DARK)
+    canvas.rect(0, PAGE_H - header_h, PAGE_W, header_h, fill=1, stroke=0)
+    canvas.setFillColor(GOLD)
+    canvas.rect(0, PAGE_H - header_h, PAGE_W, 1.3 * mm, fill=1, stroke=0)
+    logo_stream = _logo_bytes(report)
+    text_x = MARGIN
+    if logo_stream:
         try:
-            match = re.match(r"^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$", logo)
-            if match:
-                raw = base64.b64decode(match.group(1), validate=True)
-                canvas.drawImage(ImageReader(BytesIO(raw)), MARGIN, PAGE_H - 10 * mm, width=8 * mm, height=8 * mm,
-                                 preserveAspectRatio=True, mask="auto")
+            canvas.drawImage(ImageReader(logo_stream), MARGIN, PAGE_H - 15.5 * mm,
+                             width=12 * mm, height=12 * mm, preserveAspectRatio=True,
+                             anchor="c", mask="auto")
+            text_x += 16 * mm
         except Exception:
             pass
-    canvas.drawString(MARGIN + (11 * mm if logo else 0), PAGE_H - 8 * mm, (report["business_name"] or "Usafiri360").upper())
-    canvas.setFont("Helvetica", 9)
-    canvas.drawRightString(PAGE_W - MARGIN, PAGE_H - 8 * mm, f"{report['title']}: {report['subtitle']}")
+    name = str(report.get("business_name") or "Usafiri360").strip()
+    right_title = f"{report.get('title', 'Ripoti')}: {report.get('subtitle', '')}"
+    max_name_w = PAGE_W - MARGIN - text_x - 82 * mm
+    font_size = 11
+    while font_size > 7 and canvas.stringWidth(name.upper(), "Helvetica-Bold", font_size) > max_name_w:
+        font_size -= 0.5
+    canvas.setFillColor(colors.white)
+    canvas.setFont("Helvetica-Bold", font_size)
+    canvas.drawString(text_x, PAGE_H - 10.5 * mm, name.upper())
+    canvas.setFont("Helvetica", 7.5)
+    canvas.setFillColor(colors.HexColor("#d1fae5"))
+    canvas.drawRightString(PAGE_W - MARGIN, PAGE_H - 10.5 * mm, right_title[:90])
+    canvas.setStrokeColor(colors.HexColor("#a7f3d0"))
+    canvas.setLineWidth(0.5)
+    canvas.line(MARGIN, 9.5 * mm, PAGE_W - MARGIN, 9.5 * mm)
     canvas.setFillColor(SLATE)
     canvas.setFont("Helvetica", 7.5)
-    canvas.drawString(MARGIN, 7 * mm, f"Imetolewa {report['generated']} · Usafiri360 · Ripoti ya kifedha")
-    canvas.drawRightString(PAGE_W - MARGIN, 7 * mm, f"Ukurasa {doc.page}")
+    canvas.drawString(MARGIN, 6 * mm, f"Imetolewa {report['generated']} · {name} · Ripoti ya biashara")
+    canvas.drawRightString(PAGE_W - MARGIN, 6 * mm, f"Ukurasa {doc.page}")
     canvas.restoreState()
 
 
@@ -156,7 +184,7 @@ def build_pdf(report: dict) -> bytes:
     single = report.get("single_month", False)
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=MARGIN, rightMargin=MARGIN,
-                            topMargin=18 * mm, bottomMargin=14 * mm,
+                            topMargin=25 * mm, bottomMargin=14 * mm,
                             title=f"{report['title']} {report['subtitle']}", author=report["business_name"])
     story = []
 
@@ -171,8 +199,35 @@ def build_pdf(report: dict) -> bytes:
     # Escape user-controlled text before ReportLab parses Paragraph markup.
     safe_business_name = escape(str(report.get('business_name') or 'Usafiri360'))
     safe_scope = escape(str(scope))
-    story.append(Paragraph(f"{report['title']}: {report['subtitle']}", S["h1"]))
-    story.append(Paragraph(f"{safe_business_name} · Kipindi: {period} · Wigo: {safe_scope}", S["sub"]))
+    logo_stream = _logo_bytes(report)
+    if logo_stream:
+        try:
+            logo_flowable = Image(logo_stream, width=20 * mm, height=20 * mm, kind="proportional")
+        except Exception:
+            logo_flowable = Paragraph("<b>U360</b>", ParagraphStyle("brandmark", parent=S["h1"], textColor=BRAND))
+    else:
+        logo_flowable = Paragraph("<b>U360</b>", ParagraphStyle("brandmark", parent=S["h1"], textColor=BRAND, fontSize=15))
+    brand_name_style = ParagraphStyle("brand_name", parent=S["h1"], fontSize=18, leading=21,
+                                       textColor=BRAND_DARK, spaceAfter=3)
+    report_title_style = ParagraphStyle("report_title", parent=S["sub"], fontName="Helvetica-Bold",
+                                        fontSize=10, leading=13, textColor=NAVY)
+    brand_details = [
+        Paragraph(safe_business_name, brand_name_style),
+        Paragraph(f"{_safe_text(report['title'])}: {_safe_text(report['subtitle'])}", report_title_style),
+        Paragraph(f"Kipindi: {_safe_text(period)}  ·  Wigo: {_safe_text(scope)}", S["sub"]),
+    ]
+    title_table = Table([[logo_flowable, brand_details]], colWidths=[25 * mm, AVAIL - 25 * mm])
+    title_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), BRAND_PALE),
+        ("BOX", (0, 0), (-1, -1), 0.9, colors.HexColor("#a7f3d0")),
+        ("LINEBEFORE", (1, 0), (1, 0), 1.2, BRAND),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 9),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+        ("TOPPADDING", (0, 0), (-1, -1), 9),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+    ]))
+    story.append(title_table)
     story.append(Spacer(1, 10))
 
     # --- KPI cards with percentages -----------------------------------------
