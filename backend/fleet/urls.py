@@ -52,6 +52,7 @@ urlpatterns = [
 
     path("challenges/", views.ChallengeViewSet.as_view({"get": "list", "post": "create"})),
     path("challenges/<int:pk>/solve/", views.ChallengeViewSet.as_view({"post": "solve"})),
+    path("team/former-drivers/", views.FormerDriversView.as_view()),
     path("team/", views.TeamViewSet.as_view({"get": "list", "post": "create"})),
     path("team/<int:pk>/", views.TeamViewSet.as_view({"patch": "partial_update", "delete": "destroy"})),
 

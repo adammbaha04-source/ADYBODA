@@ -40,7 +40,7 @@ from fleet.serializers import (
     TeamMemberSerializer, ChallengeSerializer, DowntimeEventSerializer,
     DriverReliabilityEventSerializer, KPISettingSerializer, AssetRecordSerializer,
 )
-from fleet.services import build_config, vehicle_debt, debt_summary, serialize_entries
+from fleet.services import build_config, vehicle_debt, debt_summary, serialize_entries, driver_period_balances
 
 
 # ---------------------------------------------------------------- helpers
@@ -332,7 +332,13 @@ class DriverPeriodViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
         if previous:
             previous.to_date = start - _dt.timedelta(days=1)
             previous.save(update_fields=["to_date"])
-        serializer.save(vehicle=vehicle)
+        membership = Membership.objects.filter(role="driver", is_active=True, vehicles=vehicle).select_related("user").first()
+        serializer.save(vehicle=vehicle, membership=membership)
+
+    def perform_destroy(self, instance):
+        if instance.returns.exists() or instance.manual_entries.exists() or instance.payment_records.exists():
+            raise ValidationError("Kipindi hiki kina historia ya fedha; hakiwezi kufutwa.")
+        instance.delete()
 
 
 class ReturnViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
@@ -378,8 +384,37 @@ class ManualLedgerViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet
         return ManualLedgerEntry.objects.filter(vehicle__in=vehicles_for(self.request.user))
 
     def perform_create(self, serializer):
-        serializer.save(vehicle=self.owned_vehicle(self.request.data.get("vehicle")),
-                        created_by=self.request.user)
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        data = serializer.validated_data
+        period = data.get("driver_period")
+        if period and period.vehicle_id != vehicle.id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        if period is None:
+            period = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=data["day"]).filter(
+                Q(to_date__isnull=True) | Q(to_date__gte=data["day"])
+            ).order_by("-from_date").first()
+        if data["kind"] in ("MANUAL_DEBT", "CARRY_OVER") and period and not (
+            period.from_date <= data["day"] and (period.to_date is None or data["day"] <= period.to_date)
+        ):
+            raise ValidationError({"driver_period": "Deni jipya lazima liwekwe ndani ya kipindi cha kazi cha dereva huyo."})
+        if data["kind"] == "MANUAL_PAYMENT" and period is None:
+            raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
+        serializer.save(vehicle=vehicle, driver_period=period, created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        period = serializer.validated_data.get("driver_period", instance.driver_period)
+        if period and period.vehicle_id != instance.vehicle_id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        kind = serializer.validated_data.get("kind", instance.kind)
+        day = serializer.validated_data.get("day", instance.day)
+        if kind in ("MANUAL_DEBT", "CARRY_OVER") and period and not (
+            period.from_date <= day and (period.to_date is None or day <= period.to_date)
+        ):
+            raise ValidationError({"driver_period": "Deni jipya lazima liwekwe ndani ya kipindi cha kazi cha dereva huyo."})
+        if kind == "MANUAL_PAYMENT" and period is None:
+            raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
+        serializer.save()
 
 
 class _VehicleChildViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
@@ -398,6 +433,30 @@ class _VehicleChildViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSe
 class PaymentRecordViewSet(_VehicleChildViewSet):
     model = PaymentRecord
     serializer_class = PaymentRecordSerializer
+
+    def perform_create(self, serializer):
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        data = serializer.validated_data
+        period = data.get("driver_period")
+        if period and period.vehicle_id != vehicle.id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        if data.get("payment_type") == "debt_payment" and period is None:
+            period = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=data["day"]).filter(
+                Q(to_date__isnull=True) | Q(to_date__gte=data["day"])
+            ).order_by("-from_date").first()
+            if period is None:
+                raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
+        serializer.save(vehicle=vehicle, driver_period=period)
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        period = serializer.validated_data.get("driver_period", instance.driver_period)
+        if period and period.vehicle_id != instance.vehicle_id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        payment_type = serializer.validated_data.get("payment_type", instance.payment_type)
+        if payment_type == "debt_payment" and period is None:
+            raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
+        serializer.save()
 
 
 class ServiceRecordViewSet(_VehicleChildViewSet):
@@ -611,6 +670,53 @@ class ReportView(APIView):
 
 # ---------------------------------------------------------------- team
 
+class FormerDriversView(APIView):
+    """Owner-only archive of ended driver work periods and their independent debt balances."""
+    permission_classes = [ScopedPermission]
+
+    def get(self, request):
+        _require_owner(request)
+        periods = DriverPeriod.objects.filter(
+            vehicle__owner=request.user, to_date__isnull=False
+        ).select_related("vehicle", "membership").order_by("-to_date", "-id")
+        balances = {}
+        payload = []
+        for period in periods:
+            if period.vehicle_id not in balances:
+                balances[period.vehicle_id] = driver_period_balances(
+                    period.vehicle, timezone.localdate().strftime("%Y-%m")
+                )
+            summary = balances[period.vehicle_id].get(period.id, {
+                "balance": 0, "debt_added": 0, "payments": 0, "entries": []
+            })
+            payload.append({
+                "id": period.id,
+                "driver_name": period.driver_name,
+                "phone": period.phone,
+                "vehicle_id": period.vehicle_id,
+                "vehicle_name": period.vehicle.name,
+                "from_date": period.from_date,
+                "to_date": period.to_date,
+                "reason": period.reason,
+                "balance": summary["balance"],
+                "debt_added": summary["debt_added"],
+                "payments": summary["payments"],
+                "income": list(period.returns.order_by("day").values(
+                    "id", "day", "amount", "is_excess", "record_month", "week_number"
+                )),
+                "manual_debts": list(period.manual_entries.filter(
+                    kind__in=["MANUAL_DEBT", "CARRY_OVER"]
+                ).order_by("day").values("id", "kind", "day", "amount", "note")),
+                "manual_payments": list(period.manual_entries.filter(
+                    kind="MANUAL_PAYMENT"
+                ).order_by("day").values("id", "kind", "day", "amount", "note")),
+                "debt_payments": list(period.payment_records.filter(
+                    payment_type="debt_payment"
+                ).order_by("day").values("id", "day", "amount", "note")),
+            })
+        return Response(payload)
+
+
 class TeamViewSet(viewsets.ViewSet):
     """Owner registers, lists and removes managers and drivers. Staff cannot use this."""
     permission_classes = [ScopedPermission]
@@ -619,7 +725,7 @@ class TeamViewSet(viewsets.ViewSet):
     def list(self, request):
         _require_owner(request)
         rows = []
-        for m in Membership.objects.filter(business_owner=request.user).select_related("user").prefetch_related("vehicles"):
+        for m in Membership.objects.filter(business_owner=request.user, is_active=True).select_related("user").prefetch_related("vehicles"):
             rows.append({"id": m.id, "username": m.user.username, "role": m.role, "phone": m.phone,
                          "vehicles": [{"id": v.id, "name": v.name} for v in m.vehicles.all()]})
         return Response(rows)
@@ -635,11 +741,25 @@ class TeamViewSet(viewsets.ViewSet):
             validate_password(d["password"], user=candidate)
         except DjangoValidationError as exc:
             return Response({"password": list(exc.messages)}, status=400)
-        if User.objects.filter(username=d["username"]).exists():
-            return Response({"username": "Jina hili limeshatumika."}, status=400)
+        existing = User.objects.filter(username=d["username"]).first()
         mine = Vehicle.objects.filter(owner=request.user, id__in=d.get("vehicles", []))
         if d["role"] == "driver" and mine.count() > 1:
             return Response({"vehicles": "Dereva anapangiwa gari moja tu."}, status=400)
+        if existing:
+            archived = Membership.objects.filter(
+                user=existing, business_owner=request.user, role="driver", is_active=False
+            ).first()
+            if not archived or d["role"] != "driver":
+                return Response({"username": "Jina hili limeshatumika."}, status=400)
+            existing.set_password(d["password"])
+            existing.is_active = True
+            existing.save(update_fields=["password", "is_active"])
+            archived.is_active = True
+            archived.phone = d.get("phone", "")
+            archived.save(update_fields=["is_active", "phone"])
+            archived.vehicles.set(mine)
+            return Response({"id": archived.id, "username": existing.username,
+                             "role": archived.role, "reactivated": True}, status=201)
         user = get_user_model().objects.create_user(username=d["username"], password=d["password"])
         m = Membership.objects.create(user=user, business_owner=request.user, role=d["role"], phone=d.get("phone", ""))
         m.vehicles.set(mine)
@@ -649,8 +769,23 @@ class TeamViewSet(viewsets.ViewSet):
         _require_owner(request)
         m = get_object_or_404(Membership, pk=pk, business_owner=request.user)
         user = m.user
-        m.delete()
-        user.delete()  # pia hufuta Token zake
+        m.is_active = False
+        m.save(update_fields=["is_active"])
+        user.is_active = False
+        user.save(update_fields=["is_active"])
+        if m.role == "driver":
+            today = timezone.localdate()
+            # Link legacy open periods to the account being archived before closing them.
+            for vehicle in m.vehicles.all():
+                period = DriverPeriod.objects.filter(
+                    vehicle=vehicle, to_date__isnull=True
+                ).order_by("-from_date").first()
+                if period and period.from_date <= today and period.membership_id in (None, m.id):
+                    period.membership = m
+                    period.to_date = today
+                    period.save(update_fields=["membership", "to_date"])
+        Token.objects.filter(user=user).delete()
+        DeviceSession.objects.filter(user=user).delete()
         return Response(status=204)
 
     def partial_update(self, request, pk=None):

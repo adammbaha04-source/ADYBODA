@@ -211,6 +211,7 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
 
   const [formMode, setFormMode] = useState<Mode | null>(null);
   const [fVehicle, setFVehicle] = useState("");
+  const [fDriverPeriod, setFDriverPeriod] = useState("");
   const [fDay, setFDay] = useState(todayYMD());
   const [fAmount, setFAmount] = useState("");
   const [fNote, setFNote] = useState("");
@@ -321,6 +322,7 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
   function openForm(mode: Mode, vehicleId?: number) {
     setFormMode(mode);
     setFVehicle(vehicleId ? String(vehicleId) : "");
+    setFDriverPeriod("");
     setFDay(todayYMD());
     setFAmount("");
     setFNote("");
@@ -344,6 +346,10 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
       setError("Select a vehicle");
       return;
     }
+    if (formMode === "payment" && !fDriverPeriod) {
+      setError("Chagua dereva ambaye deni lake unalipia.");
+      return;
+    }
     clearMessages();
     setSaving(true);
     try {
@@ -353,6 +359,7 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
         fDay,
         Number(fAmount),
         fNote.trim(),
+        formMode === "payment" ? Number(fDriverPeriod) : undefined,
       );
       setNotice(formMode === "debt" ? "Debt added" : "Payment recorded");
       setFormMode(null);
@@ -416,13 +423,24 @@ export default function DebtPage({ vehicles, month, period, onNavigate, canEditL
           <h3>{formMode === "debt" ? "Add Debt" : "Record Payment"}</h3>
           <label>
             Vehicle
-            <select value={fVehicle} onChange={(e) => setFVehicle(e.target.value)} required>
+            <select value={fVehicle} onChange={(e) => { setFVehicle(e.target.value); setFDriverPeriod(""); }} required>
               <option value="">Select vehicle</option>
               {vs.map((v) => (
                 <option key={v.id} value={v.id}>{v.name}</option>
               ))}
             </select>
           </label>
+          {formMode === "payment" && (
+            <label>
+              Deni la dereva gani unalipia?
+              <select value={fDriverPeriod} onChange={(e) => setFDriverPeriod(e.target.value)} required>
+                <option value="">Chagua dereva / kipindi</option>
+                {(vs.find((v) => String(v.id) === fVehicle)?.driver_periods ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>{p.driver_name || "Dereva"} · {p.from_date} – {p.to_date || "Sasa"}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Date
             <input type="date" value={fDay} onChange={(e) => setFDay(e.target.value)} required />

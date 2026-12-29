@@ -16,11 +16,11 @@ class DriverPeriodSerializer(serializers.ModelSerializer):
         end = attrs.get("to_date", getattr(self.instance, "to_date", None))
         if start and end and end < start:
             raise serializers.ValidationError({"to_date": "Tarehe ya mwisho haiwezi kuwa kabla ya tarehe ya kuanza."})
-        if self.instance and self.instance.returns.exists():
+        if self.instance and (self.instance.returns.exists() or self.instance.manual_entries.exists() or self.instance.payment_records.exists()):
             if "from_date" in attrs and attrs["from_date"] != self.instance.from_date:
-                raise serializers.ValidationError({"from_date": "Historia ya dereva yenye rejesho haiwezi kuhamishwa."})
+                raise serializers.ValidationError({"from_date": "Historia ya dereva yenye miamala haiwezi kuhamishwa."})
             if "to_date" in attrs and attrs["to_date"] != self.instance.to_date:
-                raise serializers.ValidationError({"to_date": "Historia ya dereva yenye rejesho haiwezi kubadilishwa."})
+                raise serializers.ValidationError({"to_date": "Historia ya dereva yenye miamala haiwezi kubadilishwa."})
         return attrs
 
 
@@ -68,7 +68,7 @@ class VehicleSerializer(serializers.ModelSerializer):
     def get_driver_account(self, obj):
         """Profile ya dereva aliyesajiliwa kwenye gari hili (jina, simu, picha). None kama hakuna."""
         from fleet.models import Membership, UserProfile
-        m = Membership.objects.filter(role="driver", vehicles=obj).select_related("user").first()
+        m = Membership.objects.filter(role="driver", is_active=True, vehicles=obj).select_related("user").first()
         if m is None:
             return None
         p = UserProfile.objects.filter(user=m.user).first()
@@ -163,14 +163,14 @@ class LostDaysSerializer(serializers.ModelSerializer):
 class ManualLedgerEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = ManualLedgerEntry
-        fields = ["id", "vehicle", "kind", "day", "amount", "note", "confirmed_at"]
+        fields = ["id", "vehicle", "driver_period", "kind", "day", "amount", "note", "confirmed_at"]
         read_only_fields = ["vehicle", "confirmed_at"]
 
 
 class PaymentRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = PaymentRecord
-        fields = ["id", "vehicle", "day", "payment_type", "amount", "note", "confirmed_at",
+        fields = ["id", "vehicle", "driver_period", "day", "payment_type", "amount", "note", "confirmed_at",
                   "start_date", "end_date", "is_paid"]
         read_only_fields = ["vehicle", "confirmed_at"]
 

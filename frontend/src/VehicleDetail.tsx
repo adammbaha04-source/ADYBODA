@@ -165,6 +165,7 @@ export default function VehicleDetail(props: {
   const [editId, setEditId] = useState<number | null>(null);
   const [editLostId, setEditLostId] = useState<number | null>(null);
   const [fPayType, setFPayType] = useState("TRA");
+  const [fDebtPeriod, setFDebtPeriod] = useState("");
   const [fTool, setFTool] = useState("");
   const [fCount, setFCount] = useState("1");
   const [fUnit, setFUnit] = useState("");
@@ -320,6 +321,8 @@ export default function VehicleDetail(props: {
     setFMStart(todayYMD());
     setFMCurrent("");
     setGovErr("");
+    setFDebtPeriod("");
+    setFPayType("TRA");
   }
 
   function open(key: Form | "saveMonth" | "delete") {
@@ -363,6 +366,7 @@ export default function VehicleDetail(props: {
     setNotice("");
     setFDay(p.day);
     setFPayType(p.payment_type);
+    setFDebtPeriod(p.driver_period ? String(p.driver_period) : "");
     setFAmount(String(p.amount));
     setFNote(p.note ?? "");
     setEditKind("payment");
@@ -516,8 +520,12 @@ export default function VehicleDetail(props: {
 
   function submitPayment(e: FormEvent) {
     e.preventDefault();
+    if (fPayType === "debt_payment" && !fDebtPeriod) {
+      setError("Chagua dereva ambaye deni lake unalipia.");
+      return;
+    }
     run(
-      () => createPayment(vehicle.id, fDay, fPayType, Number(fAmount), fNote.trim()),
+      () => createPayment(vehicle.id, fDay, fPayType, Number(fAmount), fNote.trim(), fPayType === "debt_payment" ? Number(fDebtPeriod) : undefined),
       "Malipo yamehifadhiwa.",
     );
   }
@@ -562,7 +570,7 @@ export default function VehicleDetail(props: {
     const note = fNote.trim();
     if (kind === "payment") {
       run(
-        () => updateRecord("payment-records", id, { day, payment_type: fPayType, amount, note }),
+        () => updateRecord("payment-records", id, { day, payment_type: fPayType, amount, note, ...(fPayType === "debt_payment" && fDebtPeriod ? { driver_period: Number(fDebtPeriod) } : {}) }),
         "Malipo yamehaririwa.",
       );
       return;
@@ -1107,6 +1115,17 @@ export default function VehicleDetail(props: {
                   ))}
                 </select>
               </label>
+              {fPayType === "debt_payment" && (
+                <label>
+                  Deni la dereva gani unalipia?
+                  <select value={fDebtPeriod} onChange={(e) => setFDebtPeriod(e.target.value)} required>
+                    <option value="">Chagua dereva / kipindi</option>
+                    {(vehicle.driver_periods ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.driver_name || "Dereva"} · {p.from_date} – {p.to_date || "Sasa"}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {govBox}
               <label>
                 Tarehe ya Malipo
@@ -1154,6 +1173,17 @@ export default function VehicleDetail(props: {
                       <option key={p.key} value={p.key}>
                         {p.label}
                       </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {editKind === "payment" && fPayType === "debt_payment" && (
+                <label>
+                  Deni la dereva gani unalipia?
+                  <select value={fDebtPeriod} onChange={(e) => setFDebtPeriod(e.target.value)} required>
+                    <option value="">Chagua dereva / kipindi</option>
+                    {(vehicle.driver_periods ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.driver_name || "Dereva"} · {p.from_date} – {p.to_date || "Sasa"}</option>
                     ))}
                   </select>
                 </label>

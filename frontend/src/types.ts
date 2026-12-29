@@ -3,6 +3,7 @@ export interface DriverPeriod {
   driver_name: string;
   phone: string;
   from_date: string;
+  to_date?: string | null;
   email?: string;
   residence?: string;
   guarantor_name?: string;
@@ -77,7 +78,7 @@ export interface LostDays {
 }
 
 export interface PaymentRecord {
-  id: number; day: string; payment_type: string; amount: number; note: string;
+  id: number; vehicle?: number; driver_period?: number | null; day: string; payment_type: string; amount: number; note: string;
   start_date?: string | null; end_date?: string | null; is_paid?: boolean;
 }
 export interface ServiceRecord { id: number; day: string; tool: string; count: number; unit_price: number; seller: string; note: string; is_paid: boolean; total: number; }
@@ -118,4 +119,14 @@ export interface AssetRecord {
   book_value: number;
   created_at: string;
   updated_at: string;
+}
+
+
+export interface FormerDriverArchive {
+  id: number; driver_name: string; phone: string; vehicle_id: number; vehicle_name: string;
+  from_date: string; to_date: string; reason: string; balance: number; debt_added: number; payments: number;
+  income: { id: number; day: string; amount: number; is_excess: boolean; record_month: string; week_number: number | null }[];
+  manual_debts: { id: number; kind: string; day: string; amount: number; note: string }[];
+  manual_payments: { id: number; kind: string; day: string; amount: number; note: string }[];
+  debt_payments: { id: number; day: string; amount: number; note: string }[];
 }

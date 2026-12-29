@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { createTeamMember, deleteTeamMember, listTeam } from "./api";
+import { createTeamMember, deleteTeamMember, listTeam, listFormerDrivers } from "./api";
 import { updateTeamMember } from "./api_extra";
-import type { TeamMember, Vehicle } from "./types";
+import type { TeamMember, Vehicle, FormerDriverArchive } from "./types";
 import "./UsersPage.css";
 import AppDialog from "./AppDialog";
 
@@ -102,6 +102,9 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"ALL" | TeamRole>("ALL");
+  const [showFormer, setShowFormer] = useState(false);
+  const [formerDrivers, setFormerDrivers] = useState<FormerDriverArchive[]>([]);
+  const [formerBusy, setFormerBusy] = useState(false);
 
   async function load() {
     try { setTeam(await listTeam()); setError(""); }
@@ -133,9 +136,16 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
     finally { setBusy(false); }
   }
 
+  async function loadFormerDrivers() {
+    setFormerBusy(true);
+    try { setFormerDrivers(await listFormerDrivers()); setError(""); }
+    catch (e) { setError((e as Error).message); }
+    finally { setFormerBusy(false); }
+  }
+
   async function remove(m: TeamMember) {
-    if (!confirm(`Futa ${m.username} kutoka kwenye timu?`)) return;
-    try { await deleteTeamMember(m.id); setNotice("Mtumiaji amefutwa."); setError(""); load(); }
+    if (!confirm(`Sitisha akaunti ya ${m.username}? Historia na madeni yake vitahifadhiwa kwenye Madereva wa Zamani.`)) return;
+    try { await deleteTeamMember(m.id); setNotice("Akaunti imesitishwa; historia imehifadhiwa."); setError(""); load(); }
     catch (err) { setNotice(""); setError((err as Error).message); }
   }
 
@@ -207,6 +217,49 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
         </AppDialog>
       )}
 
+      <button type="button" className="up-add" onClick={() => {
+        const next = !showFormer; setShowFormer(next); if (next) loadFormerDrivers();
+      }}>
+        {showFormer ? "Funga Madereva wa Zamani" : "Madereva wa Zamani"}
+      </button>
+
+      {showFormer && (
+        <section className="up-former">
+          <h3>Madereva wa Zamani</h3>
+          <p>Historia ya mapato, madeni na malipo kwa kila kipindi cha kazi.</p>
+          {formerBusy && <p>Inapakia kumbukumbu...</p>}
+          {!formerBusy && formerDrivers.length === 0 && <p className="up-empty">Hakuna kipindi cha dereva kilichofungwa.</p>}
+          {formerDrivers.map((d) => (
+            <article key={d.id} className="up-card">
+              <div className="up-row">
+                <div className="up-info">
+                  <b className="up-name">{d.driver_name || "Dereva asiye na jina"}</b>
+                  <span className="up-line">🚘 {d.vehicle_name} · {d.phone || "Simu haijawekwa"}</span>
+                  <span className="up-line">{d.from_date} hadi {d.to_date}</span>
+                  {d.reason && <span className="up-line">Sababu: {d.reason}</span>}
+                  <span className="up-line">Mapato: {d.income.length} rekodi · Madeni yaliyoongezwa: TSh {d.debt_added.toLocaleString("en-US")}</span>
+                  <span className="up-line">Malipo ya deni: TSh {d.payments.toLocaleString("en-US")}</span>
+                  <b className="up-line">Salio la deni: TSh {d.balance.toLocaleString("en-US")}</b>
+                </div>
+              </div>
+              <details>
+                <summary>Fungua historia ya miamala</summary>
+                <div className="up-former-records">
+                  <b>Mapato</b>
+                  {d.income.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")}{x.is_excess ? " · Ziada" : ""}</div>)}
+                  <b>Madeni ya Kakopa / Deni lililobaki</b>
+                  {d.manual_debts.map((x) => <div key={x.id}>{x.day} · {x.kind} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
+                  <b>Malipo ya deni (Kakopa)</b>
+                  {d.manual_payments.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
+                  <b>Malipo ya deni (rekodi za malipo)</b>
+                  {d.debt_payments.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
+                </div>
+              </details>
+            </article>
+          ))}
+        </section>
+      )}
+
       <div className="up-tools">
         <label className="up-search">
           <span>🔍</span>
@@ -251,8 +304,8 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
                   <div className="up-actions">
                     <button type="button" className="up-btn edit" aria-label={`Hariri ${m.username}`}
                       onClick={() => { setEditingId(m.id); setNotice(""); }}>✏️</button>
-                    <button type="button" className="up-btn del" aria-label={`Futa ${m.username}`}
-                      onClick={() => remove(m)}>🗑️</button>
+                    <button type="button" className="up-btn del" aria-label={`Sitisha ${m.username}`}
+                      onClick={() => remove(m)}>⏸️</button>
                   </div>
                 </div>
               </div>

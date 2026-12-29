@@ -1,6 +1,6 @@
 import type {
   DebtResponse, ExpenseSummary, InsuranceRecord, LostDays, PaymentRecord,
-  PersonalExpense, ReturnRecord, ServiceRecord, TeamMember, TyreRecord, Vehicle, AssetRecord,
+  PersonalExpense, ReturnRecord, ServiceRecord, TeamMember, TyreRecord, Vehicle, AssetRecord, FormerDriverArchive,
 } from "./types";
 
 // Base URL ya backend. Inachukuliwa kutoka VITE_API_URL wakati wa build.
@@ -286,14 +286,14 @@ export const changeDriver = (vehicleId: number, driverName: string, phone: strin
 export const updateDriverPeriod = (periodId: number, data: Record<string, string>) => request(`/driver-periods/${periodId}/`, { method: "PATCH", body: JSON.stringify(data) });
 export const addLostDays = (vehicleId: number, month: string, weekNumber: number, days: number) => request("/lost-days/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, month, week_number: weekNumber, days }) });
 export const saveLostDays = (vehicleId: number, month: string, weekNumber: number, days: number, existingId?: number) => existingId ? request(`/lost-days/${existingId}/`, { method: "PATCH", body: JSON.stringify({ days }) }) : addLostDays(vehicleId, month, weekNumber, days);
-export const addManualEntry = (vehicleId: number, kind: string, day: string, amount: number, note: string) => request("/manual-entries/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, kind, day, amount, note }) });
+export const addManualEntry = (vehicleId: number, kind: string, day: string, amount: number, note: string, driver_period?: number) => request("/manual-entries/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, kind, day, amount, note, ...(driver_period ? { driver_period } : {}) }) });
 export const deleteVehicle = (id: number) => request<void>(`/vehicles/${id}/`, { method: "DELETE" });
 
 export const listPayments = (vehicleId: number) => request<PaymentRecord[]>(`/payment-records/?vehicle=${vehicleId}`);
 export const listServices = (vehicleId: number) => request<ServiceRecord[]>(`/service-records/?vehicle=${vehicleId}`);
 export const listTyres = (vehicleId: number) => request<TyreRecord[]>(`/tyre-records/?vehicle=${vehicleId}`);
 export const listInsurances = (vehicleId: number) => request<InsuranceRecord[]>(`/insurance-records/?vehicle=${vehicleId}`);
-export const createPayment = (vehicleId: number, day: string, paymentType: string, amount: number, note: string) => request<PaymentRecord>("/payment-records/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, day, payment_type: paymentType, amount, note }) });
+export const createPayment = (vehicleId: number, day: string, paymentType: string, amount: number, note: string, driverPeriod?: number) => request<PaymentRecord>("/payment-records/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, day, payment_type: paymentType, amount, note, ...(driverPeriod ? { driver_period: driverPeriod } : {}) }) });
 export const createService = (vehicleId: number, body: { day: string; tool: string; count: number; unit_price: number; seller: string; note: string; is_paid?: boolean; }) => request<ServiceRecord>("/service-records/", { method: "POST", body: JSON.stringify({ vehicle: vehicleId, ...body }) });
 export const updateTyre = (id: number, data: { retired_on?: string | null; tyre_number?: string; amount?: number; note?: string; }) => request<TyreRecord>(`/tyre-records/${id}/`, { method: "PATCH", body: JSON.stringify(data) });
 export const updateService = (id: number, body: { day: string; tool: string; count: number; unit_price: number; seller: string; note: string; }) => request<ServiceRecord>(`/service-records/${id}/`, { method: "PATCH", body: JSON.stringify(body) });
@@ -428,3 +428,6 @@ export async function upgradeLegacySession(): Promise<void> {
   });
   saveCredentials(data);
 }
+
+
+export const listFormerDrivers = () => request<FormerDriverArchive[]>("/team/former-drivers/");

@@ -32,9 +32,11 @@ class ReturnRecord:          # money paid in by the driver on a given day
 
 
 @dataclass
-class DriverPeriod:          # who was driving from this date onward
+class DriverPeriod:          # driver identity and work-period boundaries
     name: str
     from_date: date
+    id: Optional[int] = None
+    to_date: Optional[date] = None
 
 
 @dataclass
@@ -77,7 +79,8 @@ class DebtEntry:
     week_target: Optional[int] = None    # week rows: the target used for this week
     period_end: Optional[date] = None    # week rows: last day of the week (typed or automatic)
     week_days: Optional[int] = None      # week rows: working days used this week
-    week_loss: Optional[int] = None      # week rows: system main target minus target used (not debt)
+    week_loss: Optional[int] = None
+    driver_period_id: Optional[int] = None      # week rows: system main target minus target used (not debt)
 
 
 def _in_week(r, m, w):
@@ -118,11 +121,10 @@ def week_span(cfg: "VehicleConfig", month: str, w: Week) -> Week:
 def driver_for(periods: Sequence[DriverPeriod], day: date) -> Optional[DriverPeriod]:
     if not periods:
         return None
-    found = periods[0]
     for p in sorted(periods, key=lambda p: p.from_date):
-        if p.from_date <= day:
-            found = p
-    return found
+        if p.from_date <= day and (p.to_date is None or day <= p.to_date):
+            return p
+    return None
 
 
 def months_between(start: str, end: str) -> List[str]:
@@ -262,11 +264,14 @@ def generate_entries(cfg: VehicleConfig, returns: Sequence[ReturnRecord],
                                  week_loss=max(0, cfg.daily_target * cfg.working_days_count - target),
                                  confirmed=(all(r.confirmed for r in in_week) if in_week else None),
                                  notes=(f"Dereva: {name} - " if name else "") +
-                                       f"Week {w.number}: Income {income} vs Target {target}"))
+                                       f"Week {w.number}: Income {income} vs Target {target}",
+                                 driver_period_id=period.id if period else None))
         if m in cfg.no_carry_months and weeks:
             last = weeks[-1]
+            last_period = driver_for(cfg.driver_periods, last.start)
             out.append(DebtEntry(month=m, day=last.start, type="MONTH_CLOSE", sub=1,
-                                 notes="Carry over imezimwa: deni lililobaki limefungwa mwisho wa mwezi"))
+                                 notes="Carry over imezimwa: deni lililobaki limefungwa mwisho wa mwezi",
+                                 driver_period_id=last_period.id if last_period else None))
     return out
 
 
