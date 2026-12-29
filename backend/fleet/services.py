@@ -3,7 +3,7 @@ from fleet.engine import DriverPeriod, VehicleConfig, WeekOverride, plan_month
 from datetime import date, timedelta
 
 from fleet.engine import (VehicleConfig, DriverPeriod, ReturnRecord, DebtEntry,
-                          generate_entries, rebuild_chain)
+                          generate_entries, rebuild_chain, month_weeks, week_span)
 
 
 def _month_of(d) -> str:
@@ -117,6 +117,23 @@ def driver_period_balances(vehicle, end_month: str):
     result = {}
     for period in vehicle.driver_periods.all():
         entries = [e for e in weekly if e.driver_period_id == period.id]
+        # Mwezi usio na carry-over hufunga salio la kila dereva aliyekuwa na wiki ya kazi,
+        # si dereva aliyekuwa kwenye bajaji wiki ya mwisho pekee.
+        for month in cfg.no_carry_months:
+            if month < start_month or month > end_month:
+                continue
+            y, mo = int(month[:4]), int(month[5:7])
+            weeks = month_weeks(y, mo, cfg.working_days_count, cfg.include_week5)
+            if not weeks:
+                continue
+            if any(e.month == month and e.week_number is not None for e in entries):
+                if not any(e.month == month and e.type == "MONTH_CLOSE" for e in entries):
+                    last = week_span(cfg, month, weeks[-1])
+                    entries.append(DebtEntry(
+                        month=month, day=last.start, type="MONTH_CLOSE",
+                        notes="Carry over imezimwa: salio la kipindi hiki limefungwa mwisho wa mwezi",
+                        driver_period_id=period.id,
+                    ))
         for item in manual:
             if item.driver_period_id == period.id:
                 common = dict(month=_month_of(item.day), day=item.day, notes=item.note,
