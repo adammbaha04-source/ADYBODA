@@ -52,12 +52,18 @@ def vehicle_debt(vehicle, end_month: str):
     entries = generate_entries(cfg, returns, lost, min(earliest), end_month)
 
     for m in manual:
+        period = m.driver_period
+        if period and not (period.from_date <= m.day and (period.to_date is None or m.day <= period.to_date)):
+            continue  # Malipo/deni la kipindi cha zamani hubaki kwenye salio la dereva huyo, si la anayefuata.
         base = dict(month=_month_of(m.day), day=m.day, notes=m.note)
         if m.kind == "MANUAL_PAYMENT":
             entries.append(DebtEntry(type="MANUAL_PAYMENT", paid_debt=m.amount, **base))
         else:  # MANUAL_DEBT or CARRY_OVER add to the balance
             entries.append(DebtEntry(type=m.kind, new_debt=m.amount, **base))
     for p in debt_payments:
+        period = p.driver_period
+        if period and not (period.from_date <= p.day and (period.to_date is None or p.day <= period.to_date)):
+            continue  # Malipo ya dereva wa zamani hayapunguzi deni la dereva wa sasa.
         entries.append(DebtEntry(month=_month_of(p.day), day=p.day, type="MANUAL_PAYMENT",
                                  paid_debt=p.amount, notes=p.note or "Malipo ya Deni", sub=0))
     entries.extend(_government_debts(vehicle, end_month))
