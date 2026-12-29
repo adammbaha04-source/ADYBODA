@@ -810,11 +810,16 @@ def register_owner(request):
     full_name = str(d.get("full_name") or "").strip()
     business_name = str(d.get("business_name") or "").strip()
     phone = str(d.get("phone") or "").strip()
+    business_logo = str(d.get("business_logo") or "")
     username = str(d.get("username") or "").strip().lower()
     password = str(d.get("password") or "")
 
     if not all([full_name, business_name, phone, username, password]):
         return Response({"detail": "Jaza jina kamili, jina la kampuni, namba ya simu, username na password."}, status=400)
+    if business_logo and not _is_safe_image(business_logo):
+        return Response({"detail": "Logo lazima iwe PNG, JPG, WEBP au GIF."}, status=400)
+    if len(business_logo) > MAX_AVATAR_CHARS:
+        return Response({"detail": "Logo ni kubwa sana. Chagua picha ndogo."}, status=400)
     if len(full_name) > 120 or len(business_name) > 120 or len(phone) > 20:
         return Response({"detail": "Baadhi ya taarifa zimezidi urefu unaoruhusiwa."}, status=400)
     if not re.fullmatch(r"[a-z0-9_.-]{3,30}", username):
@@ -832,6 +837,7 @@ def register_owner(request):
                 user=user,
                 full_name=full_name,
                 business_name=business_name,
+                business_logo=business_logo,
                 phone=phone,
                 onboarding_complete=True,
             )
