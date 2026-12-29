@@ -1,5 +1,6 @@
 import datetime as _dt
 import re
+from io import BytesIO
 from django.db.models import Q
 
 from django.conf import settings
@@ -55,7 +56,51 @@ DRIVER_PRIVATE_FIELDS = ("email", "residence", "guarantor_name", "guarantor_phon
 
 
 def _is_safe_image(value):
-    return bool(_SAFE_IMAGE.match(value))
+    return bool(_SAFE_IMAGE.fullmatch(value))
+
+
+def _normalize_business_logo(value):
+    """Decode, inspect and re-encode a small raster logo; never trust its claimed MIME type."""
+    if not value:
+        return ""
+    if not isinstance(value, str) or len(value) > MAX_AVATAR_CHARS:
+        raise ValueError("Logo ni kubwa sana au si sahihi.")
+    match = re.fullmatch(r"data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/]+={0,2})", value)
+    if not match:
+        raise ValueError("Logo lazima iwe picha halisi ya PNG, JPG au WEBP.")
+    try:
+        import base64
+        import warnings
+        from PIL import Image
+
+        raw = base64.b64decode(match.group(2), validate=True)
+        if not raw or len(raw) > 120 * 1024:
+            raise ValueError("Logo isizidi KB 120.")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(raw)) as probe:
+                if probe.format not in {"PNG", "JPEG", "WEBP"}:
+                    raise ValueError("Aina ya picha hairuhusiwi.")
+                if getattr(probe, "n_frames", 1) != 1:
+                    raise ValueError("Logo haiwezi kuwa picha inayojichezesha.")
+                if probe.width < 1 or probe.height < 1 or probe.width > 2048 or probe.height > 2048 or probe.width * probe.height > 1_500_000:
+                    raise ValueError("Vipimo vya logo ni vikubwa mno.")
+                probe.verify()
+            with Image.open(BytesIO(raw)) as source:
+                has_alpha = source.mode in {"RGBA", "LA"} or "transparency" in source.info
+                image = source.convert("RGBA" if has_alpha else "RGB")
+                output = BytesIO()
+                image.save(output, format="PNG" if has_alpha else "JPEG", optimize=True,
+                           **({"compress_level": 9} if has_alpha else {"quality": 85, "progressive": True}))
+        normalized = output.getvalue()
+        if not normalized or len(normalized) > 120 * 1024:
+            raise ValueError("Logo iliyosafishwa imezidi KB 120.")
+        mime = "image/png" if has_alpha else "image/jpeg"
+        return "data:" + mime + ";base64," + base64.b64encode(normalized).decode("ascii")
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("Faili la logo si picha salama au limeharibika.") from exc
 
 
 def _parse_day(value, field):
@@ -726,12 +771,10 @@ class MeView(APIView):
         if "business_logo" in d:
             if m:
                 return Response({"business_logo": "Owner pekee anaweza kubadilisha logo ya biashara."}, status=403)
-            logo = str(d.get("business_logo") or "")
-            if logo and not _is_safe_image(logo):
-                return Response({"business_logo": "Logo lazima iwe PNG, JPG, WEBP au GIF."}, status=400)
-            if len(logo) > MAX_AVATAR_CHARS:
-                return Response({"business_logo": "Logo ni kubwa sana. Chagua picha ndogo."}, status=400)
-            p.business_logo = logo
+            try:
+                p.business_logo = _normalize_business_logo(str(d.get("business_logo") or ""))
+            except ValueError as exc:
+                return Response({"business_logo": str(exc)}, status=400)
         if "phone" in d:
             p.phone = str(d.get("phone") or "")[:20]
             if m:
@@ -816,10 +859,10 @@ def register_owner(request):
 
     if not all([full_name, business_name, phone, username, password]):
         return Response({"detail": "Jaza jina kamili, jina la kampuni, namba ya simu, username na password."}, status=400)
-    if business_logo and not _is_safe_image(business_logo):
-        return Response({"detail": "Logo lazima iwe PNG, JPG, WEBP au GIF."}, status=400)
-    if len(business_logo) > MAX_AVATAR_CHARS:
-        return Response({"detail": "Logo ni kubwa sana. Chagua picha ndogo."}, status=400)
+    try:
+        business_logo = _normalize_business_logo(business_logo)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=400)
     if len(full_name) > 120 or len(business_name) > 120 or len(phone) > 20:
         return Response({"detail": "Baadhi ya taarifa zimezidi urefu unaoruhusiwa."}, status=400)
     if not re.fullmatch(r"[a-z0-9_.-]{3,30}", username):

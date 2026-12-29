@@ -92,7 +92,7 @@ def _header_footer(canvas, doc, report):
     logo = report.get("business_logo") or ""
     if logo:
         try:
-            match = re.match(r"^data:image/(?:png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$", logo)
+            match = re.match(r"^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$", logo)
             if match:
                 raw = base64.b64decode(match.group(1), validate=True)
                 canvas.drawImage(ImageReader(BytesIO(raw)), MARGIN, PAGE_H - 10 * mm, width=8 * mm, height=8 * mm,
