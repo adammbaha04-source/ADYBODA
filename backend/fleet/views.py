@@ -393,6 +393,10 @@ class ManualLedgerViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet
             period = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=data["day"]).filter(
                 Q(to_date__isnull=True) | Q(to_date__gte=data["day"])
             ).order_by("-from_date").first()
+        if data["kind"] in ("MANUAL_DEBT", "CARRY_OVER") and period and not (
+            period.from_date <= data["day"] and (period.to_date is None or data["day"] <= period.to_date)
+        ):
+            raise ValidationError({"driver_period": "Deni jipya lazima liwekwe ndani ya kipindi cha kazi cha dereva huyo."})
         if data["kind"] == "MANUAL_PAYMENT" and period is None:
             raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
         serializer.save(vehicle=vehicle, driver_period=period, created_by=self.request.user)
@@ -402,7 +406,13 @@ class ManualLedgerViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet
         period = serializer.validated_data.get("driver_period", instance.driver_period)
         if period and period.vehicle_id != instance.vehicle_id:
             raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
-        if serializer.validated_data.get("kind", instance.kind) == "MANUAL_PAYMENT" and period is None:
+        kind = serializer.validated_data.get("kind", instance.kind)
+        day = serializer.validated_data.get("day", instance.day)
+        if kind in ("MANUAL_DEBT", "CARRY_OVER") and period and not (
+            period.from_date <= day and (period.to_date is None or day <= period.to_date)
+        ):
+            raise ValidationError({"driver_period": "Deni jipya lazima liwekwe ndani ya kipindi cha kazi cha dereva huyo."})
+        if kind == "MANUAL_PAYMENT" and period is None:
             raise ValidationError({"driver_period": "Chagua dereva ambaye deni lake unalipia."})
         serializer.save()
 
