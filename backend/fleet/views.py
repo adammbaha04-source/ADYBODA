@@ -335,6 +335,11 @@ class DriverPeriodViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
         membership = Membership.objects.filter(role="driver", is_active=True, vehicles=vehicle).select_related("user").first()
         serializer.save(vehicle=vehicle, membership=membership)
 
+    def perform_destroy(self, instance):
+        if instance.returns.exists() or instance.manual_entries.exists() or instance.payment_records.exists():
+            raise ValidationError("Kipindi hiki kina historia ya fedha; hakiwezi kufutwa.")
+        instance.delete()
+
 
 class ReturnViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
     serializer_class = ReturnSerializer
