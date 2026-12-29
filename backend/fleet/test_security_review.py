@@ -112,11 +112,6 @@ class SecurityReviewTests(TestCase):
             {
                 "username": "newdriver", "password": "N3w!StaffPass2026", "role": "driver",
                 "phone": "0711222333", "vehicles": [new_vehicle.id],
-                "first_name": "New", "middle_name": "Staff", "last_name": "Driver",
-                "identity_type": "nida", "identity_number": "NIDA-NEW-123",
-                "residence": "Tunduru", "has_family": False,
-                "witness_name": "Witness One", "witness_phone": "0711444555",
-                "witness_nida": "NIDA-WIT-123", "witness_residence": "Tunduru",
             },
             format="json",
         )
