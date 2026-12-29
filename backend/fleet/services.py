@@ -91,12 +91,53 @@ def serialize_entries(entries):
         "period_end": e.period_end.isoformat() if e.period_end else None,
         "week_days": e.week_days,
         "week_loss": e.week_loss,
+        "driver_period_id": e.driver_period_id,
     } for e in entries]
+
+
+def driver_period_balances(vehicle, end_month: str):
+    """Rebuild each driver's independent debt chain; handovers never transfer balances."""
+    cfg = build_config(vehicle)
+    returns = list(vehicle.returns.all())
+    manual = list(vehicle.manual_entries.all())
+    payments = list(vehicle.payment_records.filter(payment_type="debt_payment"))
+    months = [r.record_month or _month_of(r.day) for r in returns]
+    months += [_month_of(x.day) for x in manual] + [_month_of(x.day) for x in payments] + [end_month]
+    start_month = min(months)
+    return_records = [ReturnRecord(r.day, r.amount, r.is_excess, r.record_month, r.week_number,
+                                   r.confirmed_at is not None) for r in returns]
+    lost = {(x.month, x.week_number): x.days for x in vehicle.lost_days.all()}
+    weekly = generate_entries(cfg, return_records, lost, start_month, end_month)
+    result = {}
+    for period in vehicle.driver_periods.all():
+        entries = [e for e in weekly if e.driver_period_id == period.id]
+        for item in manual:
+            if item.driver_period_id == period.id:
+                common = dict(month=_month_of(item.day), day=item.day, notes=item.note,
+                              driver_period_id=period.id)
+                if item.kind == "MANUAL_PAYMENT":
+                    entries.append(DebtEntry(type="MANUAL_PAYMENT", paid_debt=item.amount, **common))
+                else:
+                    entries.append(DebtEntry(type=item.kind, new_debt=item.amount, **common))
+        for payment in payments:
+            if payment.driver_period_id == period.id:
+                entries.append(DebtEntry(month=_month_of(payment.day), day=payment.day,
+                    type="MANUAL_PAYMENT", paid_debt=payment.amount,
+                    notes=payment.note or "Malipo ya Deni", driver_period_id=period.id))
+        rebuilt = rebuild_chain(entries, carry_over=0)
+        balance = rebuilt[-1].remaining_debt if rebuilt else 0
+        result[period.id] = {
+            "balance": balance,
+            "debt_added": sum(e.new_debt for e in rebuilt),
+            "payments": sum(e.paid_debt for e in rebuilt),
+            "entries": serialize_entries(rebuilt),
+        }
+    return result
 
 
 def build_config(vehicle) -> VehicleConfig:
     """Builds the engine config from the database. Used by debt, reports and the Set Targets screen."""
-    periods = [DriverPeriod(p.driver_name, p.from_date) for p in vehicle.driver_periods.all()]
+    periods = [DriverPeriod(p.driver_name, p.from_date, p.id, p.to_date) for p in vehicle.driver_periods.all()]
     days = sorted(vehicle.active_days) if vehicle.active_days else list(range(vehicle.working_days_count))
     overrides = {(ws.month, ws.week_number): WeekOverride(active=ws.active_days, target=ws.target,
                                                           start=ws.start_date, end=ws.end_date, note=ws.note)
