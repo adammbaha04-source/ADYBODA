@@ -73,6 +73,26 @@ class FormerDriverArchiveTests(APITestCase):
         self.assertEqual(response.data[0]["balance"], 404000)
         self.assertEqual(response.data[0]["payments"], 5000)
 
+    def test_returning_driver_reuses_account_but_gets_a_new_work_period(self):
+        self.client.force_authenticate(self.owner)
+        self.client.delete(f"/api/team/{self.driver.id}/")
+        response = self.client.post("/api/team/", {
+            "username": "archive_driver", "password": "NewDriverPass123!",
+            "role": "driver", "phone": "0711999999", "vehicles": [self.vehicle.id]
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.driver.refresh_from_db()
+        self.driver_user.refresh_from_db()
+        self.assertTrue(self.driver.is_active)
+        self.assertTrue(self.driver_user.is_active)
+        new_period = self.client.post("/api/driver-periods/", {
+            "vehicle": self.vehicle.id, "driver_name": "Juma",
+            "phone": "0711999999", "from_date": "2026-02-01"
+        }, format="json")
+        self.assertEqual(new_period.status_code, 201)
+        self.assertEqual(DriverPeriod.objects.filter(membership=self.driver).count(), 2)
+        self.assertTrue(DriverPeriod.objects.get(pk=self.period.id).to_date)
+
     def test_archiving_team_account_preserves_membership_and_period(self):
         self.client.force_authenticate(self.owner)
         response = self.client.delete(f"/api/team/{self.driver.id}/")
