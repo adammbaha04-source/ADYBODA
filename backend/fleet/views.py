@@ -957,9 +957,10 @@ class MeView(APIView):
         m = membership_of(user)
         p = _profile(user)
         linked_name = ""
-        if m and m.role == "driver" and m.manager_profile_id:
+        if m:
+            name_source = m.manager_profile if m.role == "driver" and m.manager_profile_id else m
             linked_name = " ".join(
-                x for x in (m.manager_profile.first_name, m.manager_profile.middle_name, m.manager_profile.last_name) if x
+                x for x in (name_source.first_name, name_source.middle_name, name_source.last_name) if x
             ).strip()
         return {
             "username": user.username,
