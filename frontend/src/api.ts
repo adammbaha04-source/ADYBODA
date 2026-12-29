@@ -321,7 +321,12 @@ export interface ReportData { from: string; to: string; vehicle_id: number | nul
 export const getReport = (from: string, to: string, vehicleId: string) => request<ReportData>(`/reports/?from=${from}&to=${to}${vehicleId && vehicleId !== "ALL" ? `&vehicle=${vehicleId}` : ""}`);
 
 export const listTeam = () => request<TeamMember[]>("/team/");
-export const createTeamMember = (body: { username: string; password: string; role: "manager" | "driver"; phone: string; vehicles: number[]; }) => request("/team/", { method: "POST", body: JSON.stringify(body) });
+export const createTeamMember = (body: {
+  username: string; password: string; role: "manager" | "driver"; phone: string; vehicles: number[];
+  first_name?: string; middle_name?: string; last_name?: string; identity_type?: "nida" | "licence";
+  identity_number?: string; residence?: string; has_family?: boolean; witness_name?: string;
+  witness_phone?: string; witness_nida?: string; witness_residence?: string; manager_profile_id?: number;
+}) => request("/team/", { method: "POST", body: JSON.stringify(body) });
 export const deleteTeamMember = (id: number) => request<void>(`/team/${id}/`, { method: "DELETE" });
 
 export interface MeProfile { username: string; email: string; role: string; business_owner: string; full_name: string; business_name: string; business_logo: string; phone: string; onboarding_complete: boolean; avatar: string; theme: "light" | "dark"; background: string; accent: string; vehicles: { id: number; name: string }[]; }

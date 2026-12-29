@@ -264,6 +264,23 @@ class Membership(models.Model):
     business_owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="team")
     role = models.CharField(max_length=10, choices=ROLES)
     phone = models.CharField(max_length=20, blank=True)
+    # Private driver registration details; owner-only TeamViewSet controls access.
+    first_name = models.CharField(max_length=80, blank=True, default="")
+    middle_name = models.CharField(max_length=80, blank=True, default="")
+    last_name = models.CharField(max_length=80, blank=True, default="")
+    identity_type = models.CharField(max_length=12, blank=True, default="", choices=[("nida", "NIDA"), ("licence", "Leseni")])
+    identity_number = models.CharField(max_length=40, blank=True, default="")
+    residence = models.CharField(max_length=160, blank=True, default="")
+    has_family = models.BooleanField(null=True, blank=True)
+    witness_name = models.CharField(max_length=160, blank=True, default="")
+    witness_phone = models.CharField(max_length=20, blank=True, default="")
+    witness_nida = models.CharField(max_length=40, blank=True, default="")
+    witness_residence = models.CharField(max_length=160, blank=True, default="")
+    # Driver account may point to the same person's separate Manager account.
+    manager_profile = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="linked_driver_accounts",
+    )
     vehicles = models.ManyToManyField(Vehicle, blank=True, related_name="members")
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)

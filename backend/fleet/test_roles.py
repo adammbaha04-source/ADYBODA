@@ -62,18 +62,72 @@ class RolesTests(APITestCase):
         r = self.client.post(f"/api/returns/{self.r_v2.id}/confirm/")
         self.assertIn(r.status_code, (403, 404))
 
-    def test_owner_creates_team_member_and_driver_profile(self):
+    def test_owner_creates_separate_manager_and_driver_accounts(self):
         self.client.force_authenticate(self.owner)
-        r = self.client.post("/api/team/", {"username": "newdrv", "password": "N3w!DriverPass2026", "role": "driver",
-                                            "phone": "0711", "vehicles": [self.v1.id]}, format="json")
-        self.assertEqual(r.status_code, 201)
+        manager_response = self.client.post("/api/team/", {
+            "username": "profile_manager", "password": "N3w!ManagerPass2026", "role": "manager",
+            "phone": "0711", "vehicles": [],
+            "first_name": "Juma", "middle_name": "Amani", "last_name": "Mussa",
+            "identity_type": "nida", "identity_number": "19900101-12345-00001-11",
+            "residence": "Tunduru", "has_family": True,
+            "witness_name": "Asha Mussa", "witness_phone": "0712",
+            "witness_nida": "19910101-12345-00001-11", "witness_residence": "Tunduru",
+        }, format="json")
+        self.assertEqual(manager_response.status_code, 201)
+        manager_id = manager_response.data["id"]
+        driver_response = self.client.post("/api/team/", {
+            "username": "newdrv", "password": "N3w!DriverPass2026", "role": "driver",
+            "phone": "0711", "vehicles": [self.v1.id], "manager_profile_id": manager_id,
+        }, format="json")
+        self.assertEqual(driver_response.status_code, 201)
         u = User.objects.get(username="newdrv")
         self.client.force_authenticate(u)
         me = self.client.get("/api/me/").data
         self.assertEqual(me["role"], "driver")
         self.assertEqual([v["id"] for v in me["vehicles"]], [self.v1.id])
-        r = self.client.patch("/api/me/", {"phone": "0799"}, format="json")
-        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("identity_number", me)
+        self.client.force_authenticate(self.owner)
+        rows = self.client.get("/api/team/").data
+        driver = next(x for x in rows if x["username"] == "newdrv")
+        self.assertEqual(driver["full_name"], "Juma Amani Mussa")
+        self.assertEqual(driver["identity_number"], "19900101-12345-00001-11")
+        self.assertEqual(driver["manager_profile_id"], manager_id)
+
+    def test_assigned_vehicle_is_rejected_for_second_active_driver(self):
+        self.client.force_authenticate(self.owner)
+        payload = {
+            "username": "second_driver", "password": "N3w!DriverPass2026", "role": "driver",
+            "phone": "0713", "vehicles": [self.v2.id],
+        }
+        response = self.client.post("/api/team/", payload, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("vehicles", response.data)
+
+    def test_driver_profile_is_visible_to_owner_but_not_driver_me_endpoint(self):
+        self.client.force_authenticate(self.owner)
+        manager = self.client.post("/api/team/", {
+            "username": "profile_owner", "password": "N3w!ManagerPass2026", "role": "manager",
+            "phone": "0715", "vehicles": [],
+            "first_name": "Peter", "middle_name": "John", "last_name": "Mushi",
+            "identity_type": "nida", "identity_number": "NIDA-456",
+            "residence": "Moshi", "has_family": True,
+            "witness_name": "Grace Mushi", "witness_phone": "0716",
+            "witness_nida": "NIDA-789", "witness_residence": "Moshi",
+        }, format="json")
+        self.assertEqual(manager.status_code, 201)
+        created = self.client.post("/api/team/", {
+            "username": "profile_driver", "password": "N3w!DriverPass2026", "role": "driver",
+            "phone": "0715", "vehicles": [self.v1.id], "manager_profile_id": manager.data["id"],
+        }, format="json")
+        self.assertEqual(created.status_code, 201)
+        listed = self.client.get("/api/team/")
+        member = next(x for x in listed.data if x["username"] == "profile_driver")
+        self.assertEqual(member["full_name"], "Peter John Mushi")
+        self.assertEqual(member["identity_number"], "NIDA-456")
+        self.client.force_authenticate(User.objects.get(username="profile_driver"))
+        me = self.client.get("/api/me/").data
+        self.assertNotIn("identity_number", me)
+        self.assertNotIn("witness_nida", me)
 
     def test_staff_cannot_see_reports_or_personal_expenses(self):
         self.client.force_authenticate(self.driver)

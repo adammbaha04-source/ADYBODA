@@ -68,13 +68,18 @@ class VehicleSerializer(serializers.ModelSerializer):
     def get_driver_account(self, obj):
         """Profile ya dereva aliyesajiliwa kwenye gari hili (jina, simu, picha). None kama hakuna."""
         from fleet.models import Membership, UserProfile
-        m = Membership.objects.filter(role="driver", is_active=True, vehicles=obj).select_related("user").first()
+        m = Membership.objects.filter(role="driver", is_active=True, vehicles=obj).select_related("user", "manager_profile").first()
         if m is None:
             return None
         p = UserProfile.objects.filter(user=m.user).first()
+        manager_name = ""
+        if m.manager_profile_id:
+            manager_name = " ".join(
+                x for x in (m.manager_profile.first_name, m.manager_profile.middle_name, m.manager_profile.last_name) if x
+            ).strip()
         return {
             "username": m.user.username,
-            "full_name": (p.full_name if p and p.full_name else "") or m.user.first_name,
+            "full_name": manager_name or (p.full_name if p and p.full_name else "") or m.user.first_name,
             "phone": (p.phone if p and p.phone else "") or m.phone,
             "avatar": p.avatar if p and p.avatar else "",
         }
@@ -239,6 +244,36 @@ class TeamMemberSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=["manager", "driver"])
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     vehicles = serializers.ListField(child=serializers.IntegerField(), allow_empty=True, required=False)
+    first_name = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    middle_name = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    identity_type = serializers.ChoiceField(choices=["nida", "licence"], required=False)
+    identity_number = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    residence = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    has_family = serializers.BooleanField(required=False)
+    witness_name = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    witness_phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    witness_nida = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    witness_residence = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    manager_profile_id = serializers.IntegerField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        # Personal identity and witness details belong to the Manager account only.
+        if attrs.get("role") == "manager":
+            if attrs.get("manager_profile_id"):
+                raise serializers.ValidationError({"manager_profile_id": "Akaunti ya Manager haiunganishwi na Manager mwingine."})
+            required = ("first_name", "middle_name", "last_name", "identity_type",
+                        "identity_number", "residence", "has_family", "witness_name",
+                        "witness_phone", "witness_nida", "witness_residence", "phone")
+            missing = [field for field in required if field not in attrs or attrs[field] in ("", None)]
+            if missing:
+                raise serializers.ValidationError({field: "Taarifa hii inahitajika kwenye akaunti ya Manager." for field in missing})
+        elif any(field in attrs for field in (
+            "first_name", "middle_name", "last_name", "identity_type", "identity_number",
+            "residence", "has_family", "witness_name", "witness_phone", "witness_nida", "witness_residence",
+        )):
+            raise serializers.ValidationError({"profile": "Taarifa binafsi hujazwa kwenye akaunti ya Manager pekee."})
+        return attrs
 
 
 from fleet.models import Challenge
