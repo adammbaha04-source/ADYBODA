@@ -9,7 +9,7 @@ from fleet.models import Membership, Vehicle
 
 
 def membership_of(user):
-    return Membership.objects.filter(user=user).select_related("business_owner").first()
+    return Membership.objects.filter(user=user, is_active=True).select_related("business_owner").first()
 
 
 def role_of(user) -> str:
