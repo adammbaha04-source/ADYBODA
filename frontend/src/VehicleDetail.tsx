@@ -321,6 +321,8 @@ export default function VehicleDetail(props: {
     setFMStart(todayYMD());
     setFMCurrent("");
     setGovErr("");
+    setFDebtPeriod("");
+    setFPayType("TRA");
   }
 
   function open(key: Form | "saveMonth" | "delete") {
