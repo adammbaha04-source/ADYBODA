@@ -110,6 +110,8 @@ export interface TeamMember {
   witness_phone?: string;
   witness_nida?: string;
   witness_residence?: string;
+  manager_profile_id?: number | null;
+  manager_profile_username?: string;
   vehicles: { id: number; name: string }[];
 }
 
