@@ -4,6 +4,7 @@ from functools import partial
 from io import BytesIO
 import base64
 import re
+from xml.sax.saxutils import escape
 
 from reportlab.lib.utils import ImageReader
 
@@ -162,8 +163,11 @@ def build_pdf(report: dict) -> bytes:
     else:
         period = f"{f} hadi {to}"
     scope = report["vehicles"][0]["name"] if report.get("vehicle_id") and vehicles else "Magari yote"
+    # Escape user-controlled text before ReportLab parses Paragraph markup.
+    safe_business_name = escape(str(report.get('business_name') or 'Usafiri360'))
+    safe_scope = escape(str(scope))
     story.append(Paragraph(f"{report['title']}: {report['subtitle']}", S["h1"]))
-    story.append(Paragraph(f"{report['business_name']} · Kipindi: {period} · Wigo: {scope}", S["sub"]))
+    story.append(Paragraph(f"{safe_business_name} · Kipindi: {period} · Wigo: {safe_scope}", S["sub"]))
     story.append(Spacer(1, 10))
 
     # --- KPI cards with percentages -----------------------------------------

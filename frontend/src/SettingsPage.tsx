@@ -67,7 +67,7 @@ export default function SettingsPage({ onLogout }: { onLogout: () => void }) {
           {me.business_logo ? <img src={me.business_logo} alt="Logo ya biashara" style={{ width: 76, height: 64, objectFit: "contain" }} /> : <span className="hint">Bado hakuna logo</span>}
           <button type="button" disabled={brandBusy} onClick={() => logoRef.current?.click()}>Pakia / Badili logo</button>
           {me.business_logo && <button type="button" disabled={brandBusy} onClick={() => saveBrand({ business_logo: "" })}>Ondoa</button>}
-          <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={chooseLogo} hidden />
+          <input ref={logoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseLogo} hidden />
         </div>
       </section>}
       <section className="card">

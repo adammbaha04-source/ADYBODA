@@ -96,7 +96,7 @@ export default function Login({ onDone, initialStep = "auth" }: { onDone: () => 
             <form onSubmit={doBusinessSetup} className="lg-form">
               <p className="lg-note">Hatua hii ni tofauti na kufungua akaunti. Taarifa zako zitahifadhiwa kwenye wasifu wa biashara yako.</p>
               <label className="lg-field"><span className="lg-input"><UserIcon /><input value={business} onChange={(e) => setBusiness(e.target.value)} placeholder="Jina la biashara" aria-label="Jina la biashara" autoComplete="organization" required /></span></label>
-              <label className="lg-field"><span className="lg-input"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Logo ya biashara (hiari)" onChange={async (e) => { const f=e.target.files?.[0]; e.target.value=""; if(f){ try { setBusinessLogo(await fileToAvatar(f)); } catch(err){ setError((err as Error).message); } } }} /></span></label>
+              <label className="lg-field"><span className="lg-input"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Logo ya biashara (hiari)" onChange={async (e) => { const f=e.target.files?.[0]; e.target.value=""; if(f){ try { setBusinessLogo(await fileToAvatar(f)); } catch(err){ setError((err as Error).message); } } }} /></span></label>
               {businessLogo && <img src={businessLogo} alt="Logo ya biashara" style={{maxWidth:88,maxHeight:64,objectFit:"contain"}} />}
 
               <label className="lg-field"><span className="lg-input"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Namba ya simu ya biashara" aria-label="Namba ya simu ya biashara" inputMode="tel" autoComplete="tel" required /></span></label>
