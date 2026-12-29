@@ -173,7 +173,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
     try {
       await createTeamMember({
         username: username.trim(), password, role, phone: phone.trim(), vehicles: picked,
-        ...(role === "driver" ? {
+        ...(role === "manager" ? {
           ...driverProfile,
           has_family: driverProfile.has_family === "yes",
         } : {}),
