@@ -325,7 +325,7 @@ export const createTeamMember = (body: {
   username: string; password: string; role: "manager" | "driver"; phone: string; vehicles: number[];
   first_name?: string; middle_name?: string; last_name?: string; identity_type?: "nida" | "licence";
   identity_number?: string; residence?: string; has_family?: boolean; witness_name?: string;
-  witness_phone?: string; witness_nida?: string; witness_residence?: string;
+  witness_phone?: string; witness_nida?: string; witness_residence?: string; manager_profile_id?: number;
 }) => request("/team/", { method: "POST", body: JSON.stringify(body) });
 export const deleteTeamMember = (id: number) => request<void>(`/team/${id}/`, { method: "DELETE" });
 
