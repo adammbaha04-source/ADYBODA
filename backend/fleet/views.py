@@ -723,14 +723,57 @@ class TeamViewSet(viewsets.ViewSet):
     permission_classes = [ScopedPermission]
     manager_can_write = False
 
+    PROFILE_FIELDS = (
+        "first_name", "middle_name", "last_name", "identity_type", "identity_number",
+        "residence", "has_family", "witness_name", "witness_phone", "witness_nida",
+        "witness_residence",
+    )
+
+    def _serialize(self, m):
+        return {
+            "id": m.id, "username": m.user.username, "role": m.role, "phone": m.phone,
+            "full_name": " ".join(x for x in (m.first_name, m.middle_name, m.last_name) if x).strip(),
+            "first_name": m.first_name, "middle_name": m.middle_name, "last_name": m.last_name,
+            "identity_type": m.identity_type, "identity_number": m.identity_number,
+            "residence": m.residence, "has_family": m.has_family,
+            "witness_name": m.witness_name, "witness_phone": m.witness_phone,
+            "witness_nida": m.witness_nida, "witness_residence": m.witness_residence,
+            "vehicles": [{"id": v.id, "name": v.name} for v in m.vehicles.all()],
+        }
+
     def list(self, request):
         _require_owner(request)
-        rows = []
-        for m in Membership.objects.filter(business_owner=request.user, is_active=True).select_related("user").prefetch_related("vehicles"):
-            rows.append({"id": m.id, "username": m.user.username, "role": m.role, "phone": m.phone,
-                         "vehicles": [{"id": v.id, "name": v.name} for v in m.vehicles.all()]})
-        return Response(rows)
+        rows = Membership.objects.filter(
+            business_owner=request.user, is_active=True
+        ).select_related("user").prefetch_related("vehicles")
+        return Response([self._serialize(m) for m in rows])
 
+    def _owned_vehicles(self, request, ids):
+        rows = list(Vehicle.objects.filter(owner=request.user, id__in=ids))
+        if len(rows) != len(set(ids)):
+            raise ValidationError({"vehicles": "Kuna bajaji haipo kwenye biashara yako."})
+        return rows
+
+    def _check_driver_vehicle_availability(self, request, vehicles, exclude_membership=None):
+        ids = [v.id for v in vehicles]
+        if not ids:
+            return
+        conflicts = Membership.objects.filter(
+            business_owner=request.user, role="driver", is_active=True, vehicles__id__in=ids
+        )
+        if exclude_membership is not None:
+            conflicts = conflicts.exclude(pk=exclude_membership.pk)
+        if conflicts.exists():
+            raise ValidationError({"vehicles": "Bajaji hii tayari imepangiwa dereva mwingine. Chagua bajaji ambayo haijapangiwa."})
+
+    def _save_profile(self, membership, data):
+        for field in self.PROFILE_FIELDS:
+            if field in data:
+                setattr(membership, field, data[field])
+        if "phone" in data:
+            membership.phone = data["phone"]
+
+    @transaction.atomic
     def create(self, request):
         _require_owner(request)
         ser = TeamMemberSerializer(data=request.data)
@@ -742,10 +785,17 @@ class TeamViewSet(viewsets.ViewSet):
             validate_password(d["password"], user=candidate)
         except DjangoValidationError as exc:
             return Response({"password": list(exc.messages)}, status=400)
+
         existing = User.objects.filter(username=d["username"]).first()
-        mine = Vehicle.objects.filter(owner=request.user, id__in=d.get("vehicles", []))
-        if d["role"] == "driver" and mine.count() > 1:
-            return Response({"vehicles": "Dereva anapangiwa gari moja tu."}, status=400)
+        vehicles = self._owned_vehicles(request, d.get("vehicles", []))
+        if d["role"] == "driver" and len(vehicles) > 1:
+            return Response({"vehicles": "Dereva anapangiwa bajaji moja tu."}, status=400)
+        if d["role"] == "driver":
+            try:
+                self._check_driver_vehicle_availability(request, vehicles)
+            except ValidationError as exc:
+                return Response(exc.detail, status=400)
+
         if existing:
             archived = Membership.objects.filter(
                 user=existing, business_owner=request.user, role="driver", is_active=False
@@ -756,14 +806,17 @@ class TeamViewSet(viewsets.ViewSet):
             existing.is_active = True
             existing.save(update_fields=["password", "is_active"])
             archived.is_active = True
-            archived.phone = d.get("phone", "")
-            archived.save(update_fields=["is_active", "phone"])
-            archived.vehicles.set(mine)
+            self._save_profile(archived, d)
+            archived.save()
+            archived.vehicles.set(vehicles)
             return Response({"id": archived.id, "username": existing.username,
                              "role": archived.role, "reactivated": True}, status=201)
-        user = get_user_model().objects.create_user(username=d["username"], password=d["password"])
-        m = Membership.objects.create(user=user, business_owner=request.user, role=d["role"], phone=d.get("phone", ""))
-        m.vehicles.set(mine)
+
+        user = User.objects.create_user(username=d["username"], password=d["password"])
+        m = Membership.objects.create(user=user, business_owner=request.user, role=d["role"])
+        self._save_profile(m, d)
+        m.save()
+        m.vehicles.set(vehicles)
         return Response({"id": m.id, "username": user.username, "role": m.role}, status=201)
 
     def destroy(self, request, pk=None):
@@ -776,7 +829,6 @@ class TeamViewSet(viewsets.ViewSet):
         user.save(update_fields=["is_active"])
         if m.role == "driver":
             today = timezone.localdate()
-            # Link legacy open periods to the account being archived before closing them.
             for vehicle in m.vehicles.all():
                 period = DriverPeriod.objects.filter(
                     vehicle=vehicle, to_date__isnull=True
@@ -789,8 +841,9 @@ class TeamViewSet(viewsets.ViewSet):
         DeviceSession.objects.filter(user=user).delete()
         return Response(status=204)
 
+    @transaction.atomic
     def partial_update(self, request, pk=None):
-        """Owner edits a manager or driver. Changing the password logs them out everywhere."""
+        """Owner edits a manager or driver. Password change revokes active sessions."""
         _require_owner(request)
         m = get_object_or_404(Membership, pk=pk, business_owner=request.user)
         d = request.data
@@ -811,26 +864,32 @@ class TeamViewSet(viewsets.ViewSet):
                 return Response({"password": list(exc.messages)}, status=400)
             user.set_password(pw)
             password_changed = True
+
         role = d.get("role", m.role)
         if role not in ("manager", "driver"):
             return Response({"role": "Role si sahihi."}, status=400)
-        mine = None
-        if d.get("vehicles") is not None:
-            mine = Vehicle.objects.filter(owner=request.user, id__in=d.get("vehicles"))
-        count = mine.count() if mine is not None else m.vehicles.count()
-        if role == "driver" and count > 1:
-            return Response({"vehicles": "Dereva anapangiwa gari moja tu."}, status=400)
+        vehicles = None
+        if "vehicles" in d:
+            vehicles = self._owned_vehicles(request, d.get("vehicles") or [])
+        selected = vehicles if vehicles is not None else list(m.vehicles.all())
+        if role == "driver" and len(selected) > 1:
+            return Response({"vehicles": "Dereva anapangiwa bajaji moja tu."}, status=400)
+        if role == "driver":
+            try:
+                self._check_driver_vehicle_availability(request, selected, exclude_membership=m)
+            except ValidationError as exc:
+                return Response(exc.detail, status=400)
+
         user.save()
         if password_changed:
             Token.objects.filter(user=user).delete()
             DeviceSession.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=timezone.now())
         m.role = role
-        if "phone" in d:
-            m.phone = str(d.get("phone") or "")[:20]
+        self._save_profile(m, d)
         m.save()
-        if mine is not None:
-            m.vehicles.set(mine)
-        return Response({"id": m.id, "username": user.username, "role": m.role})
+        if vehicles is not None:
+            m.vehicles.set(vehicles)
+        return Response(self._serialize(m))
 
 
 # ---------------------------------------------------------------- profile and auth
