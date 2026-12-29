@@ -728,11 +728,25 @@ class TeamViewSet(viewsets.ViewSet):
             validate_password(d["password"], user=candidate)
         except DjangoValidationError as exc:
             return Response({"password": list(exc.messages)}, status=400)
-        if User.objects.filter(username=d["username"]).exists():
-            return Response({"username": "Jina hili limeshatumika."}, status=400)
+        existing = User.objects.filter(username=d["username"]).first()
         mine = Vehicle.objects.filter(owner=request.user, id__in=d.get("vehicles", []))
         if d["role"] == "driver" and mine.count() > 1:
             return Response({"vehicles": "Dereva anapangiwa gari moja tu."}, status=400)
+        if existing:
+            archived = Membership.objects.filter(
+                user=existing, business_owner=request.user, role="driver", is_active=False
+            ).first()
+            if not archived or d["role"] != "driver":
+                return Response({"username": "Jina hili limeshatumika."}, status=400)
+            existing.set_password(d["password"])
+            existing.is_active = True
+            existing.save(update_fields=["password", "is_active"])
+            archived.is_active = True
+            archived.phone = d.get("phone", "")
+            archived.save(update_fields=["is_active", "phone"])
+            archived.vehicles.set(mine)
+            return Response({"id": archived.id, "username": existing.username,
+                             "role": archived.role, "reactivated": True}, status=201)
         user = get_user_model().objects.create_user(username=d["username"], password=d["password"])
         m = Membership.objects.create(user=user, business_owner=request.user, role=d["role"], phone=d.get("phone", ""))
         m.vehicles.set(mine)
