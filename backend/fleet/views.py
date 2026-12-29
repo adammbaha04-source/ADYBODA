@@ -332,7 +332,8 @@ class DriverPeriodViewSet(OwnedVehicleMixin, viewsets.ModelViewSet):
         if previous:
             previous.to_date = start - _dt.timedelta(days=1)
             previous.save(update_fields=["to_date"])
-        serializer.save(vehicle=vehicle)
+        membership = Membership.objects.filter(role="driver", is_active=True, vehicles=vehicle).select_related("user").first()
+        serializer.save(vehicle=vehicle, membership=membership)
 
 
 class ReturnViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
@@ -378,8 +379,16 @@ class ManualLedgerViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet
         return ManualLedgerEntry.objects.filter(vehicle__in=vehicles_for(self.request.user))
 
     def perform_create(self, serializer):
-        serializer.save(vehicle=self.owned_vehicle(self.request.data.get("vehicle")),
-                        created_by=self.request.user)
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        data = serializer.validated_data
+        period = data.get("driver_period")
+        if period and period.vehicle_id != vehicle.id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        if period is None:
+            period = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=data["day"]).filter(
+                Q(to_date__isnull=True) | Q(to_date__gte=data["day"])
+            ).order_by("-from_date").first()
+        serializer.save(vehicle=vehicle, driver_period=period, created_by=self.request.user)
 
 
 class _VehicleChildViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
@@ -398,6 +407,18 @@ class _VehicleChildViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSe
 class PaymentRecordViewSet(_VehicleChildViewSet):
     model = PaymentRecord
     serializer_class = PaymentRecordSerializer
+
+    def perform_create(self, serializer):
+        vehicle = self.owned_vehicle(self.request.data.get("vehicle"))
+        data = serializer.validated_data
+        period = data.get("driver_period")
+        if period and period.vehicle_id != vehicle.id:
+            raise ValidationError({"driver_period": "Kipindi hiki si cha bajaji iliyochaguliwa."})
+        if data.get("payment_type") == "debt_payment" and period is None:
+            period = DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=data["day"]).filter(
+                Q(to_date__isnull=True) | Q(to_date__gte=data["day"])
+            ).order_by("-from_date").first()
+        serializer.save(vehicle=vehicle, driver_period=period)
 
 
 class ServiceRecordViewSet(_VehicleChildViewSet):
@@ -619,7 +640,7 @@ class TeamViewSet(viewsets.ViewSet):
     def list(self, request):
         _require_owner(request)
         rows = []
-        for m in Membership.objects.filter(business_owner=request.user).select_related("user").prefetch_related("vehicles"):
+        for m in Membership.objects.filter(business_owner=request.user, is_active=True).select_related("user").prefetch_related("vehicles"):
             rows.append({"id": m.id, "username": m.user.username, "role": m.role, "phone": m.phone,
                          "vehicles": [{"id": v.id, "name": v.name} for v in m.vehicles.all()]})
         return Response(rows)
@@ -649,8 +670,18 @@ class TeamViewSet(viewsets.ViewSet):
         _require_owner(request)
         m = get_object_or_404(Membership, pk=pk, business_owner=request.user)
         user = m.user
-        m.delete()
-        user.delete()  # pia hufuta Token zake
+        m.is_active = False
+        m.save(update_fields=["is_active"])
+        user.is_active = False
+        user.save(update_fields=["is_active"])
+        if m.role == "driver":
+            today = timezone.localdate()
+            for period in DriverPeriod.objects.filter(membership=m, to_date__isnull=True):
+                if period.from_date <= today:
+                    period.to_date = today
+                    period.save(update_fields=["to_date"])
+        Token.objects.filter(user=user).delete()
+        DeviceSession.objects.filter(user=user).delete()
         return Response(status=204)
 
     def partial_update(self, request, pk=None):
