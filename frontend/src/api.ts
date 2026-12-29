@@ -1,6 +1,6 @@
 import type {
   DebtResponse, ExpenseSummary, InsuranceRecord, LostDays, PaymentRecord,
-  PersonalExpense, ReturnRecord, ServiceRecord, TeamMember, TyreRecord, Vehicle, AssetRecord,
+  PersonalExpense, ReturnRecord, ServiceRecord, TeamMember, TyreRecord, Vehicle, AssetRecord, FormerDriverArchive,
 } from "./types";
 
 // Base URL ya backend. Inachukuliwa kutoka VITE_API_URL wakati wa build.
@@ -428,3 +428,6 @@ export async function upgradeLegacySession(): Promise<void> {
   });
   saveCredentials(data);
 }
+
+
+export const listFormerDrivers = () => request<FormerDriverArchive[]>("/team/former-drivers/");
