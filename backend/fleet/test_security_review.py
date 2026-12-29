@@ -146,6 +146,37 @@ class SecurityReviewTests(TestCase):
         self.assertEqual(responses[0].status_code, 400)
         self.assertEqual(responses[-1].status_code, 429)
 
+    def test_login_endpoint_throttles_same_username_across_different_ips(self):
+        cache.clear()
+        responses = []
+        for index in range(11):
+            client = APIClient()
+            responses.append(client.post(
+                "/api/auth/token/",
+                {"username": "TargetUser", "password": "wrong"},
+                format="json",
+                REMOTE_ADDR=f"198.51.100.{index + 1}",
+            ))
+        self.assertTrue(all(response.status_code == 400 for response in responses[:10]))
+        self.assertEqual(responses[-1].status_code, 429)
+
+    def test_account_login_throttle_normalizes_username_case(self):
+        from core.throttles import AccountLoginThrottle
+        throttle = AccountLoginThrottle()
+        lower = APIClient().post(
+            "/api/auth/token/", {"username": "targetuser", "password": "wrong"},
+            format="json", REMOTE_ADDR="198.51.100.10",
+        )
+        upper = APIClient().post(
+            "/api/auth/token/", {"username": "TARGETUSER", "password": "wrong"},
+            format="json", REMOTE_ADDR="198.51.100.11",
+        )
+        self.assertEqual(lower.status_code, 400)
+        self.assertEqual(upper.status_code, 400)
+        self.assertIsNotNone(throttle.get_cache_key(
+            type("Request", (), {"data": {"username": "TargetUser"}})(), None
+        ))
+
     def test_ai_chart_has_throttle(self):
         from fleet.ai_chart_views import ChartView
         from fleet.ai_views import AiThrottle
