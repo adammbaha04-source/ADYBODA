@@ -249,7 +249,9 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
                   {d.income.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")}{x.is_excess ? " · Ziada" : ""}</div>)}
                   <b>Madeni ya Kakopa / Deni lililobaki</b>
                   {d.manual_debts.map((x) => <div key={x.id}>{x.day} · {x.kind} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
-                  <b>Malipo ya deni</b>
+                  <b>Malipo ya deni (Kakopa)</b>
+                  {d.manual_payments.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
+                  <b>Malipo ya deni (rekodi za malipo)</b>
                   {d.debt_payments.map((x) => <div key={x.id}>{x.day} · TSh {x.amount.toLocaleString("en-US")} · {x.note}</div>)}
                 </div>
               </details>
