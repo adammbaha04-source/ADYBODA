@@ -59,12 +59,10 @@ function TeamEditor({
       <label>Nenosiri jipya (acha tupu kama halibadilishwi)
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} />
       </label>
-      <label>Role
-        <select value={role} onChange={(e) => changeRole(e.target.value as TeamRole)}>
-          <option value="manager">Manager</option>
-          <option value="driver">Driver</option>
-        </select>
+      <label>Aina ya akaunti
+        <input value={role === "manager" ? "Manager" : "Driver"} readOnly />
       </label>
+      <p className="hint">Manager na Driver ni akaunti tofauti. Ili mtu awe na majukumu yote mawili, sajili akaunti nyingine yenye username tofauti.</p>
       <p className="hint">{role === "driver" ? "Dereva anapangiwa gari moja." : "Manager anaweza kupangiwa magari kadhaa."}</p>
       <div className="pick-list">
         {vehicles.map((v) => (
