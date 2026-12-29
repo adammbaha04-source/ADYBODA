@@ -160,6 +160,66 @@ def _enterprise_kpi_table(kpis, width):
     return table
 
 
+
+def _budget_comparison_table(report, width):
+    """Render owner-wide Budget page figures using the same budget plans and paid actuals."""
+    if not report.get("budget_comparison_available", True):
+        return None
+
+    categories = {
+        "business": [
+            ("service", "Service na vipuri"), ("tairi", "Matairi"), ("bima", "Bima"),
+            ("gov_tra", "TRA"), ("gov_maegesho", "Maegesho"),
+            ("gov_wrong_parking", "Wrong Parking Fine"), ("gov_police", "Police Fine"),
+            ("deni", "Kulipa madeni"), ("mengineyo", "Matumizi mengine"),
+        ],
+        "personal": [
+            ("binafsi", "Matumizi binafsi"), ("chakula", "Chakula"), ("ofisi", "Ofisi"),
+            ("mgonjwa", "Mgonjwa"), ("hospitali", "Hospitali"), ("michango", "Michango"),
+            ("vocha", "Vocha"), ("umeme", "Umeme"), ("maji", "Maji"),
+            ("mavazi", "Mavazi"), ("makato", "Makato"), ("mengineyo", "Mengineyo"),
+        ],
+    }
+    plans = {}
+    for plan in report.get("budget_plans") or []:
+        key = (plan.get("scope"), plan.get("category"))
+        plans[key] = plans.get(key, 0) + float(plan.get("amount") or 0)
+    actuals = report.get("budget_actuals") or {}
+    rows = [[Paragraph(label, S["head"]) for label in
+             ("AINA YA MATUMIZI", "BAJETI", "KILICHOLIPWA", "SALIO / ZIADA", "% IMETUMIKA")]]
+    total_budget = total_actual = 0
+    for scope, entries in categories.items():
+        actual_scope = actuals.get(scope) or {}
+        for code, label in entries:
+            budget = plans.get((scope, code), 0)
+            actual = float(actual_scope.get(code) or 0)
+            if budget <= 0 and actual <= 0:
+                continue
+            total_budget += budget
+            total_actual += actual
+            balance = budget - actual
+            ratio = f"{actual / budget * 100:.1f}%" if budget > 0 else "Haijawekwa"
+            balance_text = f"({tsh(abs(balance))})" if balance < 0 else tsh(balance)
+            rows.append([
+                Paragraph(_safe_text(label if scope == "business" else f"Binafsi · {label}"), S["cell"]),
+                Paragraph(tsh(budget) if budget > 0 else "—", S["cellr"]),
+                Paragraph(tsh(actual), S["cellr"]),
+                Paragraph(balance_text, S["cellr"]),
+                Paragraph(ratio, S["cellr"]),
+            ])
+    if len(rows) == 1:
+        return None
+    total_balance = total_budget - total_actual
+    rows.append([
+        Paragraph("<b>JUMLA</b>", S["cell"]),
+        Paragraph(f"<b>{tsh(total_budget)}</b>", S["cellr"]),
+        Paragraph(f"<b>{tsh(total_actual)}</b>", S["cellr"]),
+        Paragraph(f"<b>{'(' + tsh(abs(total_balance)) + ')' if total_balance < 0 else tsh(total_balance)}</b>", S["cellr"]),
+        Paragraph(f"<b>{total_actual / total_budget * 100:.1f}%</b>" if total_budget > 0 else "—", S["cellr"]),
+    ])
+    return _table(rows, [width * .30, width * .18, width * .19, width * .19, width * .14], total=True)
+
+
 def _logo_bytes(report):
     logo = report.get("business_logo") or ""
     match = re.match(r"^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$", logo)
@@ -347,36 +407,6 @@ def build_pdf(report: dict) -> bytes:
     story.append(pt)
     story.append(Spacer(1, 7))
 
-    # --- Enterprise KPI performance ---------------------------------------
-    kpi_table = _enterprise_kpi_table(report.get("enterprise_kpis"), AVAIL)
-    if kpi_table:
-        story.append(Paragraph("Enterprise KPI Performance", S["h2"]))
-        story.append(Paragraph(
-            "KPI zinaonyesha thamani ya kipindi, ulinganisho na kipindi kilichotangulia, lengo lililowekwa na hali ya kipimo. "
-            "Vipimo visivyo na data ya kutosha vinaoneshwa wazi badala ya kuhesabiwa kama sifuri.",
-            S["note"]))
-        story.append(kpi_table)
-        story.append(Spacer(1, 8))
-
-    # --- Monthly Expenses by Category -------------------------------------
-    exp_rows = [("Service", t["service"]), ("Tairi (Tyres)", t["tyres"]), ("Bima (Insurance)", t["insurance"]),
-                ("Malipo mengine ya gari (TRA, maegesho, faini)", t["other_payments"])]
-    exp_rows += [(f"Matumizi binafsi: {c['label']}", c["amount"]) for c in report["personal_categories"] if c["amount"] > 0]
-    exp_rows = [r for r in exp_rows if r[1] > 0]
-    exp_total = sum(a for _, a in exp_rows)
-    rows = [[Paragraph("EXPENSE CATEGORY", S["head"]), Paragraph("AMOUNT", S["head"]),
-             Paragraph("PERCENTAGE", S["head"]), Paragraph("SHARE", S["head"])]]
-    for name, amt in exp_rows:
-        p = pct(amt, exp_total)
-        rows.append([Paragraph(_safe_text(name), S["cell"]), Paragraph(tsh(amt), S["cellr"]),
-                     Paragraph(f"{p:.1f}%", S["cellr"]), bar(120, p, INDIGO, 5)])
-    rows.append([Paragraph("<b>TOTAL</b>", S["cell"]), Paragraph(f"<b>{tsh(exp_total)}</b>", S["cellr"]),
-                 Paragraph("<b>100.0%</b>", S["cellr"]), ""])
-    ew = [AVAIL * 0.46, AVAIL * 0.18, AVAIL * 0.14]
-    ew.append(AVAIL - sum(ew))
-    story.append(KeepTogether([Paragraph("Monthly Expenses by Category", S["h2"]),
-                               _table(rows, ew, total=True)]))
-
     # --- Vehicle Performance ----------------------------------------------
     story.append(Paragraph("Vehicle Performance", S["h2"]))
     if single:
@@ -478,6 +508,41 @@ def build_pdf(report: dict) -> bytes:
         mw.append(AVAIL - sum(mw))
         story.append(KeepTogether([Paragraph("Monthly Breakdown", S["h2"]), _table(mrows, mw, total=False)]))
 
+    # --- Monthly Expenses by Category -------------------------------------
+    exp_rows = [("Service", t["service"]), ("Tairi (Tyres)", t["tyres"]), ("Bima (Insurance)", t["insurance"]),
+                ("Malipo mengine ya gari (TRA, maegesho, faini)", t["other_payments"])]
+    exp_rows += [(f"Matumizi binafsi: {c['label']}", c["amount"]) for c in report["personal_categories"] if c["amount"] > 0]
+    exp_rows = [r for r in exp_rows if r[1] > 0]
+    exp_total = sum(a for _, a in exp_rows)
+    rows = [[Paragraph("EXPENSE CATEGORY", S["head"]), Paragraph("AMOUNT", S["head"]),
+             Paragraph("PERCENTAGE", S["head"]), Paragraph("SHARE", S["head"])]]
+    for name, amt in exp_rows:
+        p = pct(amt, exp_total)
+        rows.append([Paragraph(_safe_text(name), S["cell"]), Paragraph(tsh(amt), S["cellr"]),
+                     Paragraph(f"{p:.1f}%", S["cellr"]), bar(120, p, INDIGO, 5)])
+    rows.append([Paragraph("<b>TOTAL</b>", S["cell"]), Paragraph(f"<b>{tsh(exp_total)}</b>", S["cellr"]),
+                 Paragraph("<b>100.0%</b>", S["cellr"]), ""])
+    ew = [AVAIL * 0.46, AVAIL * 0.18, AVAIL * 0.14]
+    ew.append(AVAIL - sum(ew))
+    story.append(KeepTogether([Paragraph("Monthly Expenses by Category", S["h2"]),
+                               _table(rows, ew, total=True)]))
+
+
+    # --- Expenditure versus budget ------------------------------------------
+    budget_table = _budget_comparison_table(report, AVAIL)
+    if budget_table:
+        story.append(Paragraph("Expenditure vs Budget", S["h2"]))
+        story.append(Paragraph(
+            "Jedwali linaonyesha bajeti iliyopangwa, fedha zilizolipwa, salio au kiasi kilichozidi, "
+            "na asilimia ya bajeti iliyotumika. Bajeti na malipo vimejumlishwa kwa miezi yote iliyochaguliwa.",
+            S["note"]))
+        story.append(budget_table)
+        story.append(Spacer(1, 8))
+    elif not report.get("budget_comparison_available", True):
+        story.append(Paragraph(
+            "Ulinganisho wa bajeti unaonyeshwa kwenye ripoti ya magari yote pekee; hauonyeshwi kwa gari moja.",
+            S["note"]))
+
     # --- Debt -----------------------------------------------------------------
     drows = [[Paragraph(h, S["head"]) for h in ["NEW DEBT", "DEBT PAYMENTS", "EXCESS", "ENDING DEBT", "DEBT AS % OF TARGET"]],
              [Paragraph(tsh(t["new_debt"]), S["cellr"]), Paragraph(tsh(t["debt_payments"]), S["cellr"]),
@@ -487,6 +552,18 @@ def build_pdf(report: dict) -> bytes:
 
     # --- Charts and analysis ---------------------------------------------------
     story.extend(chart_flowables(report, S, AVAIL, exp_rows))
+
+
+    # --- Enterprise KPI performance (last section after graphs) ------------
+    kpi_table = _enterprise_kpi_table(report.get("enterprise_kpis"), AVAIL)
+    if kpi_table:
+        story.append(Paragraph("Enterprise KPI Performance", S["h2"]))
+        story.append(Paragraph(
+            "KPI zinaonyesha thamani ya kipindi, ulinganisho na kipindi kilichotangulia, lengo lililowekwa na hali ya kipimo. "
+            "Vipimo visivyo na data ya kutosha vinaoneshwa wazi badala ya kuhesabiwa kama sifuri.",
+            S["note"]))
+        story.append(kpi_table)
+        story.append(Spacer(1, 8))
 
     # --- Notes -----------------------------------------------------------------
     story.append(Spacer(1, 10))
