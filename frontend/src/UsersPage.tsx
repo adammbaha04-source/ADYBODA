@@ -165,7 +165,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (password.length < 8) { setError("Nenosiri lazima liwe na herufi 8 au zaidi."); return; }
+    if (password.length < 10 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) { setError("Nenosiri dhaifu. Tumia angalau herufi 10, herufi kubwa na ndogo, namba na alama maalumu."); return; }
     if (password !== confirmPassword) { setError("Nenosiri na uthibitisho havifanani."); return; }
     if (role === "driver" && picked.length !== 1) { setError("Chagua bajaji moja kwa dereva."); return; }
     if (role === "manager" && Object.values(driverProfile).some((v) => v === "")) { setError("Jaza taarifa zote za Manager na shahidi."); return; }
@@ -221,6 +221,56 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
     return text.includes(q);
   });
 
+  if (showFormer) return (
+    <div className="up up-former-page">
+      <header className="up-head">
+        <button type="button" className="up-page-back" onClick={() => setShowFormer(false)}>← Rudi Users</button>
+        <div><h2>Madereva wa Zamani</h2><p>Historia ya mapato, madeni na malipo</p></div>
+        <span className="up-head-mark">360°</span>
+      </header>
+        <section className="up-former">
+          <h3>Madereva wa Zamani</h3>
+          <p>Historia ya mapato, madeni na malipo kwa kila kipindi cha kazi.</p>
+          {formerBusy && <p>Inapakia kumbukumbu...</p>}
+          {!formerBusy && formerDrivers.length === 0 && <p className="up-empty">Hakuna kipindi cha dereva kilichofungwa.</p>}
+          {formerDrivers.map((d) => {
+            const weeklyIncome = groupFormerIncome(d.income);
+            const weeklyDebt = groupFormerDebt(d);
+            return <article key={d.id} className="up-former-driver">
+              <div className="up-former-driver-head">
+                <div><b className="up-name">{d.driver_name || "Dereva asiye na jina"}</b><span className="up-line">🛺 {d.vehicle_name} · {d.phone || "Simu haijawekwa"}</span><span className="up-line">{d.from_date} hadi {d.to_date}{d.reason ? ` · ${d.reason}` : ""}</span></div>
+                <span className="up-period-tag">Kipindi kimefungwa</span>
+              </div>
+              <div className="up-former-kpis">
+                <div className="up-kpi paid"><small>Jumla aliyolipa</small><b>{money(d.payments)}</b><span>Malipo ya deni</span></div>
+                <div className="up-kpi owed"><small>Anachodaiwa</small><b>{money(d.balance)}</b><span>Salio la deni</span></div>
+                <div className="up-kpi income"><small>Jumla ya mapato</small><b>{money(d.income.reduce((n, x) => n + x.amount, 0))}</b><span>{d.income.length} rekodi</span></div>
+                <div className="up-kpi debt"><small>Madeni yaliyoongezwa</small><b>{money(d.debt_added)}</b><span>Jumla ya deni</span></div>
+              </div>
+              <section className="up-week-section"><h4>Income table · Mapato kwa wiki</h4>
+                <div className="up-table-wrap"><table className="up-week-table"><thead><tr><th>Mwezi / Wiki</th><th>Rekodi</th><th>Mapato</th></tr></thead><tbody>
+                  {weeklyIncome.length ? weeklyIncome.map((w) => <tr key={w.label}><td>{w.label}</td><td>{w.count}</td><td>{money(w.amount)}</td></tr>) : <tr><td colSpan={3}>Hakuna mapato yaliyorekodiwa.</td></tr>}
+                </tbody><tfoot><tr><th colSpan={2}>Jumla ya mapato</th><th>{money(d.income.reduce((n, x) => n + x.amount, 0))}</th></tr></tfoot></table></div>
+              </section>
+              <section className="up-week-section"><h4>Debt table · Madeni na marejesho kwa wiki</h4>
+                <div className="up-table-wrap"><table className="up-week-table"><thead><tr><th>Wiki</th><th>Deni jipya</th><th>Amelipa</th></tr></thead><tbody>
+                  {weeklyDebt.length ? weeklyDebt.map((w) => <tr key={w.label}><td>{w.label}</td><td>{money(w.added)}</td><td>{money(w.paid)}</td></tr>) : <tr><td colSpan={3}>Hakuna madeni au marejesho.</td></tr>}
+                </tbody><tfoot><tr><th>Jumla</th><th>{money(d.debt_added)}</th><th>{money(d.payments)}</th></tr></tfoot></table></div>
+              </section>
+              <details className="up-former-details"><summary>Angalia maelezo ya miamala</summary><div className="up-former-records">
+                <b>Madeni yaliyoongezwa</b>{d.manual_debts.map((x) => <div key={x.id}>{x.day} · {x.kind} · {money(x.amount)} · {x.note}</div>)}
+                <b>Malipo ya deni</b>{d.manual_payments.map((x) => <div key={x.id}>{x.day} · {money(x.amount)} · {x.note}</div>)}
+                <b>Malipo kupitia rekodi za malipo</b>{d.debt_payments.map((x) => <div key={x.id}>{x.day} · {money(x.amount)} · {x.note}</div>)}
+              </div></details>
+            </article>;
+          })}
+        </section>
+      )}
+
+
+    </div>
+  );
+
   return (
     <div className="up">
       {error && <p className="error">{error}</p>}
@@ -239,7 +289,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
       </section>
 
       <div className="up-primary-actions">
-        <button type="button" className="up-former-toggle" onClick={() => { const next = !showFormer; setShowFormer(next); if (next) loadFormerDrivers(); }}>
+        <button type="button" className="up-former-toggle" onClick={() => { setShowFormer(true); loadFormerDrivers(); }}>
           <span>◷</span>{showFormer ? "Funga Madereva wa Zamani" : "Madereva wa Zamani"}<b>›</b>
         </button>
         <button type="button" className="up-add" onClick={() => setShowAdd((s) => !s)} aria-expanded={showAdd}>
@@ -250,31 +300,13 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
       {showAdd && (
         <AppDialog title="Sajili Manager au Driver" onClose={() => setShowAdd(false)} size="large">
           <form onSubmit={submit}>
-            <label>Jina la mtumiaji
-              <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="mfano: hemed" required />
-            </label>
-            <label>Nenosiri (herufi 8 au zaidi)
-              <div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} /><button type="button" className="password-eye" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showPassword ? "🙈" : "👁️"}</button></div>
-            </label>
-            <label>Thibitisha nenosiri
-              <div className="password-field"><input type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} /><button type="button" className="password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showConfirmPassword ? "🙈" : "👁️"}</button></div>
-            </label>
-            <label>Simu
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0712345678" required />
-            </label>
-            <label>Role
-              <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); setManagerProfileId(""); }}>
-                <option value="manager">Manager</option>
-                <option value="driver">Driver</option>
-              </select>
-            </label>
-            <p className="hint">{role === "driver" ? "Dereva anapangiwa gari moja." : "Manager anaweza kupangiwa magari kadhaa."}</p>
-            {role === "manager" && (
-              <section className="driver-registration-details">
-                <h3>Taarifa binafsi za Manager</h3>
+            <section className="driver-registration-details">
+              <h3>Hatua ya 1 · Taarifa binafsi</h3>
+              {role === "manager" ? <>
                 <label>Jina la kwanza<input value={driverProfile.first_name} onChange={(e) => setDriverProfile((p) => ({ ...p, first_name: e.target.value }))} required /></label>
                 <label>Jina la kati<input value={driverProfile.middle_name} onChange={(e) => setDriverProfile((p) => ({ ...p, middle_name: e.target.value }))} required /></label>
                 <label>Jina la mwisho<input value={driverProfile.last_name} onChange={(e) => setDriverProfile((p) => ({ ...p, last_name: e.target.value }))} required /></label>
+                <label>Namba ya simu<input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0712345678" required /></label>
                 <label>Aina ya kitambulisho<select value={driverProfile.identity_type} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_type: e.target.value as "nida" | "licence" }))}><option value="nida">NIDA</option><option value="licence">Leseni ya udereva</option></select></label>
                 <label>Namba ya NIDA / Leseni<input value={driverProfile.identity_number} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_number: e.target.value }))} required /></label>
                 <label>Anapoishi<input value={driverProfile.residence} onChange={(e) => setDriverProfile((p) => ({ ...p, residence: e.target.value }))} required /></label>
@@ -284,20 +316,46 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
                 <label>Simu ya shahidi<input value={driverProfile.witness_phone} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_phone: e.target.value }))} required /></label>
                 <label>NIDA ya shahidi<input value={driverProfile.witness_nida} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_nida: e.target.value }))} required /></label>
                 <label>Anapoishi shahidi<input value={driverProfile.witness_residence} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_residence: e.target.value }))} required /></label>
-              </section>
-            )}
-            {role === "driver" && (
-              <label>Unganisha na akaunti ya Manager ya mtu huyu (hiari)
-                <select value={managerProfileId} onChange={(e) => setManagerProfileId(e.target.value)}>
-                  <option value="">Dereva wa kawaida / hakuna Manager account</option>
-                  {managerAccounts.map((m) => <option key={m.id} value={m.id}>{m.full_name || m.username} (@{m.username})</option>)}
+              </> : <>
+                <label>Namba ya simu<input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0712345678" required /></label>
+                <label>Unganisha na taarifa za Manager (hiari)
+                  <select value={managerProfileId} onChange={(e) => setManagerProfileId(e.target.value)}>
+                    <option value="">Dereva wa kawaida / hakuna Manager account</option>
+                    {managerAccounts.map((m) => <option key={m.id} value={m.id}>{m.full_name || m.username} (@{m.username})</option>)}
+                  </select>
+                </label>
+                <p className="hint">Ukiunganisha, taarifa binafsi zilizohifadhiwa kwenye Manager zitatumika; hazitajazwa tena.</p>
+              </>}
+            </section>
+            <section className="driver-registration-details">
+              <h3>Hatua ya 2 · Taarifa za akaunti</h3>
+              <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="mfano: hemed" required autoComplete="off" /></label>
+              <label>Password (angalau herufi 10)
+                <div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" /><button type="button" className="password-eye" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showPassword ? "🙈" : "👁️"}</button></div>
+              </label>
+              <p className="hint">Tumia herufi kubwa na ndogo, namba na alama maalumu (mfano ! @ #).</p>
+              <label>Thibitisha Password
+                <div className="password-field"><input type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={10} autoComplete="new-password" /><button type="button" className="password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showConfirmPassword ? "🙈" : "👁️"}</button></div>
+              </label>
+              <label>Role
+                <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); setManagerProfileId(""); }}>
+                  <option value="manager">Manager</option><option value="driver">Driver</option>
                 </select>
               </label>
-            )}
-            <div className="pick-list">
-              {availableVehicles.length === 0 && <p className="empty">{role === "driver" ? "Hakuna bajaji isiyopangiwa dereva." : "Hakuna gari bado."}</p>}
-              {availableVehicles.map((v) => (
-                <label key={v.id} className="pick-item">
+              <p className="hint">{role === "driver" ? "Dereva anapangiwa bajaji moja." : "Manager anaweza kupangiwa magari kadhaa."}</p>
+            </section>
+            <section className="driver-registration-details">
+              <h3>Hatua ya 3 · Gari</h3>
+              <div className="pick-list">
+                {availableVehicles.length === 0 && <p className="empty">{role === "driver" ? "Hakuna bajaji isiyopangiwa dereva." : "Hakuna gari bado."}</p>}
+                {availableVehicles.map((v) => <label key={v.id} className="pick-item"><input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} /><span>{v.name}</span></label>)}
+              </div>
+            </section>
+            <button type="submit" disabled={busy}>{busy ? "Inasajili..." : "Sajili Mtumiaji"}</button>
+          </form>       </AppDialog>
+      )}
+
+-item">
                   <input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} />
                   <span>{v.name}</span>
                 </label>
