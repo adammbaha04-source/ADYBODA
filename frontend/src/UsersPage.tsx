@@ -165,7 +165,7 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (password.length < 8) { setError("Nenosiri lazima liwe na herufi 8 au zaidi."); return; }
+    if (password.length < 10 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) { setError("Nenosiri dhaifu. Tumia angalau herufi 10, herufi kubwa na ndogo, namba na alama maalumu."); return; }
     if (password !== confirmPassword) { setError("Nenosiri na uthibitisho havifanani."); return; }
     if (role === "driver" && picked.length !== 1) { setError("Chagua bajaji moja kwa dereva."); return; }
     if (role === "manager" && Object.values(driverProfile).some((v) => v === "")) { setError("Jaza taarifa zote za Manager na shahidi."); return; }
@@ -221,94 +221,13 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
     return text.includes(q);
   });
 
-  return (
-    <div className="up">
-      {error && <p className="error">{error}</p>}
-      {notice && <p className="notice">{notice}</p>}
-
+  if (showFormer) return (
+    <div className="up up-former-page">
       <header className="up-head">
-        <span className="up-head-ico">👥</span>
-        <div><h2>Users</h2><p>Manage your team members</p></div>
+        <button type="button" className="up-page-back" onClick={() => setShowFormer(false)}>← Rudi Users</button>
+        <div><h2>Madereva wa Zamani</h2><p>Historia ya mapato, madeni na malipo</p></div>
         <span className="up-head-mark">360°</span>
       </header>
-
-      <section className="up-stats">
-        <div className="up-stat blue"><span className="up-stat-ico">♟</span><div><b>{managers}</b><small>Managers</small></div></div>
-        <div className="up-stat orange"><span className="up-stat-ico">🛺</span><div><b>{drivers}</b><small>Drivers</small></div></div>
-        <div className="up-stat green"><span className="up-stat-ico">👥</span><div><b>{team.length}</b><small>Total Users</small></div></div>
-      </section>
-
-      <div className="up-primary-actions">
-        <button type="button" className="up-former-toggle" onClick={() => { const next = !showFormer; setShowFormer(next); if (next) loadFormerDrivers(); }}>
-          <span>◷</span>{showFormer ? "Funga Madereva wa Zamani" : "Madereva wa Zamani"}<b>›</b>
-        </button>
-        <button type="button" className="up-add" onClick={() => setShowAdd((s) => !s)} aria-expanded={showAdd}>
-          <span>♟＋</span>{showAdd ? "Funga fomu" : "Ongeza Mtumiaji"}<b>›</b>
-        </button>
-      </div>
-
-      {showAdd && (
-        <AppDialog title="Sajili Manager au Driver" onClose={() => setShowAdd(false)} size="large">
-          <form onSubmit={submit}>
-            <label>Jina la mtumiaji
-              <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="mfano: hemed" required />
-            </label>
-            <label>Nenosiri (herufi 8 au zaidi)
-              <div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} /><button type="button" className="password-eye" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showPassword ? "🙈" : "👁️"}</button></div>
-            </label>
-            <label>Thibitisha nenosiri
-              <div className="password-field"><input type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} /><button type="button" className="password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showConfirmPassword ? "🙈" : "👁️"}</button></div>
-            </label>
-            <label>Simu
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0712345678" required />
-            </label>
-            <label>Role
-              <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); setManagerProfileId(""); }}>
-                <option value="manager">Manager</option>
-                <option value="driver">Driver</option>
-              </select>
-            </label>
-            <p className="hint">{role === "driver" ? "Dereva anapangiwa gari moja." : "Manager anaweza kupangiwa magari kadhaa."}</p>
-            {role === "manager" && (
-              <section className="driver-registration-details">
-                <h3>Taarifa binafsi za Manager</h3>
-                <label>Jina la kwanza<input value={driverProfile.first_name} onChange={(e) => setDriverProfile((p) => ({ ...p, first_name: e.target.value }))} required /></label>
-                <label>Jina la kati<input value={driverProfile.middle_name} onChange={(e) => setDriverProfile((p) => ({ ...p, middle_name: e.target.value }))} required /></label>
-                <label>Jina la mwisho<input value={driverProfile.last_name} onChange={(e) => setDriverProfile((p) => ({ ...p, last_name: e.target.value }))} required /></label>
-                <label>Aina ya kitambulisho<select value={driverProfile.identity_type} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_type: e.target.value as "nida" | "licence" }))}><option value="nida">NIDA</option><option value="licence">Leseni ya udereva</option></select></label>
-                <label>Namba ya NIDA / Leseni<input value={driverProfile.identity_number} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_number: e.target.value }))} required /></label>
-                <label>Anapoishi<input value={driverProfile.residence} onChange={(e) => setDriverProfile((p) => ({ ...p, residence: e.target.value }))} required /></label>
-                <label>Ana familia?<select value={driverProfile.has_family} onChange={(e) => setDriverProfile((p) => ({ ...p, has_family: e.target.value as "yes" | "no" | "" }))} required><option value="">Chagua jibu</option><option value="no">Hapana</option><option value="yes">Ndiyo</option></select></label>
-                <h3>Taarifa za shahidi</h3>
-                <label>Majina kamili ya shahidi<input value={driverProfile.witness_name} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_name: e.target.value }))} required /></label>
-                <label>Simu ya shahidi<input value={driverProfile.witness_phone} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_phone: e.target.value }))} required /></label>
-                <label>NIDA ya shahidi<input value={driverProfile.witness_nida} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_nida: e.target.value }))} required /></label>
-                <label>Anapoishi shahidi<input value={driverProfile.witness_residence} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_residence: e.target.value }))} required /></label>
-              </section>
-            )}
-            {role === "driver" && (
-              <label>Unganisha na akaunti ya Manager ya mtu huyu (hiari)
-                <select value={managerProfileId} onChange={(e) => setManagerProfileId(e.target.value)}>
-                  <option value="">Dereva wa kawaida / hakuna Manager account</option>
-                  {managerAccounts.map((m) => <option key={m.id} value={m.id}>{m.full_name || m.username} (@{m.username})</option>)}
-                </select>
-              </label>
-            )}
-            <div className="pick-list">
-              {availableVehicles.length === 0 && <p className="empty">{role === "driver" ? "Hakuna bajaji isiyopangiwa dereva." : "Hakuna gari bado."}</p>}
-              {availableVehicles.map((v) => (
-                <label key={v.id} className="pick-item">
-                  <input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} />
-                  <span>{v.name}</span>
-                </label>
-              ))}
-            </div>
-            <button type="submit" disabled={busy}>{busy ? "Inasajili..." : "Sajili Mtumiaji"}</button>
-          </form>
-        </AppDialog>
-      )}
-
-      {showFormer && (
         <section className="up-former">
           <h3>Madereva wa Zamani</h3>
           <p>Historia ya mapato, madeni na malipo kwa kila kipindi cha kazi.</p>
@@ -346,6 +265,92 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
             </article>;
           })}
         </section>
+    </div>
+  );
+
+  return (
+    <div className="up">
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+
+      <header className="up-head">
+        <span className="up-head-ico">👥</span>
+        <div><h2>Users</h2><p>Manage your team members</p></div>
+        <span className="up-head-mark">360°</span>
+      </header>
+
+      <section className="up-stats">
+        <div className="up-stat blue"><span className="up-stat-ico">♟</span><div><b>{managers}</b><small>Managers</small></div></div>
+        <div className="up-stat orange"><span className="up-stat-ico">🛺</span><div><b>{drivers}</b><small>Drivers</small></div></div>
+        <div className="up-stat green"><span className="up-stat-ico">👥</span><div><b>{team.length}</b><small>Total Users</small></div></div>
+      </section>
+
+      <div className="up-primary-actions">
+        <button type="button" className="up-former-toggle" onClick={() => { setShowFormer(true); loadFormerDrivers(); }}>
+          <span>◷</span>{showFormer ? "Funga Madereva wa Zamani" : "Madereva wa Zamani"}<b>›</b>
+        </button>
+        <button type="button" className="up-add" onClick={() => setShowAdd((s) => !s)} aria-expanded={showAdd}>
+          <span>♟＋</span>{showAdd ? "Funga fomu" : "Ongeza Mtumiaji"}<b>›</b>
+        </button>
+      </div>
+
+      {showAdd && (
+        <AppDialog title="Sajili Manager au Driver" onClose={() => setShowAdd(false)} size="large">
+          <form onSubmit={submit}>
+            <section className="driver-registration-details">
+              <h3>Hatua ya 1 · Taarifa binafsi</h3>
+              {role === "manager" ? <>
+                <label>Jina la kwanza<input value={driverProfile.first_name} onChange={(e) => setDriverProfile((p) => ({ ...p, first_name: e.target.value }))} required /></label>
+                <label>Jina la kati<input value={driverProfile.middle_name} onChange={(e) => setDriverProfile((p) => ({ ...p, middle_name: e.target.value }))} required /></label>
+                <label>Jina la mwisho<input value={driverProfile.last_name} onChange={(e) => setDriverProfile((p) => ({ ...p, last_name: e.target.value }))} required /></label>
+                <label>Namba ya simu<input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0712345678" required /></label>
+                <label>Aina ya kitambulisho<select value={driverProfile.identity_type} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_type: e.target.value as "nida" | "licence" }))}><option value="nida">NIDA</option><option value="licence">Leseni ya udereva</option></select></label>
+                <label>Namba ya NIDA / Leseni<input value={driverProfile.identity_number} onChange={(e) => setDriverProfile((p) => ({ ...p, identity_number: e.target.value }))} required /></label>
+                <label>Anapoishi<input value={driverProfile.residence} onChange={(e) => setDriverProfile((p) => ({ ...p, residence: e.target.value }))} required /></label>
+                <label>Ana familia?<select value={driverProfile.has_family} onChange={(e) => setDriverProfile((p) => ({ ...p, has_family: e.target.value as "yes" | "no" | "" }))} required><option value="">Chagua jibu</option><option value="no">Hapana</option><option value="yes">Ndiyo</option></select></label>
+                <h3>Taarifa za shahidi</h3>
+                <label>Majina kamili ya shahidi<input value={driverProfile.witness_name} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_name: e.target.value }))} required /></label>
+                <label>Simu ya shahidi<input value={driverProfile.witness_phone} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_phone: e.target.value }))} required /></label>
+                <label>NIDA ya shahidi<input value={driverProfile.witness_nida} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_nida: e.target.value }))} required /></label>
+                <label>Anapoishi shahidi<input value={driverProfile.witness_residence} onChange={(e) => setDriverProfile((p) => ({ ...p, witness_residence: e.target.value }))} required /></label>
+              </> : <>
+                <label>Namba ya simu<input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0712345678" required /></label>
+                <label>Unganisha na taarifa za Manager (hiari)
+                  <select value={managerProfileId} onChange={(e) => setManagerProfileId(e.target.value)}>
+                    <option value="">Dereva wa kawaida / hakuna Manager account</option>
+                    {managerAccounts.map((m) => <option key={m.id} value={m.id}>{m.full_name || m.username} (@{m.username})</option>)}
+                  </select>
+                </label>
+                <p className="hint">Ukiunganisha, taarifa binafsi zilizohifadhiwa kwenye Manager zitatumika; hazitajazwa tena.</p>
+              </>}
+            </section>
+            <section className="driver-registration-details">
+              <h3>Hatua ya 2 · Taarifa za akaunti</h3>
+              <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="mfano: hemed" required autoComplete="off" /></label>
+              <label>Password (angalau herufi 10)
+                <div className="password-field"><input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" /><button type="button" className="password-eye" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showPassword ? "🙈" : "👁️"}</button></div>
+              </label>
+              <p className="hint">Tumia herufi kubwa na ndogo, namba na alama maalumu (mfano ! @ #).</p>
+              <label>Thibitisha Password
+                <div className="password-field"><input type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={10} autoComplete="new-password" /><button type="button" className="password-eye" onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? "Ficha nenosiri" : "Onyesha nenosiri"}>{showConfirmPassword ? "🙈" : "👁️"}</button></div>
+              </label>
+              <label>Role
+                <select value={role} onChange={(e) => { setRole(e.target.value as TeamRole); setPicked([]); setManagerProfileId(""); }}>
+                  <option value="manager">Manager</option><option value="driver">Driver</option>
+                </select>
+              </label>
+              <p className="hint">{role === "driver" ? "Dereva anapangiwa bajaji moja." : "Manager anaweza kupangiwa magari kadhaa."}</p>
+            </section>
+            <section className="driver-registration-details">
+              <h3>Hatua ya 3 · Gari</h3>
+              <div className="pick-list">
+                {availableVehicles.length === 0 && <p className="empty">{role === "driver" ? "Hakuna bajaji isiyopangiwa dereva." : "Hakuna gari bado."}</p>}
+                {availableVehicles.map((v) => <label key={v.id} className="pick-item"><input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} /><span>{v.name}</span></label>)}
+              </div>
+            </section>
+            <button type="submit" disabled={busy}>{busy ? "Inasajili..." : "Sajili Mtumiaji"}</button>
+          </form>
+        </AppDialog>
       )}
 
       <div className="up-tools">
