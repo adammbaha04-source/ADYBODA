@@ -77,3 +77,34 @@ class CrossOwnerIsolationTests(APITestCase):
             {"from": "2026-12", "to": "2026-12", "vehicle": self.vehicle_b.id},
         )
         self.assertEqual(response.status_code, 404)
+
+
+    def test_manager_cannot_read_foreign_vehicle(self):
+        from fleet.models import Membership
+
+        manager = User.objects.create_user(
+            "security_manager_a", password="Strong-Test-Pass-2026!"
+        )
+        membership = Membership.objects.create(
+            user=manager, business_owner=self.owner_a, role="manager"
+        )
+        membership.vehicles.set([self.vehicle_a])
+
+        self.client.force_authenticate(manager)
+        response = self.client.get(f"/api/vehicles/{self.vehicle_b.id}/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_driver_cannot_read_foreign_vehicle(self):
+        from fleet.models import Membership
+
+        driver = User.objects.create_user(
+            "security_driver_a", password="Strong-Test-Pass-2026!"
+        )
+        membership = Membership.objects.create(
+            user=driver, business_owner=self.owner_a, role="driver"
+        )
+        membership.vehicles.set([self.vehicle_a])
+
+        self.client.force_authenticate(driver)
+        response = self.client.get(f"/api/vehicles/{self.vehicle_b.id}/")
+        self.assertEqual(response.status_code, 404)
