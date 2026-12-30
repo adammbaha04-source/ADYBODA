@@ -265,9 +265,6 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
             </article>;
           })}
         </section>
-      )}
-
-
     </div>
   );
 
@@ -352,58 +349,8 @@ export default function UsersPage({ vehicles, businessName, businessLogo }: { ve
               </div>
             </section>
             <button type="submit" disabled={busy}>{busy ? "Inasajili..." : "Sajili Mtumiaji"}</button>
-          </form>       </AppDialog>
-      )}
-
--item">
-                  <input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} />
-                  <span>{v.name}</span>
-                </label>
-              ))}
-            </div>
-            <button type="submit" disabled={busy}>{busy ? "Inasajili..." : "Sajili Mtumiaji"}</button>
           </form>
         </AppDialog>
-      )}
-
-      {showFormer && (
-        <section className="up-former">
-          <h3>Madereva wa Zamani</h3>
-          <p>Historia ya mapato, madeni na malipo kwa kila kipindi cha kazi.</p>
-          {formerBusy && <p>Inapakia kumbukumbu...</p>}
-          {!formerBusy && formerDrivers.length === 0 && <p className="up-empty">Hakuna kipindi cha dereva kilichofungwa.</p>}
-          {formerDrivers.map((d) => {
-            const weeklyIncome = groupFormerIncome(d.income);
-            const weeklyDebt = groupFormerDebt(d);
-            return <article key={d.id} className="up-former-driver">
-              <div className="up-former-driver-head">
-                <div><b className="up-name">{d.driver_name || "Dereva asiye na jina"}</b><span className="up-line">🛺 {d.vehicle_name} · {d.phone || "Simu haijawekwa"}</span><span className="up-line">{d.from_date} hadi {d.to_date}{d.reason ? ` · ${d.reason}` : ""}</span></div>
-                <span className="up-period-tag">Kipindi kimefungwa</span>
-              </div>
-              <div className="up-former-kpis">
-                <div className="up-kpi paid"><small>Jumla aliyolipa</small><b>{money(d.payments)}</b><span>Malipo ya deni</span></div>
-                <div className="up-kpi owed"><small>Anachodaiwa</small><b>{money(d.balance)}</b><span>Salio la deni</span></div>
-                <div className="up-kpi income"><small>Jumla ya mapato</small><b>{money(d.income.reduce((n, x) => n + x.amount, 0))}</b><span>{d.income.length} rekodi</span></div>
-                <div className="up-kpi debt"><small>Madeni yaliyoongezwa</small><b>{money(d.debt_added)}</b><span>Jumla ya deni</span></div>
-              </div>
-              <section className="up-week-section"><h4>Income table · Mapato kwa wiki</h4>
-                <div className="up-table-wrap"><table className="up-week-table"><thead><tr><th>Mwezi / Wiki</th><th>Rekodi</th><th>Mapato</th></tr></thead><tbody>
-                  {weeklyIncome.length ? weeklyIncome.map((w) => <tr key={w.label}><td>{w.label}</td><td>{w.count}</td><td>{money(w.amount)}</td></tr>) : <tr><td colSpan={3}>Hakuna mapato yaliyorekodiwa.</td></tr>}
-                </tbody><tfoot><tr><th colSpan={2}>Jumla ya mapato</th><th>{money(d.income.reduce((n, x) => n + x.amount, 0))}</th></tr></tfoot></table></div>
-              </section>
-              <section className="up-week-section"><h4>Debt table · Madeni na marejesho kwa wiki</h4>
-                <div className="up-table-wrap"><table className="up-week-table"><thead><tr><th>Wiki</th><th>Deni jipya</th><th>Amelipa</th></tr></thead><tbody>
-                  {weeklyDebt.length ? weeklyDebt.map((w) => <tr key={w.label}><td>{w.label}</td><td>{money(w.added)}</td><td>{money(w.paid)}</td></tr>) : <tr><td colSpan={3}>Hakuna madeni au marejesho.</td></tr>}
-                </tbody><tfoot><tr><th>Jumla</th><th>{money(d.debt_added)}</th><th>{money(d.payments)}</th></tr></tfoot></table></div>
-              </section>
-              <details className="up-former-details"><summary>Angalia maelezo ya miamala</summary><div className="up-former-records">
-                <b>Madeni yaliyoongezwa</b>{d.manual_debts.map((x) => <div key={x.id}>{x.day} · {x.kind} · {money(x.amount)} · {x.note}</div>)}
-                <b>Malipo ya deni</b>{d.manual_payments.map((x) => <div key={x.id}>{x.day} · {money(x.amount)} · {x.note}</div>)}
-                <b>Malipo kupitia rekodi za malipo</b>{d.debt_payments.map((x) => <div key={x.id}>{x.day} · {money(x.amount)} · {x.note}</div>)}
-              </div></details>
-            </article>;
-          })}
-        </section>
       )}
 
       <div className="up-tools">
