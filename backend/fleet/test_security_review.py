@@ -296,6 +296,21 @@ class SecurityReviewTests(TestCase):
         response = self.client_as(self.driver).get("/api/me/")
         self.assertEqual(response.status_code, 200)
 
+    def test_owner_registration_rejects_password_similar_to_username(self):
+        response = APIClient().post(
+            "/api/auth/register/",
+            {
+                "full_name": "New Owner",
+                "business_name": "New Business",
+                "phone": "0712345678",
+                "username": "newowner",
+                "password": "Newowner123!",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(get_user_model().objects.filter(username="newowner").exists())
+
     def test_owner_registration_issues_expiring_token(self):
         response = APIClient().post(
             "/api/auth/register/",

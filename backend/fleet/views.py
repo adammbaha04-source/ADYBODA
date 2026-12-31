@@ -1113,6 +1113,12 @@ def register_owner(request):
         return Response({"detail": "Password dhaifu. Tumia angalau herufi 8, herufi kubwa na ndogo, namba na alama maalumu."}, status=400)
 
     User = get_user_model()
+    candidate = User(username=username)
+    try:
+        validate_password(password, user=candidate)
+    except DjangoValidationError as exc:
+        return Response({"password": list(exc.messages)}, status=400)
+
     if User.objects.filter(username__iexact=username).exists():
         return Response({"detail": "Username hii tayari imetumika. Chagua nyingine."}, status=409)
     try:
