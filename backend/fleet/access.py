@@ -14,7 +14,12 @@ def membership_of(user):
 
 def role_of(user) -> str:
     m = membership_of(user)
-    return m.role if m else "owner"
+    if m:
+        return m.role
+    # A disabled staff account must never fall back to Owner privileges.
+    if Membership.objects.filter(user=user).exists():
+        return "inactive"
+    return "owner"
 
 
 def business_owner(user):
@@ -24,9 +29,12 @@ def business_owner(user):
 
 def vehicles_for(user):
     m = membership_of(user)
-    if m is None:
-        return Vehicle.objects.filter(owner=user)
-    return m.vehicles.all()
+    if m is not None:
+        return m.vehicles.all()
+    # Disabled staff accounts see no vehicles; only users with no Membership are Owners.
+    if Membership.objects.filter(user=user).exists():
+        return Vehicle.objects.none()
+    return Vehicle.objects.filter(owner=user)
 
 
 class ScopedPermission(BasePermission):
