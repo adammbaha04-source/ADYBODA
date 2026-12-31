@@ -25,3 +25,34 @@
 .vps-item.given{background:#e7f9ef;border-color:#ccefdc;color:#087b4a}
 .vps-item.remain{background:#fff3e8;border-color:#ffe1c9;color:#bd5b0a}
 @media(max-width:380px){.vehicle-period-summary{padding:12px}.vps-grid{gap:5px}.vps-item{padding:9px 6px}.vps-item small{font-size:9px}.vps-item strong{font-size:11px}}
+
+
+/* Premium fleet collection summary */
+.vehicle-period-summary{position:relative;overflow:hidden;margin:10px 0 16px;padding:18px;border:1px solid #d8e6e4;border-radius:24px;background:linear-gradient(145deg,#ffffff 0%,#f4fbf8 58%,#f7faff 100%);box-shadow:0 12px 30px rgba(12,67,55,.10),inset 0 1px 0 #fff;color:#12352f}
+.vehicle-period-summary:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#087d58,#21c783,#8bd9b4)}
+.vps-topline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.vps-heading{display:flex;align-items:center;gap:11px;margin:0}
+.vps-heading-mark{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:15px;background:linear-gradient(145deg,#087d58,#20bd80);box-shadow:0 6px 14px #07875a35;color:#fff;font-size:15px;font-weight:950;letter-spacing:-1px}
+.vps-heading strong{display:block;font-size:clamp(16px,4.3vw,19px);font-weight:900;letter-spacing:-.45px;line-height:1.2}
+.vps-heading small{display:block;margin-top:5px;color:#668078;font-size:12px;font-weight:700}
+.vps-count{padding:7px 11px;border:1px solid #d6e8e1;border-radius:99px;background:#eaf7f1;color:#176b50;font-size:11px;font-weight:850;white-space:nowrap}
+.vps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.vps-item{position:relative;min-width:0;min-height:116px;padding:13px 11px 11px;border:1px solid transparent;border-radius:18px;box-shadow:0 4px 12px rgba(15,45,40,.035)}
+.vps-label{display:flex;align-items:center;gap:6px;margin-bottom:11px}
+.vps-label small{font-size:clamp(9px,2.5vw,11px);font-weight:850;line-height:1.15}
+.vps-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:currentColor}
+.vps-item strong{display:block;font-size:clamp(13px,3.5vw,19px);font-weight:950;line-height:1.2;letter-spacing:-.55px;overflow-wrap:anywhere}
+.vps-foot{display:block;margin-top:8px;font-size:clamp(9px,2.3vw,11px);font-weight:800;line-height:1.2;opacity:.88}
+.vps-item.target{background:linear-gradient(145deg,#edf5ff,#e5f0ff);border-color:#d5e5fb;color:#1656a0}
+.vps-item.given{background:linear-gradient(145deg,#e9fbf1,#ddf7e9);border-color:#cceedd;color:#087b4d}
+.vps-item.remain{background:linear-gradient(145deg,#fff5e9,#fff0df);border-color:#f6dfc4;color:#ad5b13}
+.vps-progress-wrap{margin-top:16px;padding:13px 14px 11px;border:1px solid #e0ebe7;border-radius:17px;background:rgba(255,255,255,.8)}
+.vps-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;color:#49665d;font-size:12px;font-weight:800}
+.vps-progress-heading strong{color:#087b4d;font-size:15px;font-weight:950;font-variant-numeric:tabular-nums}
+.vps-progress-track{height:11px;overflow:hidden;border-radius:99px;background:#f8dfc3;box-shadow:inset 0 1px 2px #183d3015}
+.vps-progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#078253,#29c985);box-shadow:0 1px 5px #07825340;transition:width .45s ease}
+.vps-progress-legend{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:#71847d;font-size:10px;font-weight:750}
+.vps-progress-legend span{display:flex;align-items:center;gap:5px}
+.vps-progress-legend i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.vps-progress-legend i.collected{background:#16a36b}.vps-progress-legend i.outstanding{background:#efb36f}
+@media(max-width:390px){.vehicle-period-summary{padding:14px;border-radius:21px}.vps-topline{gap:6px}.vps-heading{gap:8px}.vps-heading-mark{width:39px;height:39px;flex-basis:39px;border-radius:13px;font-size:13px}.vps-count{padding:6px 8px;font-size:10px}.vps-grid{gap:6px}.vps-item{min-height:108px;padding:11px 7px 9px;border-radius:15px}.vps-label{gap:4px;margin-bottom:9px}.vps-label small{font-size:9px}.vps-dot{width:6px;height:6px;flex-basis:6px}.vps-item strong{font-size:clamp(11px,3.25vw,15px)}.vps-foot{font-size:9px}.vps-progress-wrap{padding:11px 10px 9px}}
