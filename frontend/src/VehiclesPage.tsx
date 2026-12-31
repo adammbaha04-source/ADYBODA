@@ -6,6 +6,7 @@ import FleetCard, { FleetCardSkeleton } from "./FleetCard";
 import { shortDate, todayYMD, tsh } from "./format";
 import type { DebtEntry, DebtSummary, LostDays, Vehicle } from "./types";
 import AppDialog from "./AppDialog";
+import "./vehicles-dashboard.css";
 
 // Vehicle types. The owner types the amount per day and the working days per week.
 export const PRESETS = [
@@ -316,7 +317,7 @@ export default function VehiclesPage(props: {
     const bundle = bundles?.find((b) => b.vehicle_id === vehicle.id);
     const summary = bundle?.summary;
     const entries = bundle?.entries ?? [];
-    const weekly = periodWeek => weekRowOf(entries, periodWeek);
+    const weekly = (periodWeek: number) => weekRowOf(entries, periodWeek);
     let target = 0;
     let given = 0;
     if (props.period.mode === "week") {
