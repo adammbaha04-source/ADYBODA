@@ -337,18 +337,28 @@ export default function VehiclesPage(props: {
     return acc;
   }, { target: 0, given: 0 });
   const totalRemain = Math.max(totals.target - totals.given, 0);
+  const collectionPct = totals.target > 0 ? (totals.given / totals.target) * 100 : 0;
+  const remainPct = totals.target > 0 ? (totalRemain / totals.target) * 100 : 0;
+  const progressPct = Math.min(Math.max(collectionPct, 0), 100);
 
   return (
     <>
       <section className="vehicle-period-summary" aria-label="Muhtasari wa magari kwa kipindi">
-        <div className="vps-heading">
-          <div><strong>Muhtasari wa Magari</strong><small>{props.period.mode === "week" ? `Wiki ${props.period.week}` : "Mwezi"} · ${props.month}</small></div>
-          <span className="vps-count">{props.vehicles.length} magari</span>
-        </div>
+        <div className="vps-topline"><div className="vps-heading">
+          <span className="vps-heading-mark" aria-hidden="true">360°</span>
+          <div><strong>Muhtasari wa Makusanyo</strong><small>{props.period.mode === "week" ? `Wiki ${props.period.week}` : "Mwezi"} · {props.month}</small></div>
+        </div><span className="vps-count">{props.vehicles.length} {props.vehicles.length === 1 ? "gari" : "magari"}</span></div>
         <div className="vps-grid">
-          <article className="vps-item target"><small>Total Target</small><strong>{tsh(totals.target)}</strong></article>
-          <article className="vps-item given"><small>Total Given</small><strong>{tsh(totals.given)}</strong></article>
-          <article className="vps-item remain"><small>Remain</small><strong>{tsh(totalRemain)}</strong></article>
+          <article className="vps-item target"><div className="vps-label"><span className="vps-dot" /> <small>Total Target</small></div><strong>{tsh(totals.target)}</strong><span className="vps-foot">Lengo la kipindi</span></article>
+          <article className="vps-item given"><div className="vps-label"><span className="vps-dot" /> <small>Total Given</small></div><strong>{tsh(totals.given)}</strong><span className="vps-foot">{collectionPct.toFixed(1)}% makusanyo</span></article>
+          <article className="vps-item remain"><div className="vps-label"><span className="vps-dot" /> <small>Remain</small></div><strong>{tsh(totalRemain)}</strong><span className="vps-foot">{remainPct.toFixed(1)}% imebaki</span></article>
+        </div>
+        <div className="vps-progress-wrap">
+          <div className="vps-progress-heading"><span>Maendeleo ya makusanyo</span><strong>{collectionPct.toFixed(1)}%</strong></div>
+          <div className="vps-progress-track" role="progressbar" aria-label="Asilimia ya makusanyo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
+            <span style={{ width: `${progressPct}%` }} />
+          </div>
+          <div className="vps-progress-legend"><span><i className="collected" /> Imekusanywa</span><span><i className="outstanding" /> Imebaki</span></div>
         </div>
       </section>
       {props.canManage && !adding && <button className="btn-add" onClick={() => setAdding(true)}>+ Ongeza Gari</button>}
