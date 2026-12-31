@@ -966,13 +966,13 @@ class MeView(APIView):
             "username": user.username,
             "email": user.email,
             "first_name": user.first_name,
-            "role": m.role if m else "owner",
-            "business_owner": m.business_owner.username if m else user.username,
+            "role": role_of(user),
+            "business_owner": m.business_owner.username if m else (user.username if role_of(user) == "owner" else ""),
             "full_name": linked_name or p.full_name or user.first_name,
-            "business_name": (_profile(m.business_owner).business_name if m else p.business_name),
-            "business_logo": (_profile(m.business_owner).business_logo if m else p.business_logo),
+            "business_name": (_profile(m.business_owner).business_name if m else (p.business_name if role_of(user) == "owner" else "")),
+            "business_logo": (_profile(m.business_owner).business_logo if m else (p.business_logo if role_of(user) == "owner" else "")),
             "phone": p.phone or (m.phone if m else ""),
-            "onboarding_complete": p.onboarding_complete if m is None else True,
+            "onboarding_complete": p.onboarding_complete if m is None and role_of(user) == "owner" else bool(m),
             "avatar": p.avatar,
             "theme": p.theme,
             "background": p.background,
@@ -984,6 +984,8 @@ class MeView(APIView):
         return Response(self._payload(request.user))
 
     def patch(self, request):
+        if role_of(request.user) == "inactive":
+            raise PermissionDenied("Akaunti hii ya timu imezimwa. Wasiliana na Owner.")
         p = _profile(request.user)
         m = membership_of(request.user)
         d = request.data
