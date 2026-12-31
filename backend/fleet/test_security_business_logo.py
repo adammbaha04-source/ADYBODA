@@ -102,3 +102,23 @@ class BusinessLogoUploadSecurityTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.business_logo, "")
+
+    def test_jpeg_with_appended_script_like_payload_is_reencoded_without_payload(self):
+        output = BytesIO()
+        Image.new("RGB", (32, 32), "green").save(output, format="JPEG")
+        harmless_test_marker = b"<script>TEST_ONLY_DO_NOT_EXECUTE</script>"
+        crafted_bytes = output.getvalue() + harmless_test_marker
+        payload = "data:image/jpeg;base64," + base64.b64encode(crafted_bytes).decode("ascii")
+
+        response = self.client_with(self.owner_token).patch(
+            "/api/me/", {"business_logo": payload}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.profile.refresh_from_db()
+        stored_bytes = base64.b64decode(self.profile.business_logo.split(",", 1)[1])
+        self.assertNotIn(harmless_test_marker, stored_bytes)
+        self.assertTrue(self.profile.business_logo.startswith("data:image/jpeg;base64,"))
+        with Image.open(BytesIO(stored_bytes)) as stored_image:
+            self.assertEqual(stored_image.format, "JPEG")
+            self.assertEqual(stored_image.size, (32, 32))
