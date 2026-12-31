@@ -311,8 +311,45 @@ export default function VehiclesPage(props: {
     return () => { alive = false; };
   }, [props.month, props.tick, props.vehicles.length]);
 
+  // Muhtasari wa fleet nzima kwa kipindi kilichochaguliwa.
+  const totals = props.vehicles.reduce((acc, vehicle) => {
+    const bundle = bundles?.find((b) => b.vehicle_id === vehicle.id);
+    const summary = bundle?.summary;
+    const entries = bundle?.entries ?? [];
+    const weekly = periodWeek => weekRowOf(entries, periodWeek);
+    let target = 0;
+    let given = 0;
+    if (props.period.mode === "week") {
+      const week = weekly(props.period.week);
+      target = week?.target ?? vehicle.daily_target * vehicle.working_days_count;
+      given = week?.income ?? 0;
+    } else {
+      target = summary ? summary.weekly_target * (vehicle.include_week5 ? 5 : 4) : 0;
+      given = entries.reduce((sum, entry) => {
+        if (!WEEK_TYPES.includes(entry.type) || entry.month !== props.month) return sum;
+        const match = entry.notes.match(WEEK_RE);
+        return match ? sum + Number(match[2]) : sum;
+      }, 0);
+    }
+    acc.target += target;
+    acc.given += given;
+    return acc;
+  }, { target: 0, given: 0 });
+  const totalRemain = Math.max(totals.target - totals.given, 0);
+
   return (
     <>
+      <section className="vehicle-period-summary" aria-label="Muhtasari wa magari kwa kipindi">
+        <div className="vps-heading">
+          <div><strong>Muhtasari wa Magari</strong><small>{props.period.mode === "week" ? `Wiki ${props.period.week}` : "Mwezi"} · ${props.month}</small></div>
+          <span className="vps-count">{props.vehicles.length} magari</span>
+        </div>
+        <div className="vps-grid">
+          <article className="vps-item target"><small>Total Target</small><strong>{tsh(totals.target)}</strong></article>
+          <article className="vps-item given"><small>Total Given</small><strong>{tsh(totals.given)}</strong></article>
+          <article className="vps-item remain"><small>Remain</small><strong>{tsh(totalRemain)}</strong></article>
+        </div>
+      </section>
       {props.canManage && !adding && <button className="btn-add" onClick={() => setAdding(true)}>+ Ongeza Gari</button>}
       {props.canManage && adding && (
         <AppDialog title="Ongeza Gari" onClose={() => setAdding(false)} size="large">
