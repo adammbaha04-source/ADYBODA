@@ -108,3 +108,19 @@ class CrossOwnerIsolationTests(APITestCase):
         self.client.force_authenticate(driver)
         response = self.client.get(f"/api/vehicles/{self.vehicle_b.id}/")
         self.assertEqual(response.status_code, 404)
+
+    def test_returns_rejects_malformed_vehicle_filter(self):
+        self.client.force_authenticate(self.owner_a)
+        payloads = ["1 OR 1=1", "1' OR '1'='1", "1;SELECT 1", "abc"]
+        for payload in payloads:
+            with self.subTest(vehicle=payload):
+                response = self.client.get("/api/returns/", {"vehicle": payload})
+                self.assertEqual(response.status_code, 400)
+
+    def test_maintenance_rejects_malformed_vehicle_filter(self):
+        self.client.force_authenticate(self.owner_a)
+        payloads = ["1 OR 1=1", "1' OR '1'='1", "1;SELECT 1", "abc"]
+        for payload in payloads:
+            with self.subTest(vehicle=payload):
+                response = self.client.get("/api/maintenance/", {"vehicle": payload})
+                self.assertEqual(response.status_code, 400)
