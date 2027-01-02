@@ -304,7 +304,13 @@ class AccountingIntegrityTests(APITestCase):
             {"from": today.strftime("%Y-%m"), "to": today.strftime("%Y-%m")},
         )
         self.assertEqual(report.status_code, 200)
-        self.assertEqual(report.data["totals"]["other_debt_expenses"], 3000)
+        month_start = today.replace(day=1)
+        accrual_end = today
+        expected_days = max(0, (accrual_end - month_start).days + 1)
+        self.assertEqual(
+            report.data["totals"]["other_debt_expenses"],
+            expected_days * 1000,
+        )
 
     def test_fundi_debt_is_expense_when_incurred_not_when_repaid(self):
         debt = PersonalDebt.objects.create(
