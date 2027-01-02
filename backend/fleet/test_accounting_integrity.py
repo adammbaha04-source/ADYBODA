@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from fleet.models import BudgetPlan, InsuranceRecord, PaymentRecord, PersonalExpense, ServiceRecord, TyreRecord, Vehicle
@@ -12,6 +13,7 @@ from fleet.ai_tools import get_financial_summary, get_payments_summary, get_serv
 User = get_user_model()
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
 class AccountingIntegrityTests(APITestCase):
     def setUp(self):
         self.owner = User.objects.create_user("phase2_owner", password="secret123")

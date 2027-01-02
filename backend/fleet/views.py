@@ -347,7 +347,11 @@ class ReturnViewSet(ConfirmMixin, OwnedVehicleMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Return.objects.filter(vehicle__in=vehicles_for(self.request.user))
         v = self.request.query_params.get("vehicle")
-        return qs.filter(vehicle_id=v) if v else qs
+        if v:
+            if not v.isdigit() or int(v) <= 0:
+                raise ValidationError({"vehicle": "Vehicle ID lazima iwe namba halali."})
+            return qs.filter(vehicle_id=int(v))
+        return qs
 
     def _driver_period_for(self, vehicle, day):
         return DriverPeriod.objects.filter(vehicle=vehicle, from_date__lte=day).filter(
