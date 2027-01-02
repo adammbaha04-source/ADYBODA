@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from fleet.models import Return, Vehicle
@@ -8,6 +9,7 @@ from fleet.models import Return, Vehicle
 User = get_user_model()
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
 class CrossOwnerIsolationTests(APITestCase):
     """Regression tests for IDOR across separate business owners."""
 
