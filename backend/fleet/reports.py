@@ -124,9 +124,17 @@ def _in_month(qs, field, m):
 def _owner_debt_expenses(v, m):
     """Debts incurred in this month; settlements are not counted here again."""
     y, mo = int(m[:4]), int(m[5:7])
+    month_start = date(y, mo, 1)
+    month_end = date(y, mo, calendar.monthrange(y, mo)[1])
     qs = PersonalDebt.objects.filter(
-        owner=v.owner, vehicle=v, date_incurred__year=y, date_incurred__month=mo,
-        source_service__isnull=True,
+        owner=v.owner, vehicle=v, source_service__isnull=True,
+    ).filter(
+        Q(date_incurred__range=(month_start, month_end))
+        | Q(
+            date_incurred__lt=month_start,
+            daily_rate__gt=0,
+            accrue_from__lte=month_end,
+        )
     )
     payment_type_for_gov = {
         "tra": "TRA", "maegesho": "maegesho",
@@ -178,8 +186,14 @@ def _unassigned_owner_debt_expenses(owner, m):
     month_start = date(y, mo, 1)
     month_end = date(y, mo, calendar.monthrange(y, mo)[1])
     qs = PersonalDebt.objects.filter(
-        owner=owner, vehicle__isnull=True, date_incurred__year=y,
-        date_incurred__month=mo, source_service__isnull=True,
+        owner=owner, vehicle__isnull=True, source_service__isnull=True,
+    ).filter(
+        Q(date_incurred__range=(month_start, month_end))
+        | Q(
+            date_incurred__lt=month_start,
+            daily_rate__gt=0,
+            accrue_from__lte=month_end,
+        )
     )
     results = []
     for debt in qs:
