@@ -27,7 +27,9 @@ class MaintenanceScheduleViewSet(viewsets.ModelViewSet):
         status = self.request.query_params.get("status")
         month = self.request.query_params.get("month")
         if vehicle_id:
-            qs = qs.filter(vehicle_id=vehicle_id)
+            if not vehicle_id.isdigit() or int(vehicle_id) <= 0:
+                raise ValidationError({"vehicle": "Vehicle ID lazima iwe namba halali."})
+            qs = qs.filter(vehicle_id=int(vehicle_id))
         if status:
             qs = qs.filter(status=status)
         if month:
