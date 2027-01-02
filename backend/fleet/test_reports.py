@@ -1,4 +1,5 @@
 from datetime import date
+from django.test import override_settings
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 from fleet.models import Vehicle, DriverPeriod, Return, LostDays, ServiceRecord, PaymentRecord, PersonalExpense, BudgetPlan
@@ -9,6 +10,7 @@ from reportlab.platypus import KeepTogether, Paragraph
 User = get_user_model()
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
 class ReportTests(APITestCase):
     def setUp(self):
         self.owner = User.objects.create_user("rep_owner", password="x")
