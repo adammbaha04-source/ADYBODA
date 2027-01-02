@@ -59,6 +59,24 @@ class ReportTests(APITestCase):
         self.assertEqual(response["Content-Type"], "application/pdf")
         self.assertTrue(response.content.startswith(b"%PDF-"))
 
+    def test_pdf_report_rejects_malformed_vehicle_ids(self):
+        payloads = [
+            "1 OR 1=1",
+            "1' OR '1'='1",
+            "1;SELECT 1",
+            "abc",
+            "-1",
+            "0",
+        ]
+        for payload in payloads:
+            with self.subTest(vehicle=payload):
+                response = self.client.get(
+                    "/api/reports/pdf/",
+                    {"from": "2026-01", "to": "2026-01", "vehicle": payload},
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data["detail"], "Invalid vehicle ID.")
+
     def test_single_month_pdf_includes_all_graphs_from_graphs_tab(self):
         report = self.client.get("/api/reports/", {"from": "2026-01", "to": "2026-01"}).data
         exp_rows = [("Service", report["totals"]["service"])]

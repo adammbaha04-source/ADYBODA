@@ -28,7 +28,12 @@ class ReportPdfView(APIView):
         if len(months_between(start, end)) > 36:
             return Response({"detail": "Choose 36 months or fewer."}, status=400)
         vid = request.query_params.get("vehicle")
-        vehicle_id = int(vid) if vid and vid.isdigit() else None
+        if vid is not None:
+            if not vid.isdigit() or int(vid) <= 0:
+                return Response({"detail": "Invalid vehicle ID."}, status=400)
+            vehicle_id = int(vid)
+        else:
+            vehicle_id = None
         try:
             data = build_report(request.user, start, end, vehicle_id)
             data["enterprise_kpis"] = build_enterprise_kpis(request.user, start, end, vehicle_id)
